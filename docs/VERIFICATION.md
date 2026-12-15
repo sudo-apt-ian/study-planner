@@ -37,13 +37,14 @@ Run the built API and exercise it with a signed test token (no real database con
 - `POST /api/groups/:groupId/quizzes` with custom questions without a session
   → `401 UNAUTHORIZED`
 - `GET /api/groups/:groupId/templates` without a session → `401 UNAUTHORIZED`
-- `POST /api/groups/:groupId/templates/:templateId/use` without a session →
-  `401 UNAUTHORIZED`
+- `POST /api/groups/:groupId/quizzes/:quizId/ready` without a session → `401 UNAUTHORIZED`
+- `DELETE /api/groups/:groupId/quizzes/:quizId/ready` without a session → `401 UNAUTHORIZED`
+- `POST /api/groups/:groupId/quizzes/:quizId/start` without a session → `401 UNAUTHORIZED`
 - `POST /api/groups/:groupId/quizzes/:quizId/template` without a session →
   `401 UNAUTHORIZED`
 - `GET /api/health/db` → `503` with `getaddrinfo ENOTFOUND db.YOUR_PROJECT_REF.supabase.co` while the placeholder is still set. `/api/health` remains 200 because it only checks that the process is listening; `/api/health/db` is the DB-specific check.
 
-The `apps/api/.env` still contains a placeholder Supabase project (`db.YOUR_PROJECT_REF.supabase.co`) and no local PostgreSQL server is installed here, so the database-backed paths (queue rows, transactional review updates, stats aggregation, group/membership queries, quiz creation, answers, leaderboards, the finished-quiz `review` payload, the missed-card copy/insert path, custom-question creation, template save/use, and custom missed-card copying) could not be executed against real data. Those paths use the same query/mapping patterns as the working decks/cards/sessions routes; they need a real `DATABASE_URL` and migrations `003_groups_quizzes.sql`, `004_quiz_templates.sql`, and `005_quiz_modes.sql` for the final end-to-end pass.
+The `apps/api/.env` still contains a placeholder Supabase project (`db.YOUR_PROJECT_REF.supabase.co`) and no local PostgreSQL server is installed here, so the database-backed paths (queue rows, transactional review updates, stats aggregation, group/membership queries, quiz creation, answers, leaderboards, the finished-quiz `review` payload, the missed-card copy/insert path, custom-question creation, template save/use, custom missed-card copying, ready state, and presence timestamps) could not be executed against real data. Those paths use the same query/mapping patterns as the working decks/cards/sessions routes; they need a real `DATABASE_URL` and migrations `003_groups_quizzes.sql` through `006_ready_presence.sql` for the final end-to-end pass.
 
 ## UI verification
 
@@ -80,9 +81,10 @@ With the API and web running (and a real database for full coverage):
 6. Open Pomodoro settings, change values, save, and confirm the timer resets to the new focus duration.
 7. Complete a focus/break session and confirm it is logged (Today card and stats focus time).
 8. Open Stats and confirm the forecast and heatmap reflect recent activity.
-9. Create a group, copy its invite code, join from a second browser/account, create a quiz from a deck with at least 5 cards. Enable a 30-second timer, shuffle questions/options, and hide the leaderboard, then start/answer from both accounts. Confirm the countdown, server-rejected late answers (or host advance), shuffled options, hidden leaderboard during play, and reveal/leaderboard after finish. Repeat with defaults and confirm scoring, reveal, and host advance. After finishing, add missed cards, confirm “Quiz Misses” is created and `/review` contains the copied cards, then add again and confirm 0 added/no duplicate.
-10. After finishing, confirm the review shows the wrong question with the correct answer and both players’ choices; add missed cards and confirm a “Quiz Misses” deck is created and `/review` contains the card; add missed again and confirm 0 added/no duplicate. Then leave the group and confirm membership/ownership behavior (or test host leave with an active quiz and confirm the host transfers).
-11. Create a custom quiz with at least two questions, start/answer it, and confirm the review and scoring. Finish it, save it as a template, use that template in the group, and confirm the new lobby has the same questions and a working start/answer flow. Miss a custom question, add missed cards, and confirm the prompt/correct-answer card appears in “Quiz Misses” and `/review`.
+9. Create a group, copy its invite code, join from a second browser/account, create a quiz from a deck with at least 5 cards. Enable a 30-second timer, shuffle questions/options, and hide the leaderboard, then start/answer from both accounts. Confirm the countdown, server-rejected late answers (or host advance), shuffled options, hidden leaderboard during play, and reveal/leaderboard after finish. Repeat with defaults and confirm scoring, reveal, and host advance.
+10. Create a lobby quiz. Have both accounts mark ready; confirm the host sees “Waiting for 1 ready” until both are ready and Start is disabled, then both click ready, Start enables, and starting succeeds. Cancel readiness and confirm the host waits again. Check lobby member chips show online/last-seen and ready status; after 90s absence the label should move to last seen. Confirm active quizzes still poll every 2 seconds and finished quizzes stop polling.
+11. After finishing, confirm the review shows the wrong question with the correct answer and both players’ choices; add missed cards and confirm a “Quiz Misses” deck is created and `/review` contains the card; add missed again and confirm 0 added/no duplicate. Then leave the group and confirm membership/ownership behavior (or test host leave with an active quiz and confirm the host transfers).
+12. Create a custom quiz with at least two questions, start/answer it, and confirm the review and scoring. Finish it, save it as a template, use that template in the group, and confirm the new lobby has the same questions and a working start/answer flow. Miss a custom question, add missed cards, and confirm the prompt/correct-answer card appears in “Quiz Misses” and `/review`.
 
 ## Headless end-to-end result
 
@@ -98,8 +100,8 @@ This is a local verification with a mocked backend, not a CI browser pipeline.
 
 - Database transaction behavior and multi-row aggregates are verified by code review and unit/integration-adjacent tests, not by a live Postgres instance in this environment. This includes the new group/quiz migration, routes, the finished-quiz `review` payload, and the missed-card copy/insert path.
 - The add-missed endpoint is verified only for its unauthenticated 401; its idempotent insert/dedupe logic and the review payload are not runtime-tested against a real database.
-- Custom-question creation, template save/use, custom missed-card copying, and quiz settings/timer behavior are not runtime-tested against a real database; migration `005_quiz_modes.sql` has not been applied in this environment.
+- Custom-question creation, template save/use, custom missed-card copying, quiz settings/timer behavior, ready state, and presence timestamps are not runtime-tested against a real database; migration `006_ready_presence.sql` has not been applied in this environment.
 - Group/quiz end-to-end behavior has not been driven in a browser here; the manual checklist above is the verification path against a real Supabase database.
-- Group rooms poll every 2 seconds rather than using WebSockets; a client opened while offline will catch up on the next poll, but there is no sub-second live push.
+- Group rooms poll every 2 seconds while active and every 3 seconds while in the lobby, rather than using WebSockets; a client opened while offline will catch up on the next poll, but there is no sub-second live push.
 - The end-to-end checks above are local and use a mocked API; they are not wired into a CI browser runner yet.
 - The stats endpoint's date ranges are UTC-based; users in other timezones may see day boundaries shifted by a few hours.

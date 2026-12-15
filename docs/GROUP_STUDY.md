@@ -21,7 +21,8 @@ it works on Vercel's serverless function. Each client polls the quiz state every
    The API snapshots the questions, applies the chosen shuffles, and stores the
    quiz in `lobby` state. A finished quiz can be saved as a template and reused
    later with its settings.
-4. **Start** the quiz from the lobby (host only). The first question opens.
+4. **Start** the quiz from the lobby (host only). Every member, including the
+   host, must be ready first; the host then opens the first question.
 5. **Answer** the current question. Answers are stored once per user/question;
    points use `calculateQuizPoints`: 100 minus one point per second, floored at
    50, and 0 for a wrong answer. If a per-question timer is enabled, the server
@@ -44,7 +45,9 @@ All new tables are in `apps/api/src/db/migrations/003_groups_quizzes.sql`;
 
 - `groups` — name, unique 8-char `invite_code`, creator.
 - `group_members` — `(group_id, user_id)` primary key, `owner`/`member` role,
-  joined_at.
+  `joined_at`, and `last_seen_at` for presence.
+- `quiz_ready_states` — one lobby readiness row per member/quiz
+  (`quiz_id`, `user_id`, `ready_at`), cascaded with quiz/user deletion.
 - `quiz_sessions` — group, host, deck snapshot, title, question count, status
   (`lobby`, `active`, `finished`), current question, start/finish times, and
   `settings` (timer, shuffles, leaderboard visibility).
@@ -72,7 +75,8 @@ point the state includes `correctAnswer` and the current round's answers.
 | POST | `/api/groups/:id/quizzes/:quizId/template` | Save a quiz snapshot as a template |
 | GET | `/api/groups/:id/templates` | List my templates |
 | POST | `/api/groups/:id/templates/:templateId/use` | Create a lobby quiz from a template |
-| POST | `/api/groups/:id/quizzes/:quizId/start` | Host starts |
+| `POST` / `DELETE` | `/api/groups/:id/quizzes/:quizId/ready` | Mark/cancel lobby readiness (returns ready/member counts) |
+| `POST` | `/api/groups/:id/quizzes/:quizId/start` | Host starts; requires every member ready |
 | POST | `/api/groups/:id/quizzes/:quizId/answer` | Answer current question |
 | POST | `/api/groups/:id/quizzes/:quizId/next` | Host advances/finishes |
 | POST | `/api/groups/:id/quizzes/:quizId/finish` | Host ends early |
@@ -138,7 +142,11 @@ became current), not from when the client rendered it.
   quiz; mixing both is a follow-up.
 - Quiz settings are fixed at creation/Play again; changing them mid-quiz is a
   follow-up.
-- Teams, sudden death, and reveal delay are not implemented yet.
+- Starting requires every current member, including the host, to be ready; there
+  is no minimum-count or solo auto-start in v1.
+- Ready rows are cascaded with quiz/user deletion and ignored for members who
+  leave, but are not eagerly purged on leave.
+- SSE/WebSockets are not implemented; polling remains the Vercel-safe fallback.
 - Templates are per-user snapshots, and explanations are not stored yet.
 - The quiz uses the host's deck as the source; other members' decks are used
   only for distractor answers.

@@ -92,8 +92,12 @@ export function useQuizState(groupId: string, quizId: string, enabled = true) {
     },
     enabled: enabled && Boolean(groupId && quizId),
     staleTime: 1_000,
-    refetchInterval: (query) =>
-      query.state.data?.quiz.status === 'active' ? 2_000 : false,
+    refetchInterval: (query) => {
+      const status = query.state.data?.quiz.status;
+      if (status === 'active') return 2_000;
+      if (status === 'lobby') return 3_000;
+      return false;
+    },
   });
 }
 
@@ -166,6 +170,21 @@ export function useSaveTemplate(groupId: string, quizId: string) {
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: groupKeys.templates(groupId) });
+    },
+  });
+}
+
+export function useSetQuizReady(groupId: string, quizId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ready: boolean) =>
+      apiFetch<{ ready: boolean; readyCount: number; memberCount: number }>(
+        `/groups/${groupId}/quizzes/${quizId}/ready`,
+        { method: ready ? 'POST' : 'DELETE' },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: groupKeys.quiz(groupId, quizId) });
+      qc.invalidateQueries({ queryKey: groupKeys.detail(groupId) });
     },
   });
 }

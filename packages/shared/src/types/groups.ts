@@ -13,6 +13,7 @@ export interface GroupMember {
   userName: string;
   role: GroupRole;
   joinedAt: string;
+  lastSeenAt: string | null;
 }
 
 export interface GroupDetail {
@@ -146,13 +147,20 @@ export interface QuizSession {
   settings: QuizSettings;
 }
 
+export interface QuizMember {
+  userId: string;
+  userName: string;
+  ready: boolean;
+  lastSeenAt: string | null;
+}
+
 export interface QuizState {
   quiz: QuizSession;
   you: string;
   question: PublicQuizQuestion | null;
   correctAnswer: string | null;
   review: QuizReview | null;
-  members: { userId: string; userName: string }[];
+  members: QuizMember[];
   allAnswered: boolean;
   myAnswer: {
     questionId: string;

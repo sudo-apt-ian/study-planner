@@ -98,6 +98,11 @@ interface MemberRow {
   user_name: string;
   role: string;
   joined_at: Date;
+  last_seen_at: Date | null;
+}
+
+interface QuizMemberRow extends MemberRow {
+  is_ready: boolean;
 }
 
 interface GroupSummaryRow {
@@ -231,6 +236,7 @@ function mapMember(row: MemberRow): GroupMember {
     userName: row.user_name,
     role: row.role as GroupMember['role'],
     joinedAt: row.joined_at.toISOString(),
+    lastSeenAt: row.last_seen_at?.toISOString() ?? null,
   };
 }
 
@@ -370,8 +376,13 @@ async function assertGroupMember(groupId: string, userId: string): Promise<Group
 
 async function getGroupDetail(groupId: string, userId: string): Promise<GroupDetail> {
   const group = await assertGroupMember(groupId, userId);
+  await query(
+    `UPDATE group_members SET last_seen_at = NOW()
+     WHERE group_id = $1 AND user_id = $2`,
+    [groupId, userId],
+  );
   const { rows } = await query<MemberRow>(
-    `SELECT gm.user_id, u.name AS user_name, gm.role, gm.joined_at
+    `SELECT gm.user_id, u.name AS user_name, gm.role, gm.joined_at, gm.last_seen_at
      FROM group_members gm
      JOIN users u ON u.id = gm.user_id
      WHERE gm.group_id = $1
@@ -587,13 +598,18 @@ async function getQuizState(
   await assertGroupMember(groupId, userId);
   const quiz = await getQuizRow(groupId, quizId);
   const [{ rows: memberRows }, leaderboard] = await Promise.all([
-    query<MemberRow>(
-      `SELECT gm.user_id, u.name AS user_name, gm.role, gm.joined_at
+    query<QuizMemberRow>(
+      `SELECT gm.user_id, u.name AS user_name, gm.role, gm.joined_at,
+              gm.last_seen_at,
+              EXISTS (
+                SELECT 1 FROM quiz_ready_states r
+                WHERE r.quiz_id = $2 AND r.user_id = gm.user_id
+              ) AS is_ready
        FROM group_members gm
        JOIN users u ON u.id = gm.user_id
        WHERE gm.group_id = $1
        ORDER BY (gm.role = 'owner') DESC, gm.joined_at ASC`,
-      [groupId],
+      [groupId, quizId],
     ),
     getLeaderboard(groupId, quizId),
   ]);
@@ -607,6 +623,8 @@ async function getQuizState(
     members: memberRows.map((row) => ({
       userId: row.user_id,
       userName: row.user_name,
+      ready: row.is_ready,
+      lastSeenAt: row.last_seen_at?.toISOString() ?? null,
     })),
     leaderboard: leaderboardVisible ? leaderboard : [],
     leaderboardVisible,
@@ -1166,6 +1184,85 @@ groupsRouter.post('/:groupId/templates/:templateId/use', async (req, res) => {
   res.status(201).json({ quiz: mapQuiz(quizRow) });
 });
 
+groupsRouter.post('/:groupId/quizzes/:quizId/ready', async (req, res) => {
+  const groupId = requireUuid(req.params.groupId, 'group id');
+  const quizId = requireUuid(req.params.quizId, 'quiz id');
+  const userId = req.user!.id;
+  await assertGroupMember(groupId, userId);
+  const quiz = await getQuizRow(groupId, quizId);
+  if (quiz.status !== 'lobby') {
+    throw new AppError(409, 'INVALID_STATE', 'Ready is only available in the lobby');
+  }
+
+  await query(
+    `INSERT INTO quiz_ready_states (quiz_id, user_id)
+     VALUES ($1, $2)
+     ON CONFLICT (quiz_id, user_id) DO UPDATE SET ready_at = NOW()`,
+    [quizId, userId],
+  );
+  await query(
+    `UPDATE group_members SET last_seen_at = NOW()
+     WHERE group_id = $1 AND user_id = $2`,
+    [groupId, userId],
+  );
+
+  const { rows: readinessRows } = await query<{ total: number; ready: number }>(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(DISTINCT CASE WHEN r.user_id IS NOT NULL THEN gm.user_id END)::int AS ready
+     FROM group_members gm
+     LEFT JOIN quiz_ready_states r
+       ON r.quiz_id = $2 AND r.user_id = gm.user_id
+     WHERE gm.group_id = $1`,
+    [groupId, quizId],
+  );
+  const readiness = readinessRows[0];
+  if (!readiness) {
+    throw new AppError(500, 'READY_COUNT_FAILED', 'Could not read readiness');
+  }
+
+  res.json({
+    ready: true,
+    readyCount: readiness.ready,
+    memberCount: readiness.total,
+  });
+});
+
+groupsRouter.delete('/:groupId/quizzes/:quizId/ready', async (req, res) => {
+  const groupId = requireUuid(req.params.groupId, 'group id');
+  const quizId = requireUuid(req.params.quizId, 'quiz id');
+  const userId = req.user!.id;
+  await assertGroupMember(groupId, userId);
+  const quiz = await getQuizRow(groupId, quizId);
+  if (quiz.status !== 'lobby') {
+    throw new AppError(409, 'INVALID_STATE', 'Ready is only available in the lobby');
+  }
+
+  await query(
+    'DELETE FROM quiz_ready_states WHERE quiz_id = $1 AND user_id = $2',
+    [quizId, userId],
+  );
+
+  const { rows: readinessRows } = await query<{ total: number; ready: number }>(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(DISTINCT CASE WHEN r.user_id IS NOT NULL THEN gm.user_id END)::int AS ready
+     FROM group_members gm
+     LEFT JOIN quiz_ready_states r
+       ON r.quiz_id = $2 AND r.user_id = gm.user_id
+     WHERE gm.group_id = $1`,
+    [groupId, quizId],
+  );
+  const readiness = readinessRows[0];
+  if (!readiness) {
+    throw new AppError(500, 'READY_COUNT_FAILED', 'Could not read readiness');
+  }
+
+  res.json({
+    ready: false,
+    readyCount: readiness.ready,
+    memberCount: readiness.total,
+  });
+});
+
 groupsRouter.post('/:groupId/quizzes/:quizId/start', async (req, res) => {
   const groupId = requireUuid(req.params.groupId, 'group id');
   const quizId = requireUuid(req.params.quizId, 'quiz id');
@@ -1178,6 +1275,24 @@ groupsRouter.post('/:groupId/quizzes/:quizId/start', async (req, res) => {
   }
   if (quiz.status !== 'lobby') {
     throw new AppError(409, 'INVALID_STATE', 'Quiz is already started or finished');
+  }
+
+  const { rows: readinessRows } = await query<{ total: number; ready: number }>(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(DISTINCT CASE WHEN r.user_id IS NOT NULL THEN gm.user_id END)::int AS ready
+     FROM group_members gm
+     LEFT JOIN quiz_ready_states r
+       ON r.quiz_id = $1 AND r.user_id = gm.user_id
+     WHERE gm.group_id = $2`,
+    [quizId, groupId],
+  );
+  const readiness = readinessRows[0];
+  if (!readiness || readiness.ready < readiness.total) {
+    throw new AppError(
+      409,
+      'NOT_ALL_READY',
+      `Waiting for ${Math.max(0, (readiness?.total ?? 0) - (readiness?.ready ?? 0))} member(s) to ready up`,
+    );
   }
 
   await withTransaction(async (client) => {

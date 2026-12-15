@@ -159,7 +159,8 @@ Study Planner/
     │   │   │       ├── 001_initial_schema.sql
     │   │   │       ├── 003_groups_quizzes.sql
     │   │   │       ├── 004_quiz_templates.sql
-    │   │   │       └── 005_quiz_modes.sql
+    │   │   │       ├── 005_quiz_modes.sql
+    │   │   │       └── 006_ready_presence.sql
     │   │   ├── lib/auth.ts               # scrypt hashing + HS256 JWT + tests
     │   │   ├── middleware/               # requireAuth, validateBody, errorHandler
     │   │   └── routes/                   # health, auth, decks, cards, groups, sessions
@@ -195,6 +196,7 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `quiz_questions` | Question prompts, four shuffled options, correct option, card snapshot, `source_type` (`card`/`custom`), per-question `opens_at` | unique `(quiz_session_id, question_index)` |
 | `quiz_answers` | One answer per user/question: choice, correctness, response time, points | unique `(question_id, user_id)`; `idx_quiz_answers_user` |
 | `quiz_templates` | Per-user reusable quiz snapshots (JSONB questions) | `idx_quiz_templates_creator` |
+| `quiz_ready_states` | Per-user lobby readiness (JSONB-free) | `PK (quiz_id,user_id)`, `idx_quiz_ready_states_quiz` |
 
 ---
 
@@ -222,7 +224,8 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `POST` | `/api/groups/:id/quizzes/:quizId/template` | Save a quiz snapshot as a template |
 | `GET` | `/api/groups/:id/templates` | List my templates |
 | `POST` | `/api/groups/:id/templates/:templateId/use` | Create a lobby quiz from a template |
-| `POST` | `/api/groups/:id/quizzes/:quizId/start` | Host starts the quiz |
+| `POST` | `/api/groups/:id/quizzes/:quizId/ready` | Mark ready in a lobby (toggle with `DELETE`) |
+| `POST` | `/api/groups/:id/quizzes/:quizId/start` | Host starts when all members are ready |
 | `POST` | `/api/groups/:id/quizzes/:quizId/answer` | Submit one answer to the current question |
 | `POST` | `/api/groups/:id/quizzes/:quizId/next` | Host advances (or finishes on the last question) |
 | `POST` | `/api/groups/:id/quizzes/:quizId/finish` | Host ends the quiz early |
@@ -300,7 +303,7 @@ npm test
 
 ## Deployment Plan
 
-1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`), templates/custom questions (`004_quiz_templates.sql`), and quiz modes/settings (`005_quiz_modes.sql`).
+1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`), templates/custom questions (`004_quiz_templates.sql`), quiz modes/settings (`005_quiz_modes.sql`), and ready/presence (`006_ready_presence.sql`).
 2. **Vercel (web + serverless API)**: Import the repository with **Root Directory = repo root**, Framework Preset **Other**, Build Command `npm run build`, and Output Directory `apps/web/dist`. Add `DATABASE_URL`, `JWT_SECRET`, and `NODE_ENV=production` (plus optional `CORS_ORIGIN`). The committed `vercel.json` routes `/api/*` to `api/index.mjs`; do **not** set `VITE_API_URL` for this setup. Vercel does not run migrations, so run them against Supabase before first use.
 3. **Check the deploy**: `/api/health` → 200, `/api/health/db` → 200, sign up, create a group and a quiz, and confirm the live room/leaderboard. A 503 from `/api/health/db` means the DB URI or Supabase connection is wrong; a missing `users` table means the migration did not run.
 
@@ -523,7 +526,8 @@ mode.
 
 ### Idea 4 — Better live feel: ready state, presence, and lighter updates
 
-**Status:** Planned.
+**Status:** Implemented (backend + UI); migration `006_ready_presence.sql` is
+required. Live two-account readiness/presence QA pending.
 
 **Goal:** Make the live room feel faster and more coordinated: ready-up,
 presence, and updates closer to real-time.
@@ -536,11 +540,35 @@ presence, and updates closer to real-time.
 - Replace 2-second polling with SSE where practical, or reduce polling to ~1s.
 - Keep polling as a fallback for reconnects/Vercel constraints.
 
+**Implemented scope**
+
+- Any member can mark ready or cancel in the lobby; the lobby polls every 3
+  seconds so readiness changes appear without an SSE connection. Active quizzes
+  keep the existing 2-second poll.
+- The host can start only after every member (including the host) is ready;
+  otherwise the Start button reports how many members are still waiting.
+- `group_members.last_seen_at` is updated on group loads and ready actions; the
+  lobby and group member lists show “Online” within 90 seconds or a last-seen
+  age.
+- SSE/WebSockets remain deferred; polling is the Vercel-safe fallback.
+
 **Notes**
 
-- Vercel serverless has connection/cost constraints for long-lived SSE/WebSockets;
-  design a fallback and measure before committing.
-- Ready state needs a table/column and cleanup when users leave.
+- SSE/WebSockets are not practical for the current Vercel serverless setup;
+  polling remains the fallback and the next optimization.
+- Ready requires every current member, including the host; there is no minimum
+  count in v1.
+- Ready rows are deleted when a quiz or user is deleted, and stale rows are
+  ignored by membership queries when a member leaves; eager cleanup on leave is
+  a follow-up.
+
+**Verification**
+
+- `typecheck`, `build`, and 42 tests pass.
+- Migration `006_ready_presence.sql` adds `quiz_ready_states` and
+  `group_members.last_seen_at`.
+- Live two-account ready/start/presence QA is pending against a real
+  Postgres/Supabase database; see `docs/VERIFICATION.md`.
 
 ### Idea 5 — Social and engagement features
 

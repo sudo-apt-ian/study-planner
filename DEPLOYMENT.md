@@ -24,7 +24,7 @@ DATABASE_URL='<supabase-session-pooler-uri>' \
   npm run db:migrate -w @study-planner/api
 ```
 
-The runner records applied files in `schema_migrations`, so it is safe to re-run. It applies `001_initial_schema.sql` (users, decks, cards, reviews, study sessions), `003_groups_quizzes.sql` (groups, memberships, quiz sessions/questions/answers), `004_quiz_templates.sql` (custom question source type and quiz templates), and `005_quiz_modes.sql` (quiz/template settings). The stats endpoint only reads the base tables; the new group routes need migrations `003`, `004`, and `005`.
+The runner records applied files in `schema_migrations`, so it is safe to re-run. It applies `001_initial_schema.sql` (users, decks, cards, reviews, study sessions), `003_groups_quizzes.sql` (groups, memberships, quiz sessions/questions/answers), `004_quiz_templates.sql` (custom question source type and quiz templates), `005_quiz_modes.sql` (quiz/template settings), and `006_ready_presence.sql` (ready states and last-seen timestamps). The stats endpoint only reads the base tables; the new group routes need migrations `003` through `006`.
 
 5. Confirm the migration output ends with `All migrations up to date.` and that Supabase shows the tables.
 

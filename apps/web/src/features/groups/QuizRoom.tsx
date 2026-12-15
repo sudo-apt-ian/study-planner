@@ -17,6 +17,7 @@ import {
   useNextQuiz,
   useQuizState,
   useSaveTemplate,
+  useSetQuizReady,
   useStartQuiz,
   useAnswerQuiz,
 } from './groupsApi';
@@ -40,6 +41,17 @@ const STATUS_LABELS: Record<QuizStatus, string> = {
   active: 'Live quiz',
   finished: 'Results',
 };
+
+function presenceLabel(lastSeenAt: string | null): string {
+  if (!lastSeenAt) return 'Offline';
+  const seconds = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(lastSeenAt).getTime()) / 1_000),
+  );
+  if (seconds < 90) return 'Online';
+  if (seconds < 3_600) return `Last seen ${Math.floor(seconds / 60)}m ago`;
+  return `Last seen ${new Date(lastSeenAt).toLocaleDateString()}`;
+}
 
 export function QuizRoom({
   groupId,
@@ -65,6 +77,7 @@ export function QuizRoom({
   const createQuiz = useCreateQuiz(groupId);
   const addMissed = useAddMissed(groupId, quizId);
   const saveTemplate = useSaveTemplate(groupId, quizId);
+  const setQuizReady = useSetQuizReady(groupId, quizId);
   const navigate = useNavigate();
   const [actionError, setActionError] = useState<string | null>(null);
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
@@ -128,6 +141,18 @@ export function QuizRoom({
   const pendingAnswer = answerQuiz.isPending;
   const answeredCount = state.currentAnswers.length;
   const waitingFor = Math.max(0, state.members.length - answeredCount);
+  const me = state.members.find((member) => member.userId === state.you);
+  const readyCount = state.members.filter((member) => member.ready).length;
+  const allMembersReady =
+    state.members.length > 0 && state.members.every((member) => member.ready);
+  const waitingForReady = Math.max(0, state.members.length - readyCount);
+
+  function handleToggleReady(): void {
+    setActionError(null);
+    setQuizReady.mutate(!me?.ready, {
+      onError: (error) => setActionError(error.message),
+    });
+  }
 
   function handleStart() {
     setActionError(null);
@@ -225,40 +250,74 @@ export function QuizRoom({
         <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h2 className="text-xl font-semibold text-[var(--color-ink)]">Lobby</h2>
+              <h2 className="text-xl font-semibold text-[var(--color-ink)]">
+                Lobby
+              </h2>
               <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
-                {state.members.length} member{state.members.length === 1 ? '' : 's'} in this
-                group. The host can start the quiz when everyone is ready.
+                {readyCount} of {state.members.length} member
+                {state.members.length === 1 ? '' : 's'} ready. The host can start
+                when everyone is ready.
               </p>
             </div>
-            {state.quiz.isHost ? (
+            <div className="flex flex-wrap items-center gap-3">
+              {state.quiz.isHost ? (
+                <button
+                  type="button"
+                  onClick={handleStart}
+                  disabled={startQuiz.isPending || !allMembersReady}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                >
+                  {startQuiz.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Play className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {allMembersReady ? 'Start quiz' : `Waiting for ${waitingForReady} ready`}
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm text-[var(--color-ink-muted)]">
+                  <Lock className="h-4 w-4" aria-hidden="true" />
+                  Waiting for the host
+                </span>
+              )}
               <button
                 type="button"
-                onClick={handleStart}
-                disabled={startQuiz.isPending}
-                className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                onClick={handleToggleReady}
+                disabled={setQuizReady.isPending}
+                className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${
+                  me?.ready
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                    : 'border-[var(--color-border)] text-[var(--color-ink)] hover:bg-[var(--color-surface)]'
+                }`}
               >
-                {startQuiz.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Play className="h-4 w-4" aria-hidden="true" />
-                )}
-                Start quiz
+                {me?.ready ? 'Cancel ready' : 'I’m ready'}
               </button>
-            ) : (
-              <span className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm text-[var(--color-ink-muted)]">
-                <Lock className="h-4 w-4" aria-hidden="true" />
-                Waiting for the host
-              </span>
-            )}
+            </div>
           </div>
           <div className="mt-5 flex flex-wrap gap-2">
             {state.members.map((member) => (
               <span
                 key={member.userId}
-                className="rounded-full border border-[var(--color-border)] px-3 py-1 text-sm text-[var(--color-ink)]"
+                className={`rounded-full border px-3 py-1.5 text-sm ${
+                  member.ready
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                    : 'border-[var(--color-border)] text-[var(--color-ink)]'
+                }`}
               >
-                {member.userName}
+                <span className="flex items-center gap-2">
+                  <span>
+                    {member.userName}
+                    {state.quiz.createdBy === member.userId ? ' (host)' : ''}
+                  </span>
+                  {member.ready ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                  ) : (
+                    <span className="h-2 w-2 rounded-full bg-[var(--color-border)]" />
+                  )}
+                </span>
+                <span className="mt-0.5 block text-xs text-[var(--color-ink-muted)]">
+                  {presenceLabel(member.lastSeenAt)}
+                </span>
               </span>
             ))}
           </div>

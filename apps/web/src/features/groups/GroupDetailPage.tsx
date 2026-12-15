@@ -25,6 +25,17 @@ import type { QuizTemplate, QuizSettings } from '@study-planner/shared';
 import { defaultQuizSettings } from '@study-planner/shared';
 import { QuizSettingsForm } from './QuizSettingsForm';
 
+function presenceLabel(lastSeenAt: string | null): string {
+  if (!lastSeenAt) return 'Offline';
+  const seconds = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(lastSeenAt).getTime()) / 1_000),
+  );
+  if (seconds < 90) return 'Online';
+  if (seconds < 3_600) return `Last seen ${Math.floor(seconds / 60)}m ago`;
+  return `Last seen ${new Date(lastSeenAt).toLocaleDateString()}`;
+}
+
 const STATUS_STYLES: Record<QuizStatus, string> = {
   lobby: 'border-amber-200 bg-amber-50 text-amber-800',
   active: 'border-emerald-200 bg-emerald-50 text-emerald-800',
@@ -476,7 +487,7 @@ export function GroupDetailPage() {
                     ) : null}
                   </span>
                   <span className="text-xs text-[var(--color-ink-muted)]">
-                    {member.role === 'owner' ? 'Owner' : 'Member'}
+                    {presenceLabel(member.lastSeenAt)}
                   </span>
                 </li>
               ))}
