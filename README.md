@@ -307,10 +307,219 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide, including Supabase pooler
 
 ---
 
-## Future Improvements
-- Real-time push (WebSockets or SSE) instead of 2-second polling for group quizzes
-- Email/SMS invitations and group roles beyond host/member
-- Quiz question authoring and question-bank reuse
+## Planned Feature Plans
+
+Group study and quiz battles are implemented. The ideas below are planned, not
+built yet; **Idea 1 is the next one**.
+
+### Idea 1 — Post-quiz review + “Study what I missed”
+
+**Status:** Planned (no code changed yet).
+
+**Goal:** After a quiz finishes, every member gets a full review and can add
+their own missed cards to a personal study deck, then review them in the existing
+`/review` flow.
+
+**Recommended scope / assumptions**
+
+- “Missed” = answered incorrectly or did not answer.
+- Each user gets a personal **“Quiz Misses”** deck, created on first use. Not a
+  shared group deck.
+- Missed cards are copied with fresh SM-2 state (`interval 0`, ease `2.5`,
+  repetitions `0`, due now) so they appear immediately in the normal review queue.
+- Duplicates are prevented within that deck by comparing trimmed/lowercased
+  `front` + `back`. Adding twice the second time adds nothing.
+- If the source card was deleted after the quiz (`card_id` is null), the review
+  still shows the question text, but the card is skipped and reported.
+- No new tables or migration for v1; reuse `quiz_questions.card_id`,
+  `quiz_answers`, `decks`, and `cards`.
+
+**User flow**
+
+1. Host finishes the quiz; everyone sees the final leaderboard.
+2. A **Review quiz** section lists every question: prompt, your answer or
+   “No answer,” the correct answer, whether you were correct, and your points.
+   An “Everyone’s answers” subsection is collapsible.
+3. A button, **“Add my missed cards to Quiz Misses”**, appears only when you have
+   misses.
+4. On success, show added/skipped counts and an **Open review** action to
+   `/review`.
+5. With no misses, show “No missed cards” and hide/disable the action. If all
+   misses were already added, show “Already added” rather than duplicating.
+
+**Backend changes**
+
+1. Extend `GET /api/groups/:groupId/quizzes/:quizId` so a **finished** quiz
+   includes a `review` payload: each question’s prompt/options/correct answer,
+   your answer, and all participants’ answers, plus your missed question/card
+   IDs. Return `review: null` for lobby/active so correct answers stay hidden
+   before the finish.
+2. Add `POST /api/groups/:groupId/quizzes/:quizId/review/add-missed`:
+   - requires auth, group membership, and `status = 'finished'`;
+   - selects the current user’s missed questions;
+   - gets distinct non-null `card_id`s;
+   - gets or creates the user’s “Quiz Misses” deck;
+   - in one transaction, loads existing cards in that deck, inserts only new
+     missed cards with fresh SM-2 fields, and returns
+     `{ added, alreadyHave, skippedUnavailable }`;
+   - is idempotent under repeated clicks/tabs.
+3. Keep authorization strict: only group members can read review/add; only the
+   current user’s own misses are added.
+
+**Frontend changes**
+
+1. Extract a `QuizReview` component from `QuizRoom`’s finished state so the room
+   stays readable.
+2. Show the review list, per-question result, and collapsible participants’
+   answers.
+3. Add the add-missed button with pending/success/error states.
+4. After adding, refetch quiz state so the button changes to “Already added” or
+   “Open review.”
+5. Use a polite live region for the add result; keep “Play again” and
+   “Back to group” working.
+
+**Verification**
+
+- `typecheck`, `build`, and existing tests; add a unit test if any helper is
+  extracted (dedupe/normalization).
+- No migration needed, so the Supabase schema stays unchanged.
+- Manual two-account test:
+  1. One player gets one question wrong; the other gets it right.
+  2. Finish; confirm the wrong question is highlighted with the correct answer
+     and both players’ choices.
+  3. Add missed cards; confirm “Quiz Misses” exists and `/review` contains the
+     card.
+  4. Rate the copied card and confirm SM-2 updates.
+  5. Add missed again; confirm 0 added / no duplicate.
+  6. Confirm an active quiz does not show correct answers or the add action.
+  7. Optional: delete a source card before finishing; confirm the review shows
+     the question but skips the copy.
+
+**Edge cases / notes**
+
+- Copied cards duplicate the source card in the user’s library; acceptable for
+  missed-card review in v1.
+- Fresh SM-2 loses the original card’s scheduling history; copying history is a
+  possible v2.
+- A quiz can have up to 20 questions, so the review payload stays small.
+- If the source card is deleted, `card_id` becomes null; handle gracefully.
+
+**Implementation order**
+
+1. Backend review payload + idempotent add-missed endpoint.
+2. Build/typecheck/test the API path.
+3. Quiz review UI + add button.
+4. Manual two-account QA.
+5. Update verification docs, commit, and deploy.
+
+### Idea 2 — Host-authored questions and question reuse
+
+**Status:** Planned.
+
+**Goal:** Let a host write custom quiz questions and reuse a good quiz as a
+template/question bank, instead of relying only on cards.
+
+**Scope**
+
+- Add a quiz builder step: add/edit/delete a question with prompt, four options,
+  correct option, and optional explanation.
+- Allow custom questions alongside card-generated questions.
+- Save a quiz as a reusable template and load it into a new group quiz.
+- Later: a group/host question bank.
+
+**Notes**
+
+- This needs a schema change (e.g. custom question fields or a template table)
+  and a quiz-creation refactor, unlike Idea 1.
+- Validate four unique options and exactly one correct answer; preview before
+  create.
+
+### Idea 3 — More quiz modes, including teams
+
+**Status:** Planned.
+
+**Goal:** Add host-configurable quiz modes: per-question timer, shuffle
+questions/options, hide the leaderboard until the end, sudden death, and team
+mode.
+
+**Scope**
+
+- Solo modes first: optional timer, shuffle, reveal delay, sudden-death final.
+- Team mode: split members into teams, combine scores, show a team leaderboard.
+- Settings live in the lobby; host can change before start (and possibly during
+  a quiz with clear rules).
+
+**Notes**
+
+- Team mode is the largest part; consider shipping solo modes first, then teams.
+- Timer needs server-side deadlines and a clear “time up” behavior; clients must
+  not be trusted for scoring.
+- Polling/SSE assumptions still apply.
+
+### Idea 4 — Better live feel: ready state, presence, and lighter updates
+
+**Status:** Planned.
+
+**Goal:** Make the live room feel faster and more coordinated: ready-up,
+presence, and updates closer to real-time.
+
+**Scope**
+
+- “I’m ready” button; host can start when everyone is ready (or with a minimum
+  count).
+- Presence/last-seen in the lobby/room.
+- Replace 2-second polling with SSE where practical, or reduce polling to ~1s.
+- Keep polling as a fallback for reconnects/Vercel constraints.
+
+**Notes**
+
+- Vercel serverless has connection/cost constraints for long-lived SSE/WebSockets;
+  design a fallback and measure before committing.
+- Ready state needs a table/column and cleanup when users leave.
+
+### Idea 5 — Social and engagement features
+
+**Status:** Planned.
+
+**Goal:** Make groups easier to invite and more likely to come back.
+
+**Scope**
+
+- Invite links with the code prefilled (and copy-link button).
+- In-app notifications when a quiz starts or a group invites you.
+- Weekly group leaderboard / simple achievements or streaks.
+- Optional shareable results summary.
+
+**Notes**
+
+- Email/SMS requires an external provider; start with in-app notifications and
+  links.
+- Define privacy/frequency rules for notifications and leaderboards.
+
+### Idea 6 — Host results dashboard
+
+**Status:** Planned.
+
+**Goal:** Give the host (and ideally everyone) insight into how the quiz went.
+
+**Scope**
+
+- Per-question statistics: answer distribution, percent correct, average response
+  time, most-missed option.
+- Common wrong answers and a per-player breakdown.
+- CSV/JSON export of results.
+
+**Notes**
+
+- Much of this can reuse the Idea 1 review payload.
+- Add an aggregate endpoint or build it from finished quiz data; keep permissions
+  group-member-only.
+- Export should be explicit and rate-limited if exposed publicly.
+
+---
+
+## Small Improvements / Backlog
+
 - Dark mode theme toggle with persisted system preference
 - Offline-first review queue & background sync (PWA + IndexedDB)
 - Daily study goals and scheduled review reminders
