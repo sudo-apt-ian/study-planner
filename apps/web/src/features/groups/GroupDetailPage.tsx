@@ -14,10 +14,14 @@ import {
   useCreateQuiz,
   useGroup,
   useGroupQuizzes,
+  useGroupTemplates,
   useLeaveGroup,
+  useUseTemplate,
 } from './groupsApi';
+import { CustomQuizBuilder } from './CustomQuizBuilder';
 import { useDecks } from '@/features/decks/decksApi';
 import { QuizRoom } from './QuizRoom';
+import type { QuizTemplate } from '@study-planner/shared';
 
 const STATUS_STYLES: Record<QuizStatus, string> = {
   lobby: 'border-amber-200 bg-amber-50 text-amber-800',
@@ -31,6 +35,51 @@ const STATUS_LABELS: Record<QuizStatus, string> = {
   finished: 'Finished',
 };
 
+function TemplateItem({
+  template,
+  groupId,
+  onUsed,
+}: {
+  template: QuizTemplate;
+  groupId: string;
+  onUsed: (quizId: string) => void;
+}) {
+  const useTemplate = useUseTemplate(groupId, template.id);
+
+  return (
+    <li className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="truncate font-semibold text-[var(--color-ink)]">
+            {template.name}
+          </h3>
+          <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
+            {template.questionCount} questions · saved{' '}
+            {new Date(template.createdAt).toLocaleDateString()}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            useTemplate.mutate(undefined, {
+              onSuccess: (data) => onUsed(data.quiz.id),
+            })
+          }
+          disabled={useTemplate.isPending}
+          className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+        >
+          {useTemplate.isPending ? 'Opening…' : 'Use template'}
+        </button>
+      </div>
+      {useTemplate.error ? (
+        <p role="alert" className="mt-2 text-sm text-[var(--color-danger)]">
+          {useTemplate.error.message}
+        </p>
+      ) : null}
+    </li>
+  );
+}
+
 export function GroupDetailPage() {
   const { groupId } = useParams<{ groupId: string }>();
   const groupQuery = useGroup(groupId);
@@ -42,6 +91,8 @@ export function GroupDetailPage() {
   const [selectedDeckId, setSelectedDeckId] = useState('');
   const [copied, setCopied] = useState(false);
   const [questionCount, setQuestionCount] = useState(5);
+  const [creationMode, setCreationMode] = useState<'deck' | 'custom'>('deck');
+  const templatesQuery = useGroupTemplates(groupId);
   const navigate = useNavigate();
 
   const group = groupQuery.data;
@@ -170,69 +221,108 @@ export function GroupDetailPage() {
               Start a quiz
             </h2>
             <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
-              Pick one of your decks. Everyone in the group gets the same multiple-choice
-              questions, and points are awarded for correct answers and speed.
+              {creationMode === 'custom'
+                ? 'Write your own questions. Everyone in the group gets the same multiple-choice questions, and points are awarded for correct answers and speed.'
+                : 'Pick one of your decks. Everyone in the group gets the same multiple-choice questions, and points are awarded for correct answers and speed.'}
             </p>
-            <form onSubmit={handleCreateQuiz} className="mt-4 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_140px_auto] gap-3 sm:items-end">
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium text-[var(--color-ink)]">
-                  Deck
-                </span>
-                <select
-                  value={activeDeckId}
-                  onChange={(event) => setSelectedDeckId(event.target.value)}
-                  disabled={usableDecks.length === 0 || decksQuery.isLoading}
-                  className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {usableDecks.length === 0 ? (
-                    <option value="">No deck with enough cards</option>
-                  ) : null}
-                  {usableDecks.map((deck) => (
-                    <option key={deck.id} value={deck.id}>
-                      {deck.name} ({deck.totalCards} cards)
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium text-[var(--color-ink)]">
-                  Questions
-                </span>
-                <select
-                  value={questionCount}
-                  onChange={(event) => setQuestionCount(Number(event.target.value))}
-                  className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
-                >
-                  {[5, 10, 15, 20].map((count) => (
-                    <option key={count} value={count}>
-                      {count}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <div className="mt-4 inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
               <button
-                type="submit"
-                disabled={createQuiz.isPending || !activeDeckId || decksQuery.isLoading}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                type="button"
+                onClick={() => setCreationMode('deck')}
+                className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
+                  creationMode === 'deck'
+                    ? 'bg-[var(--color-surface-elevated)] text-[var(--color-ink)]'
+                    : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
+                } cursor-pointer`}
               >
-                {createQuiz.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Play className="h-4 w-4" aria-hidden="true" />
-                )}
-                Create
+                From deck
               </button>
-            </form>
-            {createQuiz.error ? (
-              <p className="mt-3 text-sm text-[var(--color-danger)]" role="alert">
-                {createQuiz.error.message}
-              </p>
-            ) : null}
-            {usableDecks.length === 0 && !decksQuery.isLoading ? (
-              <p className="mt-3 text-sm text-[var(--color-ink-muted)]">
-                Create a deck with at least {questionCount} cards before starting a quiz.
-              </p>
-            ) : null}
+              <button
+                type="button"
+                onClick={() => setCreationMode('custom')}
+                className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
+                  creationMode === 'custom'
+                    ? 'bg-[var(--color-surface-elevated)] text-[var(--color-ink)]'
+                    : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
+                } cursor-pointer`}
+              >
+                Custom questions
+              </button>
+            </div>
+
+            {creationMode === 'custom' ? (
+              <CustomQuizBuilder
+                groupId={groupId ?? ''}
+                onCreated={(quizId) => setSelectedQuizId(quizId)}
+              />
+            ) : (
+              <>
+                <form
+                  onSubmit={handleCreateQuiz}
+                  className="mt-4 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_140px_auto] gap-3 sm:items-end"
+                >
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-medium text-[var(--color-ink)]">
+                      Deck
+                    </span>
+                    <select
+                      value={activeDeckId}
+                      onChange={(event) => setSelectedDeckId(event.target.value)}
+                      disabled={usableDecks.length === 0 || decksQuery.isLoading}
+                      className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {usableDecks.length === 0 ? (
+                        <option value="">No deck with enough cards</option>
+                      ) : null}
+                      {usableDecks.map((deck) => (
+                        <option key={deck.id} value={deck.id}>
+                          {deck.name} ({deck.totalCards} cards)
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-medium text-[var(--color-ink)]">
+                      Questions
+                    </span>
+                    <select
+                      value={questionCount}
+                      onChange={(event) => setQuestionCount(Number(event.target.value))}
+                      className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                    >
+                      {[5, 10, 15, 20].map((count) => (
+                        <option key={count} value={count}>
+                          {count}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={createQuiz.isPending || !activeDeckId || decksQuery.isLoading}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                  >
+                    {createQuiz.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Play className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    Create
+                  </button>
+                </form>
+                {createQuiz.error ? (
+                  <p className="mt-3 text-sm text-[var(--color-danger)]" role="alert">
+                    {createQuiz.error.message}
+                  </p>
+                ) : null}
+                {usableDecks.length === 0 && !decksQuery.isLoading ? (
+                  <p className="mt-3 text-sm text-[var(--color-ink-muted)]">
+                    Create a deck with at least {questionCount} cards before
+                    starting a quiz.
+                  </p>
+                ) : null}
+              </>
+            )}
           </section>
 
           <section aria-labelledby="quizzes-heading">
@@ -294,6 +384,48 @@ export function GroupDetailPage() {
                       {quiz.status === 'lobby' ? 'Open lobby' : 'Open quiz'}
                     </button>
                   </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section aria-labelledby="templates-heading" className="mt-8">
+            <div className="mb-4 flex items-center justify-between">
+              <h2
+                id="templates-heading"
+                className="text-xl font-semibold text-[var(--color-ink)]"
+              >
+                Templates
+              </h2>
+              <span className="text-sm text-[var(--color-ink-muted)]">
+                {templatesQuery.data?.length ?? 0}{' '}
+                {(templatesQuery.data?.length ?? 0) === 1 ? 'template' : 'templates'}
+              </span>
+            </div>
+
+            {templatesQuery.isLoading ? (
+              <div className="h-24 animate-pulse rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)]" />
+            ) : templatesQuery.isError ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-[var(--color-danger)]"
+              >
+                Could not load templates.
+              </div>
+            ) : (templatesQuery.data ?? []).length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6 text-sm text-[var(--color-ink-muted)]">
+                No templates yet. Open a finished quiz and choose “Save as
+                template” to reuse its questions.
+              </div>
+            ) : (
+              <ul className="space-y-3">
+                {(templatesQuery.data ?? []).map((template) => (
+                  <TemplateItem
+                    key={template.id}
+                    template={template}
+                    groupId={groupId ?? ''}
+                    onUsed={setSelectedQuizId}
+                  />
                 ))}
               </ul>
             )}

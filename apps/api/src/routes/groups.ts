@@ -5,6 +5,7 @@ import {
   calculateQuizPoints,
   createGroupSchema,
   createQuizSchema,
+  createTemplateSchema,
   joinGroupSchema,
   type Group,
   type GroupDetail,
@@ -13,9 +14,12 @@ import {
   type GroupSummary,
   type PublicQuizQuestion,
   type QuizAnswer,
+  type QuizQuestionSource,
   type QuizReview,
   type QuizReviewAnswer,
   type QuizState,
+  type QuizTemplate,
+  type QuizTemplateQuestion,
 } from '@study-planner/shared';
 import { query, withTransaction } from '../db/pool.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -117,7 +121,33 @@ interface QuizQuestionRow {
   options: string[];
   correct_option: number;
   card_id: string | null;
+  source_type: QuizQuestionSource;
   opens_at: Date | null;
+}
+
+interface QuizTemplateQuestionRow {
+  source_type: QuizQuestionSource;
+  card_id: string | null;
+  prompt: string;
+  options: string[];
+  correct_option: number;
+}
+
+interface QuizTemplateRow {
+  id: string;
+  name: string;
+  questions: QuizTemplateQuestion[];
+  created_at: Date;
+}
+
+interface NewQuizQuestion {
+  index: number;
+  prompt: string;
+  correctAnswer: string;
+  options: string[];
+  correctOption: number;
+  cardId: string | null;
+  sourceType: QuizQuestionSource;
 }
 
 interface QuizAnswerRow {
@@ -138,6 +168,7 @@ interface ReviewQuestionRow {
   options: string[];
   correct_option: number;
   card_id: string | null;
+  source_type: QuizQuestionSource;
   source_front: string | null;
   source_back: string | null;
 }
@@ -211,6 +242,76 @@ function mapQuizQuestion(row: QuizQuestionRow): PublicQuizQuestion {
     prompt: row.prompt,
     options: row.options,
   };
+}
+
+function mapQuizTemplate(row: QuizTemplateRow): QuizTemplate {
+  return {
+    id: row.id,
+    name: row.name,
+    createdAt: row.created_at.toISOString(),
+    questionCount: row.questions.length,
+    questions: row.questions,
+  };
+}
+
+function parseTemplateQuestions(value: unknown): QuizTemplateQuestion[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 20) {
+    throw new AppError(500, 'INVALID_TEMPLATE', 'Quiz template has invalid questions');
+  }
+
+  return value.map((entry) => {
+    if (typeof entry !== 'object' || entry === null) {
+      throw new AppError(500, 'INVALID_TEMPLATE', 'Quiz template has invalid questions');
+    }
+    const candidate = entry as Partial<QuizTemplateQuestion>;
+    const sourceType = candidate.sourceType;
+    if (sourceType !== 'card' && sourceType !== 'custom') {
+      throw new AppError(500, 'INVALID_TEMPLATE', 'Quiz template has invalid questions');
+    }
+    if (
+      typeof candidate.prompt !== 'string' ||
+      candidate.prompt.trim().length === 0
+    ) {
+      throw new AppError(500, 'INVALID_TEMPLATE', 'Quiz template has invalid questions');
+    }
+
+    const rawOptions = candidate.options;
+    if (
+      !Array.isArray(rawOptions) ||
+      rawOptions.length !== 4 ||
+      rawOptions.some(
+        (option) => typeof option !== 'string' || option.trim().length === 0,
+      )
+    ) {
+      throw new AppError(500, 'INVALID_TEMPLATE', 'Quiz template has invalid questions');
+    }
+    const options = rawOptions as string[];
+    if (new Set(options.map((option) => option.trim().toLowerCase())).size !== 4) {
+      throw new AppError(500, 'INVALID_TEMPLATE', 'Quiz template has invalid questions');
+    }
+
+    if (
+      typeof candidate.correctOption !== 'number' ||
+      !Number.isInteger(candidate.correctOption) ||
+      candidate.correctOption < 0 ||
+      candidate.correctOption > 3
+    ) {
+      throw new AppError(500, 'INVALID_TEMPLATE', 'Quiz template has invalid questions');
+    }
+
+    return {
+      sourceType,
+      cardId:
+        sourceType === 'card' &&
+        typeof candidate.cardId === 'string' &&
+        UUID_RE.test(candidate.cardId)
+          ? candidate.cardId
+          : null,
+      prompt: candidate.prompt.trim(),
+      options: options.map((option) => option.trim()),
+      correctOption: candidate.correctOption,
+    };
+  });
 }
 
 function mapAnswer(row: QuizAnswerRow): QuizAnswer {
@@ -344,7 +445,9 @@ async function getQuizReview(
 ): Promise<QuizReview> {
   const { rows: questionRows } = await query<ReviewQuestionRow>(
     `SELECT q.id, q.question_index, q.prompt, q.correct_answer, q.options,
-            q.correct_option, q.card_id, c.front AS source_front, c.back AS source_back
+            q.correct_option, q.card_id, q.source_type,
+            CASE WHEN q.source_type = 'custom' THEN q.prompt ELSE c.front END AS source_front,
+            CASE WHEN q.source_type = 'custom' THEN q.correct_answer ELSE c.back END AS source_back
      FROM quiz_questions q
      LEFT JOIN cards c ON c.id = q.card_id
      WHERE q.quiz_session_id = $1
@@ -424,6 +527,7 @@ async function getQuizReview(
       answers,
       missedCardId: missed ? question.card_id : null,
       addedToQuizMisses,
+      sourceType: question.source_type,
     };
   });
 
@@ -727,61 +831,94 @@ groupsRouter.post(
     const userId = req.user!.id;
     await assertGroupMember(groupId, userId);
 
-    const { rows: deckRows } = await query<{ id: string; name: string }>(
-      'SELECT id, name FROM decks WHERE id = $1 AND user_id = $2',
-      [req.body.deckId, userId],
-    );
-    const deck = deckRows[0];
-    if (!deck) {
-      throw new AppError(404, 'DECK_NOT_FOUND', 'Deck not found');
-    }
+    const deckId = req.body.deckId as string | undefined;
+    const customQuestions = req.body.customQuestions as
+      | Array<{ prompt: string; options: string[]; correctOption: number }>
+      | undefined;
+    const requestedCount = customQuestions?.length ?? req.body.questionCount ?? 5;
 
-    const { rows: cardRows } = await query<CardRow>(
-      'SELECT id, front, back FROM cards WHERE deck_id = $1 ORDER BY random()',
-      [req.body.deckId],
-    );
-    if (cardRows.length < req.body.questionCount) {
-      throw new AppError(
-        400,
-        'DECK_TOO_SMALL',
-        `This deck has ${cardRows.length} cards; it needs at least ${req.body.questionCount} for this quiz`,
-      );
-    }
+    let questions: NewQuizQuestion[];
+    let deckName: string | null = null;
+    let sessionDeckId: string | null = deckId ?? null;
 
-    const { rows: poolRows } = await query<{ back: string }>(
-      `SELECT DISTINCT c.back
-       FROM cards c
-       JOIN decks d ON d.id = c.deck_id
-       JOIN group_members gm ON gm.user_id = d.user_id AND gm.group_id = $1`,
-      [groupId],
-    );
-    const pool = [...new Set(poolRows.map((row) => row.back))];
-
-    if (pool.length < 4) {
-      throw new AppError(
-        400,
-        'NOT_ENOUGH_ANSWERS',
-        'The group needs at least 4 distinct card backs to make multiple-choice questions',
-      );
-    }
-
-    const selectedCards = shuffle(cardRows).slice(0, req.body.questionCount);
-    const questions = selectedCards.map((card, index) => {
-      const distractors = shuffle(pool.filter((back) => back !== card.back))
-        .slice(0, 3)
-        .map((back) => back);
-      const options = shuffle([card.back, ...distractors]);
-      return {
+    if (customQuestions && customQuestions.length > 0) {
+      questions = customQuestions.map((question, index) => ({
         index,
-        prompt: card.front,
-        correctAnswer: card.back,
-        options,
-        correctOption: options.indexOf(card.back),
-        cardId: card.id,
-      };
-    });
+        prompt: question.prompt,
+        correctAnswer: question.options[question.correctOption]!,
+        options: question.options,
+        correctOption: question.correctOption,
+        cardId: null,
+        sourceType: 'custom',
+      }));
+    } else {
+      if (!deckId) {
+        throw new AppError(
+          400,
+          'INVALID_QUIZ',
+          'Provide a deck or at least one custom question',
+        );
+      }
 
-    const title = req.body.title?.trim() || `${deck.name} quiz`;
+      const { rows: deckRows } = await query<{ id: string; name: string }>(
+        'SELECT id, name FROM decks WHERE id = $1 AND user_id = $2',
+        [deckId, userId],
+      );
+      const deck = deckRows[0];
+      if (!deck) {
+        throw new AppError(404, 'DECK_NOT_FOUND', 'Deck not found');
+      }
+
+      const { rows: cardRows } = await query<CardRow>(
+        'SELECT id, front, back FROM cards WHERE deck_id = $1 ORDER BY random()',
+        [deckId],
+      );
+      if (cardRows.length < requestedCount) {
+        throw new AppError(
+          400,
+          'DECK_TOO_SMALL',
+          `This deck has ${cardRows.length} cards; it needs at least ${requestedCount} for this quiz`,
+        );
+      }
+
+      const { rows: poolRows } = await query<{ back: string }>(
+        `SELECT DISTINCT c.back
+         FROM cards c
+         JOIN decks d ON d.id = c.deck_id
+         JOIN group_members gm ON gm.user_id = d.user_id AND gm.group_id = $1`,
+        [groupId],
+      );
+      const pool = [...new Set(poolRows.map((row) => row.back))];
+
+      if (pool.length < 4) {
+        throw new AppError(
+          400,
+          'NOT_ENOUGH_ANSWERS',
+          'The group needs at least 4 distinct card backs to make multiple-choice questions',
+        );
+      }
+
+      const selectedCards = shuffle(cardRows).slice(0, requestedCount);
+      questions = selectedCards.map((card, index) => {
+        const distractors = shuffle(pool.filter((back) => back !== card.back))
+          .slice(0, 3)
+          .map((back) => back);
+        const options = shuffle([card.back, ...distractors]);
+        return {
+          index,
+          prompt: card.front,
+          correctAnswer: card.back,
+          options,
+          correctOption: options.indexOf(card.back),
+          cardId: card.id,
+          sourceType: 'card' as const,
+        };
+      });
+      deckName = deck.name;
+    }
+
+    const title = req.body.title?.trim() || (deckId ? `${deckName} quiz` : 'Custom quiz');
+    const finalQuestionCount = questions.length;
 
     const created = await withTransaction(async (client) => {
       const { rows } = await client.query<QuizRow>(
@@ -790,7 +927,7 @@ groupsRouter.post(
          VALUES ($1, $2, $3, $4, $5, 'lobby', 0)
          RETURNING id, group_id, created_by, deck_id, title, question_count,
                    status, current_question, started_at, finished_at`,
-        [groupId, userId, req.body.deckId, title, req.body.questionCount],
+        [groupId, userId, sessionDeckId, title, finalQuestionCount],
       );
       const quiz = rows[0];
       if (!quiz) {
@@ -800,8 +937,8 @@ groupsRouter.post(
       for (const question of questions) {
         await client.query(
           `INSERT INTO quiz_questions
-             (quiz_session_id, question_index, prompt, correct_answer, options, correct_option, card_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+             (quiz_session_id, question_index, prompt, correct_answer, options, correct_option, card_id, source_type)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
           [
             quiz.id,
             question.index,
@@ -810,6 +947,7 @@ groupsRouter.post(
             question.options,
             question.correctOption,
             question.cardId,
+            question.sourceType,
           ],
         );
       }
@@ -834,6 +972,150 @@ groupsRouter.post(
     res.status(201).json({ quiz: mapQuiz(quizRow) });
   },
 );
+
+groupsRouter.post(
+  '/:groupId/quizzes/:quizId/template',
+  validateBody(createTemplateSchema),
+  async (req, res) => {
+    const groupId = requireUuid(req.params.groupId, 'group id');
+    const quizId = requireUuid(req.params.quizId, 'quiz id');
+    const userId = req.user!.id;
+    await assertGroupMember(groupId, userId);
+    await getQuizRow(groupId, quizId);
+
+    const { rows } = await query<QuizTemplateQuestionRow>(
+      `SELECT source_type, card_id, prompt, options, correct_option
+       FROM quiz_questions
+       WHERE quiz_session_id = $1
+       ORDER BY question_index ASC`,
+      [quizId],
+    );
+
+    const questions: QuizTemplateQuestion[] = rows.map((row) => ({
+      sourceType: row.source_type,
+      cardId: row.card_id,
+      prompt: row.prompt,
+      options: row.options,
+      correctOption: row.correct_option,
+    }));
+
+    const { rows: templateRows } = await query<QuizTemplateRow>(
+      `INSERT INTO quiz_templates (created_by, name, questions)
+       VALUES ($1, $2, $3::jsonb)
+       RETURNING id, name, questions, created_at`,
+      [userId, req.body.name, JSON.stringify(questions)],
+    );
+
+    const template = templateRows[0];
+    if (!template) {
+      throw new AppError(500, 'TEMPLATE_CREATE_FAILED', 'Could not create template');
+    }
+
+    res.status(201).json({ template: mapQuizTemplate(template) });
+  },
+);
+
+groupsRouter.get('/:groupId/templates', async (req, res) => {
+  const groupId = requireUuid(req.params.groupId, 'group id');
+  await assertGroupMember(groupId, req.user!.id);
+
+  const { rows } = await query<QuizTemplateRow>(
+    `SELECT id, name, questions, created_at
+     FROM quiz_templates
+     WHERE created_by = $1
+     ORDER BY created_at DESC`,
+    [req.user!.id],
+  );
+
+  res.json({ templates: rows.map(mapQuizTemplate) });
+});
+
+groupsRouter.post('/:groupId/templates/:templateId/use', async (req, res) => {
+  const groupId = requireUuid(req.params.groupId, 'group id');
+  const templateId = requireUuid(req.params.templateId, 'template id');
+  const userId = req.user!.id;
+  await assertGroupMember(groupId, userId);
+
+  const { rows } = await query<QuizTemplateRow>(
+    `SELECT id, name, questions, created_at
+     FROM quiz_templates
+     WHERE id = $1 AND created_by = $2`,
+    [templateId, userId],
+  );
+  const template = rows[0];
+  if (!template) {
+    throw new AppError(404, 'TEMPLATE_NOT_FOUND', 'Template not found');
+  }
+
+  const questions = parseTemplateQuestions(template.questions);
+  const cardIds = questions
+    .filter((question) => question.sourceType === 'card' && question.cardId !== null)
+    .map((question) => question.cardId as string);
+  const { rows: cardRows } = await query<{ id: string }>(
+    'SELECT id FROM cards WHERE id = ANY($1::uuid[])',
+    [cardIds],
+  );
+  const availableCards = new Set(cardRows.map((row) => row.id));
+
+  const created = await withTransaction(async (client) => {
+    const { rows } = await client.query<QuizRow>(
+      `INSERT INTO quiz_sessions
+         (group_id, created_by, deck_id, title, question_count, status, current_question)
+       VALUES ($1, $2, NULL, $3, $4, 'lobby', 0)
+       RETURNING id, group_id, created_by, deck_id, title, question_count,
+                 status, current_question, started_at, finished_at`,
+      [groupId, userId, template.name, questions.length],
+    );
+    const quiz = rows[0];
+    if (!quiz) {
+      throw new AppError(500, 'QUIZ_CREATE_FAILED', 'Could not create quiz');
+    }
+
+    for (const [index, question] of questions.entries()) {
+      const cardId =
+        question.sourceType === 'card' &&
+        question.cardId !== null &&
+        availableCards.has(question.cardId)
+          ? question.cardId
+          : null;
+      const sourceType: QuizQuestionSource = cardId ? 'card' : 'custom';
+
+      await client.query(
+        `INSERT INTO quiz_questions
+           (quiz_session_id, question_index, prompt, correct_answer, options, correct_option, card_id, source_type)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          quiz.id,
+          index,
+          question.prompt,
+          question.options[question.correctOption]!,
+          question.options,
+          question.correctOption,
+          cardId,
+          sourceType,
+        ],
+      );
+    }
+
+    return quiz.id;
+  });
+
+  const { rows: quizRows } = await query<GroupQuizRow>(
+    `SELECT q.id, q.title, q.status, q.deck_id, q.question_count, q.current_question,
+            q.created_by, u.name AS host_name, 0 AS answered_count,
+            q.created_at, q.started_at, q.finished_at
+     FROM quiz_sessions q
+     JOIN users u ON u.id = q.created_by
+     WHERE q.id = $1`,
+    [created],
+  );
+  const quizRow = quizRows[0];
+  if (!quizRow) {
+    throw new AppError(500, 'QUIZ_CREATE_FAILED', 'Could not load quiz');
+  }
+
+  res.status(201).json({ quiz: mapQuiz(quizRow) });
+});
 
 groupsRouter.post('/:groupId/quizzes/:quizId/start', async (req, res) => {
   const groupId = requireUuid(req.params.groupId, 'group id');
@@ -1087,9 +1369,12 @@ groupsRouter.post(
 
       const { rows: missedRows } = await client.query<{
         question_id: string;
+        source_type: QuizQuestionSource;
         card_id: string | null;
+        prompt: string;
+        correct_answer: string;
       }>(
-        `SELECT q.id AS question_id, q.card_id
+        `SELECT q.id AS question_id, q.source_type, q.card_id, q.prompt, q.correct_answer
          FROM quiz_questions q
          LEFT JOIN quiz_answers a
            ON a.question_id = q.id AND a.user_id = $2
@@ -1099,15 +1384,17 @@ groupsRouter.post(
         [quizId, userId],
       );
 
+      const cardMisses = missedRows.filter((row) => row.source_type === 'card');
+      const customMisses = missedRows.filter((row) => row.source_type === 'custom');
       const cardIds = [
         ...new Set(
-          missedRows
+          cardMisses
             .map((row) => row.card_id)
             .filter((cardId): cardId is string => cardId !== null),
         ),
       ];
 
-      if (cardIds.length === 0) {
+      if (cardIds.length === 0 && customMisses.length === 0) {
         return {
           added: 0,
           alreadyHave: 0,
@@ -1186,9 +1473,30 @@ groupsRouter.post(
         added += 1;
       }
 
+      for (const row of customMisses) {
+        const key = cardKey(row.prompt, row.correct_answer);
+        if (seenSourceKeys.has(key)) continue;
+        seenSourceKeys.add(key);
+
+        if (existingKeys.has(key)) {
+          alreadyHave += 1;
+          continue;
+        }
+
+        await client.query(
+          `INSERT INTO cards (deck_id, front, back)
+           VALUES ($1, $2, $3)`,
+          [deckId, row.prompt, row.correct_answer],
+        );
+        existingKeys.add(key);
+        added += 1;
+      }
+
       const foundSourceIds = new Set(sourceCards.map((card) => card.id));
       const skippedUnavailable = missedRows.filter(
-        (row) => !row.card_id || !foundSourceIds.has(row.card_id),
+        (row) =>
+          row.source_type === 'card' &&
+          (!row.card_id || !foundSourceIds.has(row.card_id)),
       ).length;
 
       return { added, alreadyHave, skippedUnavailable, deckId };

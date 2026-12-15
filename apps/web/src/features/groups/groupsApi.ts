@@ -11,6 +11,7 @@ import type {
   AddMissedResult,
   QuizLeaderboardEntry,
   QuizState,
+  QuizTemplate,
 } from '@study-planner/shared';
 import { apiFetch } from '@/lib/api';
 
@@ -21,6 +22,7 @@ export const groupKeys = {
   quizzes: (groupId: string) => [...groupKeys.all, 'quizzes', groupId] as const,
   quiz: (groupId: string, quizId: string) =>
     [...groupKeys.all, 'quiz', groupId, quizId] as const,
+  templates: (groupId: string) => [...groupKeys.all, 'templates', groupId] as const,
 };
 
 export function useGroups() {
@@ -102,6 +104,73 @@ export function useCreateQuiz(groupId: string) {
         method: 'POST',
         body: JSON.stringify(input),
       }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: groupKeys.quizzes(groupId) });
+    },
+  });
+}
+
+export interface CustomQuizInput {
+  customQuestions: Array<{
+    prompt: string;
+    options: string[];
+    correctOption: number;
+  }>;
+  title?: string;
+}
+
+export function useCreateCustomQuiz(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CustomQuizInput) =>
+      apiFetch<{ quiz: GroupQuiz }>(`/groups/${groupId}/quizzes`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: groupKeys.quizzes(groupId) });
+    },
+  });
+}
+
+export function useGroupTemplates(groupId: string | undefined) {
+  return useQuery({
+    queryKey: groupKeys.templates(groupId ?? 'none'),
+    queryFn: async () => {
+      const res = await apiFetch<{ templates: QuizTemplate[] }>(
+        `/groups/${groupId}/templates`,
+      );
+      return res.templates;
+    },
+    enabled: Boolean(groupId),
+  });
+}
+
+export function useSaveTemplate(groupId: string, quizId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string }) =>
+      apiFetch<{ template: QuizTemplate }>(
+        `/groups/${groupId}/quizzes/${quizId}/template`,
+        {
+          method: 'POST',
+          body: JSON.stringify(input),
+        },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: groupKeys.templates(groupId) });
+    },
+  });
+}
+
+export function useUseTemplate(groupId: string, templateId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ quiz: GroupQuiz }>(
+        `/groups/${groupId}/templates/${templateId}/use`,
+        { method: 'POST' },
+      ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: groupKeys.quizzes(groupId) });
     },

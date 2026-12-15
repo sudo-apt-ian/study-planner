@@ -157,7 +157,8 @@ Study Planner/
     │   │   │   ├── migrate.ts            # Idempotent SQL migration runner
     │   │   │   └── migrations/
     │   │   │       ├── 001_initial_schema.sql
-    │   │   │       └── 003_groups_quizzes.sql
+    │   │   │       ├── 003_groups_quizzes.sql
+    │   │   │       └── 004_quiz_templates.sql
     │   │   ├── lib/auth.ts               # scrypt hashing + HS256 JWT + tests
     │   │   ├── middleware/               # requireAuth, validateBody, errorHandler
     │   │   └── routes/                   # health, auth, decks, cards, groups, sessions
@@ -176,7 +177,8 @@ Study Planner/
 ## Database Schema
 
 Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db/migrations/001_initial_schema.sql) and extended by
-[`003_groups_quizzes.sql`](apps/api/src/db/migrations/003_groups_quizzes.sql):
+[`003_groups_quizzes.sql`](apps/api/src/db/migrations/003_groups_quizzes.sql) and
+[`004_quiz_templates.sql`](apps/api/src/db/migrations/004_quiz_templates.sql):
 
 | Table | Purpose | Key Indexes |
 | --- | --- | --- |
@@ -188,8 +190,9 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `groups` | Group names and 8-character invite codes | unique `invite_code`; `idx_groups_created_by` |
 | `group_members` | Group membership and owner/member role | primary key `(group_id, user_id)`; `idx_group_members_user` |
 | `quiz_sessions` | Quiz rooms (`lobby` / `active` / `finished`), host, deck snapshot, question count | `idx_quiz_sessions_group` |
-| `quiz_questions` | Question prompts, four shuffled options, correct option, card snapshot, per-question `opens_at` | unique `(quiz_session_id, question_index)` |
+| `quiz_questions` | Question prompts, four shuffled options, correct option, card snapshot, `source_type` (`card`/`custom`), per-question `opens_at` | unique `(quiz_session_id, question_index)` |
 | `quiz_answers` | One answer per user/question: choice, correctness, response time, points | unique `(question_id, user_id)`; `idx_quiz_answers_user` |
+| `quiz_templates` | Per-user reusable quiz snapshots (JSONB questions) | `idx_quiz_templates_creator` |
 
 ---
 
@@ -212,8 +215,11 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `GET` / `POST` | `/api/groups` | List my groups / create a group (returns invite code) |
 | `POST` | `/api/groups/join` | Join a group with an invite code |
 | `GET` / `DELETE` | `/api/groups/:id` | Group detail + members / leave (ownership transfers if the host leaves) |
-| `GET` / `POST` | `/api/groups/:id/quizzes` | List quizzes / create a quiz from a deck (lobby) |
+| `GET` / `POST` | `/api/groups/:id/quizzes` | List quizzes / create a deck or custom quiz (lobby) |
 | `GET` | `/api/groups/:id/quizzes/:quizId` | Quiz state: current question, my answer, results, leaderboard |
+| `POST` | `/api/groups/:id/quizzes/:quizId/template` | Save a quiz snapshot as a template |
+| `GET` | `/api/groups/:id/templates` | List my templates |
+| `POST` | `/api/groups/:id/templates/:templateId/use` | Create a lobby quiz from a template |
 | `POST` | `/api/groups/:id/quizzes/:quizId/start` | Host starts the quiz |
 | `POST` | `/api/groups/:id/quizzes/:quizId/answer` | Submit one answer to the current question |
 | `POST` | `/api/groups/:id/quizzes/:quizId/next` | Host advances (or finishes on the last question) |
@@ -292,7 +298,7 @@ npm test
 
 ## Deployment Plan
 
-1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`).
+1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`) and templates/custom questions (`004_quiz_templates.sql`).
 2. **Vercel (web + serverless API)**: Import the repository with **Root Directory = repo root**, Framework Preset **Other**, Build Command `npm run build`, and Output Directory `apps/web/dist`. Add `DATABASE_URL`, `JWT_SECRET`, and `NODE_ENV=production` (plus optional `CORS_ORIGIN`). The committed `vercel.json` routes `/api/*` to `api/index.mjs`; do **not** set `VITE_API_URL` for this setup. Vercel does not run migrations, so run them against Supabase before first use.
 3. **Check the deploy**: `/api/health` → 200, `/api/health/db` → 200, sign up, create a group and a quiz, and confirm the live room/leaderboard. A 503 from `/api/health/db` means the DB URI or Supabase connection is wrong; a missing `users` table means the migration did not run.
 
@@ -309,8 +315,8 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide, including Supabase pooler
 
 ## Planned Feature Plans
 
-Group study and quiz battles are implemented. **Idea 1 is implemented**;
-Ideas 2–6 remain planned.
+Group study and quiz battles are implemented. Ideas 1 and 2 are implemented;
+Ideas 3–6 remain planned.
 
 ### Idea 1 — Post-quiz review + “Study what I missed”
 
@@ -418,7 +424,8 @@ their own missed cards to a personal study deck, then review them in the existin
 
 ### Idea 2 — Host-authored questions and question reuse
 
-**Status:** Planned.
+**Status:** Implemented (backend + UI); migration `004_quiz_templates.sql` is
+required. Live two-account database QA pending.
 
 **Goal:** Let a host write custom quiz questions and reuse a good quiz as a
 template/question bank, instead of relying only on cards.
@@ -431,12 +438,38 @@ template/question bank, instead of relying only on cards.
 - Save a quiz as a reusable template and load it into a new group quiz.
 - Later: a group/host question bank.
 
+**Implemented scope**
+
+- v1 creates a quiz from either a deck or custom questions, not a mix in one
+  quiz; mixing both is a follow-up.
+- The builder validates a non-empty prompt, four non-empty unique options, and
+  a valid correct option before calling the API.
+- Templates are per-user snapshots. Card questions re-link to the source card
+  when it still exists; otherwise the snapshot is stored as a custom question.
+- Saving a finished quiz stores its current questions; using a template creates
+  a new lobby quiz and re-links available card sources.
+- Custom missed questions are copied into “Quiz Misses” as prompt → correct
+  answer cards, so they enter the normal review queue.
+
 **Notes**
 
 - This needs a schema change (e.g. custom question fields or a template table)
-  and a quiz-creation refactor, unlike Idea 1.
-- Validate four unique options and exactly one correct answer; preview before
-  create.
+  and a quiz-creation refactor, unlike Idea 1. Migration `004` adds
+  `quiz_questions.source_type` and the `quiz_templates` table.
+- Validation enforces four unique options and one correct option; a live preview
+  before creation is still a nice-to-have.
+- Explanations, mixed deck/custom quizzes, and a shared group question bank are
+  intentionally deferred from v1.
+
+**Verification**
+
+- `typecheck`, `build`, and 40 tests pass; the new schema tests cover
+  custom-only input, duplicate options, and deck+custom rejection.
+- The built API returns 401 for custom-quiz creation, template save/list/use
+  without a session.
+- Migration `004_quiz_templates.sql` adds `source_type` and `quiz_templates`.
+- Live two-account/custom/template QA is pending against a real Postgres/Supabase
+  database; see `docs/VERIFICATION.md`.
 
 ### Idea 3 — More quiz modes, including teams
 

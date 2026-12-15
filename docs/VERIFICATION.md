@@ -14,10 +14,11 @@ Latest result: **all pass**.
 
 - `typecheck`: shared, API, and web TypeScript projects exit 0.
 - `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
-- `test`: **37 tests**
+- `test`: **40 tests**
   - 15 SM-2 scheduler edge-case tests (`packages/shared/src/sm2/index.test.ts`)
   - 13 stats helper tests (`packages/shared/src/stats/overview.test.ts`): date ranges, streaks, accuracy, and zero-fill behavior
   - 3 quiz scoring tests (`packages/shared/src/quiz/scoring.test.ts`): wrong answers, speed bonuses, and the 50-point floor
+  - 3 create-quiz schema tests (`packages/shared/src/schemas/groups.test.ts`): custom-only input, duplicate options, and deck+custom rejection
   - 3 API auth tests (`apps/api/src/lib/auth.test.ts`)
   - 3 web CSV parser tests (`apps/web/src/lib/csv.test.ts`)
 
@@ -33,9 +34,16 @@ Run the built API and exercise it with a signed test token (no real database con
 - `GET /api/groups` without a session → `401 UNAUTHORIZED`
 - `POST /api/groups/:groupId/quizzes/:quizId/review/add-missed` without a
   session → `401 UNAUTHORIZED` (verified against the built API on `:4010`)
+- `POST /api/groups/:groupId/quizzes` with custom questions without a session
+  → `401 UNAUTHORIZED`
+- `GET /api/groups/:groupId/templates` without a session → `401 UNAUTHORIZED`
+- `POST /api/groups/:groupId/templates/:templateId/use` without a session →
+  `401 UNAUTHORIZED`
+- `POST /api/groups/:groupId/quizzes/:quizId/template` without a session →
+  `401 UNAUTHORIZED`
 - `GET /api/health/db` → `503` with `getaddrinfo ENOTFOUND db.YOUR_PROJECT_REF.supabase.co` while the placeholder is still set. `/api/health` remains 200 because it only checks that the process is listening; `/api/health/db` is the DB-specific check.
 
-The `apps/api/.env` still contains a placeholder Supabase project (`db.YOUR_PROJECT_REF.supabase.co`) and no local PostgreSQL server is installed here, so the database-backed paths (queue rows, transactional review updates, stats aggregation, group/membership queries, quiz creation, answers, leaderboards, the finished-quiz `review` payload, and the missed-card copy/insert path) could not be executed against real data. Those paths use the same query/mapping patterns as the working decks/cards/sessions routes; they need a real `DATABASE_URL` and migration `003_groups_quizzes.sql` for the final end-to-end pass.
+The `apps/api/.env` still contains a placeholder Supabase project (`db.YOUR_PROJECT_REF.supabase.co`) and no local PostgreSQL server is installed here, so the database-backed paths (queue rows, transactional review updates, stats aggregation, group/membership queries, quiz creation, answers, leaderboards, the finished-quiz `review` payload, the missed-card copy/insert path, custom-question creation, template save/use, and custom missed-card copying) could not be executed against real data. Those paths use the same query/mapping patterns as the working decks/cards/sessions routes; they need a real `DATABASE_URL` and migrations `003_groups_quizzes.sql` plus `004_quiz_templates.sql` for the final end-to-end pass.
 
 ## UI verification
 
@@ -74,6 +82,7 @@ With the API and web running (and a real database for full coverage):
 8. Open Stats and confirm the forecast and heatmap reflect recent activity.
 9. Create a group, copy its invite code, join from a second browser/account, create a 5-question quiz from a deck, start it, answer from both accounts, and confirm scoring, the reveal/leaderboard, and the host advance/finish flow.
 10. After finishing, confirm the review shows the wrong question with the correct answer and both players’ choices; add missed cards and confirm a “Quiz Misses” deck is created and `/review` contains the card; add missed again and confirm 0 added/no duplicate. Then leave the group and confirm membership/ownership behavior (or test host leave with an active quiz and confirm the host transfers).
+11. Create a custom quiz with at least two questions, start/answer it, and confirm the review and scoring. Finish it, save it as a template, use that template in the group, and confirm the new lobby has the same questions and a working start/answer flow. Miss a custom question, add missed cards, and confirm the prompt/correct-answer card appears in “Quiz Misses” and `/review`.
 
 ## Headless end-to-end result
 
@@ -89,6 +98,7 @@ This is a local verification with a mocked backend, not a CI browser pipeline.
 
 - Database transaction behavior and multi-row aggregates are verified by code review and unit/integration-adjacent tests, not by a live Postgres instance in this environment. This includes the new group/quiz migration, routes, the finished-quiz `review` payload, and the missed-card copy/insert path.
 - The add-missed endpoint is verified only for its unauthenticated 401; its idempotent insert/dedupe logic and the review payload are not runtime-tested against a real database.
+- Custom-question creation, template save/use, and custom missed-card copying are not runtime-tested against a real database; migration `004_quiz_templates.sql` has not been applied in this environment.
 - Group/quiz end-to-end behavior has not been driven in a browser here; the manual checklist above is the verification path against a real Supabase database.
 - Group rooms poll every 2 seconds rather than using WebSockets; a client opened while offline will catch up on the next poll, but there is no sub-second live push.
 - The end-to-end checks above are local and use a mocked API; they are not wired into a CI browser runner yet.

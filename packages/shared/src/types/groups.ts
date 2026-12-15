@@ -29,6 +29,23 @@ export interface GroupSummary {
 }
 
 export type QuizStatus = 'lobby' | 'active' | 'finished';
+export type QuizQuestionSource = 'card' | 'custom';
+
+export interface QuizTemplateQuestion {
+  sourceType: QuizQuestionSource;
+  cardId: string | null;
+  prompt: string;
+  options: string[];
+  correctOption: number;
+}
+
+export interface QuizTemplate {
+  id: string;
+  name: string;
+  createdAt: string;
+  questionCount: number;
+  questions: QuizTemplateQuestion[];
+}
 
 export interface GroupQuiz {
   id: string;
@@ -90,6 +107,7 @@ export interface QuizReviewQuestion {
   answers: QuizReviewAnswer[];
   missedCardId: string | null;
   addedToQuizMisses: boolean;
+  sourceType: QuizQuestionSource;
 }
 
 export interface QuizReview {

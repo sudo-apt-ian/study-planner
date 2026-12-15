@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { createQuizSchema } from './groups.js';
+
+const question = {
+  prompt: 'What is 2 + 2?',
+  options: ['3', '4', '5', '6'],
+  correctOption: 1,
+};
+
+describe('createQuizSchema', () => {
+  it('accepts a custom-only quiz', () => {
+    const result = createQuizSchema.safeParse({
+      customQuestions: [question],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects duplicate options', () => {
+    const result = createQuizSchema.safeParse({
+      customQuestions: [
+        {
+          ...question,
+          options: ['4', '4', '5', '6'],
+        },
+      ],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a deck and custom questions together', () => {
+    const result = createQuizSchema.safeParse({
+      deckId: '123e4567-e89b-12d3-a456-426614174000',
+      customQuestions: [question],
+    });
+    expect(result.success).toBe(false);
+  });
+});

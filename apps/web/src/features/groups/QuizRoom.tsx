@@ -16,6 +16,7 @@ import {
   useFinishQuiz,
   useNextQuiz,
   useQuizState,
+  useSaveTemplate,
   useStartQuiz,
   useAnswerQuiz,
 } from './groupsApi';
@@ -53,8 +54,23 @@ export function QuizRoom({
   const finishQuiz = useFinishQuiz(groupId, quizId);
   const createQuiz = useCreateQuiz(groupId);
   const addMissed = useAddMissed(groupId, quizId);
+  const saveTemplate = useSaveTemplate(groupId, quizId);
   const navigate = useNavigate();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [templateNotice, setTemplateNotice] = useState<string | null>(null);
+
+  function handleSaveTemplate(): void {
+    const name = window.prompt('Name this template');
+    if (!name || !name.trim()) return;
+    setTemplateNotice(null);
+    saveTemplate.mutate(
+      { name: name.trim() },
+      {
+        onSuccess: () => setTemplateNotice('Template saved.'),
+        onError: (error) => setTemplateNotice(error.message),
+      },
+    );
+  }
 
   if (stateQuery.isLoading) {
     return (
@@ -441,6 +457,26 @@ export function QuizRoom({
               Review is not available for this quiz yet.
             </p>
           )}
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] pt-4">
+            <p className="text-sm text-[var(--color-ink-muted)]">
+              Save this quiz as a template to reuse its questions in a later
+              quiz.
+            </p>
+            <button
+              type="button"
+              onClick={handleSaveTemplate}
+              disabled={saveTemplate.isPending}
+              className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+            >
+              {saveTemplate.isPending ? 'Saving…' : 'Save as template'}
+            </button>
+          </div>
+          {templateNotice ? (
+            <p role="status" className="mt-2 text-sm text-[var(--color-ink-muted)]">
+              {templateNotice}
+            </p>
+          ) : null}
 
           <h2 className="mt-8 text-xl font-semibold text-[var(--color-ink)]">
             Final leaderboard
