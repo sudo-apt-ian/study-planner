@@ -53,6 +53,7 @@ export function GroupDetailPage() {
   if (selectedQuizId && groupId) {
     return (
       <QuizRoom
+        key={selectedQuizId}
         groupId={groupId}
         quizId={selectedQuizId}
         onExit={() => setSelectedQuizId(null)}

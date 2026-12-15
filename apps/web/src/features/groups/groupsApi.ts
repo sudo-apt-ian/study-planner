@@ -8,6 +8,7 @@ import type {
   GroupQuiz,
   GroupSummary,
   QuizAnswer,
+  AddMissedResult,
   QuizLeaderboardEntry,
   QuizState,
 } from '@study-planner/shared';
@@ -162,6 +163,20 @@ export function useFinishQuiz(groupId: string, quizId: string) {
     onSuccess: (state) => {
       qc.setQueryData(groupKeys.quiz(groupId, quizId), state);
       qc.invalidateQueries({ queryKey: groupKeys.quizzes(groupId) });
+    },
+  });
+}
+
+export function useAddMissed(groupId: string, quizId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<AddMissedResult>(
+        `/groups/${groupId}/quizzes/${quizId}/review/add-missed`,
+        { method: 'POST' },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: groupKeys.quiz(groupId, quizId) });
     },
   });
 }

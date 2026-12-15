@@ -136,7 +136,7 @@ If the build fails in `npm run build -w @study-planner/shared`, the Vercel Root 
 6. Open **Review**, rate the first card, and confirm the next card appears; finish the queue and see **Queue complete**.
 7. Open **Pomodoro**, start/pause/reset, then open **Settings**, change focus minutes, save, and confirm the timer resets.
 8. Open **Stats** and confirm summary cards and the 14-day chart render. With no data yet, the page should show zeros/empty states rather than errors.
-9. Create a group, copy its invite code, join from a second browser/account, create a quiz from a deck with at least 5 cards, start it, answer from both accounts, and confirm the score, reveal, leaderboard, and host advance work.
+9. Create a group, copy its invite code, join from a second browser/account, create a quiz from a deck with at least 5 cards, start it, answer from both accounts, and confirm the score, reveal, leaderboard, and host advance work. After finishing, add missed cards, confirm “Quiz Misses” is created and `/review` contains the copied cards, then add again and confirm 0 added/no duplicate.
 10. Confirm the auth cookie is `HttpOnly; Secure; SameSite=None` in the browser's application storage (production only).
 
 ---

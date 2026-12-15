@@ -31,9 +31,11 @@ Run the built API and exercise it with a signed test token (no real database con
 - `GET /api/reviews/queue?deckId=not-a-uuid` → `400 INVALID_DECK_ID`
 - `GET /api/stats/overview` without a session → `401 UNAUTHORIZED`
 - `GET /api/groups` without a session → `401 UNAUTHORIZED`
+- `POST /api/groups/:groupId/quizzes/:quizId/review/add-missed` without a
+  session → `401 UNAUTHORIZED` (verified against the built API on `:4010`)
 - `GET /api/health/db` → `503` with `getaddrinfo ENOTFOUND db.YOUR_PROJECT_REF.supabase.co` while the placeholder is still set. `/api/health` remains 200 because it only checks that the process is listening; `/api/health/db` is the DB-specific check.
 
-The `apps/api/.env` still contains a placeholder Supabase project (`db.YOUR_PROJECT_REF.supabase.co`) and no local PostgreSQL server is installed here, so the database-backed paths (queue rows, transactional review updates, stats aggregation, group/membership queries, quiz creation, answers, and leaderboards) could not be executed against real data. Those paths use the same query/mapping patterns as the working decks/cards/sessions routes; they need a real `DATABASE_URL` and migration `003_groups_quizzes.sql` for the final end-to-end pass.
+The `apps/api/.env` still contains a placeholder Supabase project (`db.YOUR_PROJECT_REF.supabase.co`) and no local PostgreSQL server is installed here, so the database-backed paths (queue rows, transactional review updates, stats aggregation, group/membership queries, quiz creation, answers, leaderboards, the finished-quiz `review` payload, and the missed-card copy/insert path) could not be executed against real data. Those paths use the same query/mapping patterns as the working decks/cards/sessions routes; they need a real `DATABASE_URL` and migration `003_groups_quizzes.sql` for the final end-to-end pass.
 
 ## UI verification
 
@@ -71,7 +73,7 @@ With the API and web running (and a real database for full coverage):
 7. Complete a focus/break session and confirm it is logged (Today card and stats focus time).
 8. Open Stats and confirm the forecast and heatmap reflect recent activity.
 9. Create a group, copy its invite code, join from a second browser/account, create a 5-question quiz from a deck, start it, answer from both accounts, and confirm scoring, the reveal/leaderboard, and the host advance/finish flow.
-10. Leave the group and confirm membership/ownership behavior (or test host leave with an active quiz and confirm the host transfers).
+10. After finishing, confirm the review shows the wrong question with the correct answer and both players’ choices; add missed cards and confirm a “Quiz Misses” deck is created and `/review` contains the card; add missed again and confirm 0 added/no duplicate. Then leave the group and confirm membership/ownership behavior (or test host leave with an active quiz and confirm the host transfers).
 
 ## Headless end-to-end result
 
@@ -85,7 +87,8 @@ This is a local verification with a mocked backend, not a CI browser pipeline.
 
 ## Known limitations
 
-- Database transaction behavior and multi-row aggregates are verified by code review and unit/integration-adjacent tests, not by a live Postgres instance in this environment. This includes the new group/quiz migration and routes.
+- Database transaction behavior and multi-row aggregates are verified by code review and unit/integration-adjacent tests, not by a live Postgres instance in this environment. This includes the new group/quiz migration, routes, the finished-quiz `review` payload, and the missed-card copy/insert path.
+- The add-missed endpoint is verified only for its unauthenticated 401; its idempotent insert/dedupe logic and the review payload are not runtime-tested against a real database.
 - Group/quiz end-to-end behavior has not been driven in a browser here; the manual checklist above is the verification path against a real Supabase database.
 - Group rooms poll every 2 seconds rather than using WebSockets; a client opened while offline will catch up on the next poll, but there is no sub-second live push.
 - The end-to-end checks above are local and use a mocked API; they are not wired into a CI browser runner yet.

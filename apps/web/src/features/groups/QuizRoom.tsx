@@ -8,8 +8,10 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { QuizStatus } from '@study-planner/shared';
 import {
+  useAddMissed,
   useCreateQuiz,
   useFinishQuiz,
   useNextQuiz,
@@ -17,6 +19,7 @@ import {
   useStartQuiz,
   useAnswerQuiz,
 } from './groupsApi';
+import { QuizReview } from './QuizReview';
 
 interface QuizRoomProps {
   groupId: string;
@@ -49,6 +52,8 @@ export function QuizRoom({
   const nextQuiz = useNextQuiz(groupId, quizId);
   const finishQuiz = useFinishQuiz(groupId, quizId);
   const createQuiz = useCreateQuiz(groupId);
+  const addMissed = useAddMissed(groupId, quizId);
+  const navigate = useNavigate();
   const [actionError, setActionError] = useState<string | null>(null);
 
   if (stateQuery.isLoading) {
@@ -422,7 +427,22 @@ export function QuizRoom({
 
       {state.quiz.status === 'finished' ? (
         <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6">
-          <h2 className="text-xl font-semibold text-[var(--color-ink)]">
+          {state.review ? (
+            <QuizReview
+              review={state.review}
+              addPending={addMissed.isPending}
+              addError={addMissed.isError ? addMissed.error.message : null}
+              addResult={addMissed.data ?? null}
+              onAddMissed={() => addMissed.mutate()}
+              onOpenReview={() => navigate('/review')}
+            />
+          ) : (
+            <p className="mt-3 text-sm text-[var(--color-ink-muted)]">
+              Review is not available for this quiz yet.
+            </p>
+          )}
+
+          <h2 className="mt-8 text-xl font-semibold text-[var(--color-ink)]">
             Final leaderboard
           </h2>
           <ol className="mt-4 space-y-2">

@@ -70,6 +70,42 @@ export interface QuizAnswer {
   responseTimeMs: number;
 }
 
+export interface QuizReviewAnswer {
+  userId: string;
+  userName: string;
+  selectedOption: number | null;
+  isCorrect: boolean;
+  points: number;
+  responseTimeMs: number;
+}
+
+export interface QuizReviewQuestion {
+  id: string;
+  index: number;
+  prompt: string;
+  options: string[];
+  correctOption: number;
+  correctAnswer: string;
+  yourAnswer: QuizReviewAnswer | null;
+  answers: QuizReviewAnswer[];
+  missedCardId: string | null;
+  addedToQuizMisses: boolean;
+}
+
+export interface QuizReview {
+  questions: QuizReviewQuestion[];
+  missedCount: number;
+  missedCardIds: string[];
+  allMissesAdded: boolean;
+}
+
+export interface AddMissedResult {
+  added: number;
+  alreadyHave: number;
+  skippedUnavailable: number;
+  deckId: string | null;
+}
+
 export interface QuizSession {
   id: string;
   title: string;
@@ -88,6 +124,7 @@ export interface QuizState {
   you: string;
   question: PublicQuizQuestion | null;
   correctAnswer: string | null;
+  review: QuizReview | null;
   members: { userId: string; userName: string }[];
   allAnswered: boolean;
   myAnswer: {

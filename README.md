@@ -309,12 +309,13 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide, including Supabase pooler
 
 ## Planned Feature Plans
 
-Group study and quiz battles are implemented. The ideas below are planned, not
-built yet; **Idea 1 is the next one**.
+Group study and quiz battles are implemented. **Idea 1 is implemented**;
+Ideas 2–6 remain planned.
 
 ### Idea 1 — Post-quiz review + “Study what I missed”
 
-**Status:** Planned (no code changed yet).
+**Status:** Implemented (backend + review UI); live two-account database QA
+pending. No migration is needed.
 
 **Goal:** After a quiz finishes, every member gets a full review and can add
 their own missed cards to a personal study deck, then review them in the existing
@@ -406,11 +407,14 @@ their own missed cards to a personal study deck, then review them in the existin
 
 **Implementation order**
 
-1. Backend review payload + idempotent add-missed endpoint.
-2. Build/typecheck/test the API path.
-3. Quiz review UI + add button.
-4. Manual two-account QA.
-5. Update verification docs, commit, and deploy.
+1. Backend review payload + idempotent add-missed endpoint — implemented in
+   `apps/api/src/routes/groups.ts`.
+2. Build/typecheck/test the API path — pass; new route returns 401 without auth.
+3. Quiz review UI + add button — implemented in `QuizRoom.tsx` /
+   `QuizReview.tsx`; refresh refetches state and switches to “Open review.”
+4. Manual two-account QA — pending (no live Postgres/database in this
+   environment).
+5. Update verification docs, commit.
 
 ### Idea 2 — Host-authored questions and question reuse
 

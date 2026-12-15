@@ -13,6 +13,8 @@ import {
   type GroupSummary,
   type PublicQuizQuestion,
   type QuizAnswer,
+  type QuizReview,
+  type QuizReviewAnswer,
   type QuizState,
 } from '@study-planner/shared';
 import { query, withTransaction } from '../db/pool.js';
@@ -24,6 +26,8 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const MISSES_DECK_NAME = 'Quiz Misses';
+const MISSES_DECK_COLOR = '#1B6B52';
 
 function requireUuid(value: string, label: string): string {
   if (!UUID_RE.test(value)) {
@@ -38,6 +42,10 @@ function generateInviteCode(): string {
     code += INVITE_ALPHABET[randomInt(INVITE_ALPHABET.length)]!;
   }
   return code;
+}
+
+function cardKey(front: string, back: string): string {
+  return `${front.trim().toLowerCase()}\u0000${back.trim().toLowerCase()}`;
 }
 
 function shuffle<T>(items: readonly T[]): T[] {
@@ -113,6 +121,28 @@ interface QuizQuestionRow {
 }
 
 interface QuizAnswerRow {
+  question_id: string;
+  user_id: string;
+  user_name: string;
+  selected_option: number;
+  is_correct: boolean;
+  points: number;
+  response_time_ms: number;
+}
+
+interface ReviewQuestionRow {
+  id: string;
+  question_index: number;
+  prompt: string;
+  correct_answer: string;
+  options: string[];
+  correct_option: number;
+  card_id: string | null;
+  source_front: string | null;
+  source_back: string | null;
+}
+
+interface ReviewAnswerRow {
   question_id: string;
   user_id: string;
   user_name: string;
@@ -285,6 +315,138 @@ interface QuizLeaderboardRow {
   answered_count: number;
 }
 
+function mapReviewAnswer(row: ReviewAnswerRow): QuizReviewAnswer {
+  return {
+    userId: row.user_id,
+    userName: row.user_name,
+    selectedOption: row.selected_option,
+    isCorrect: row.is_correct,
+    points: row.points,
+    responseTimeMs: row.response_time_ms,
+  };
+}
+
+function emptyReviewAnswer(userId: string, userName: string): QuizReviewAnswer {
+  return {
+    userId,
+    userName,
+    selectedOption: null,
+    isCorrect: false,
+    points: 0,
+    responseTimeMs: 0,
+  };
+}
+
+async function getQuizReview(
+  quizId: string,
+  userId: string,
+  memberRows: MemberRow[],
+): Promise<QuizReview> {
+  const { rows: questionRows } = await query<ReviewQuestionRow>(
+    `SELECT q.id, q.question_index, q.prompt, q.correct_answer, q.options,
+            q.correct_option, q.card_id, c.front AS source_front, c.back AS source_back
+     FROM quiz_questions q
+     LEFT JOIN cards c ON c.id = q.card_id
+     WHERE q.quiz_session_id = $1
+     ORDER BY q.question_index ASC`,
+    [quizId],
+  );
+
+  const { rows: answerRows } = await query<ReviewAnswerRow>(
+    `SELECT a.question_id, a.user_id, u.name AS user_name, a.selected_option,
+            a.is_correct, a.points, a.response_time_ms
+     FROM quiz_answers a
+     JOIN users u ON u.id = a.user_id
+     WHERE a.quiz_session_id = $1`,
+    [quizId],
+  );
+
+  const { rows: missesDeck } = await query<{ id: string }>(
+    `SELECT id
+     FROM decks
+     WHERE user_id = $1 AND name = $2
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [userId, MISSES_DECK_NAME],
+  );
+
+  const addedKeys = new Set<string>();
+  if (missesDeck[0]) {
+    const { rows: targetCards } = await query<{ front: string; back: string }>(
+      `SELECT front, back
+       FROM cards
+       WHERE deck_id = $1`,
+      [missesDeck[0].id],
+    );
+    for (const card of targetCards) {
+      addedKeys.add(cardKey(card.front, card.back));
+    }
+  }
+
+  const answersByQuestion = new Map<string, ReviewAnswerRow[]>();
+  for (const row of answerRows) {
+    const list = answersByQuestion.get(row.question_id) ?? [];
+    list.push(row);
+    answersByQuestion.set(row.question_id, list);
+  }
+
+  const questions = questionRows.map((question) => {
+    const questionAnswers = answersByQuestion.get(question.id) ?? [];
+    const yourRow = questionAnswers.find((row) => row.user_id === userId);
+    const yourAnswer = yourRow ? mapReviewAnswer(yourRow) : null;
+
+    const answers = memberRows.map((member) => {
+      const row = questionAnswers.find((answer) => answer.user_id === member.user_id);
+      return row ? mapReviewAnswer(row) : emptyReviewAnswer(member.user_id, member.user_name);
+    });
+
+    const missed = !yourAnswer || !yourAnswer.isCorrect;
+    let addedToQuizMisses = false;
+    if (
+      missed &&
+      question.card_id !== null &&
+      question.source_front !== null &&
+      question.source_back !== null
+    ) {
+      addedToQuizMisses = addedKeys.has(
+        cardKey(question.source_front, question.source_back),
+      );
+    }
+
+    return {
+      id: question.id,
+      index: question.question_index,
+      prompt: question.prompt,
+      options: question.options,
+      correctOption: question.correct_option,
+      correctAnswer: question.correct_answer,
+      yourAnswer,
+      answers,
+      missedCardId: missed ? question.card_id : null,
+      addedToQuizMisses,
+    };
+  });
+
+  const missedQuestions = questions.filter(
+    (question) => question.yourAnswer === null || !question.yourAnswer.isCorrect,
+  );
+
+  return {
+    questions,
+    missedCount: missedQuestions.length,
+    missedCardIds: [
+      ...new Set(
+        missedQuestions
+          .map((question) => question.missedCardId)
+          .filter((cardId): cardId is string => cardId !== null),
+      ),
+    ],
+    allMissesAdded:
+      missedQuestions.length === 0 ||
+      missedQuestions.every((question) => question.addedToQuizMisses),
+  };
+}
+
 async function getQuizState(
   groupId: string,
   quizId: string,
@@ -314,9 +476,14 @@ async function getQuizState(
     leaderboard,
   };
 
+  const review = quiz.status === 'finished'
+    ? await getQuizReview(quizId, userId, memberRows)
+    : null;
+
   if (quiz.status !== 'active') {
     return {
       ...base,
+      review,
       question: null,
       correctAnswer: null,
       allAnswered: false,
@@ -362,6 +529,7 @@ async function getQuizState(
 
   return {
     ...base,
+    review,
     question: mapQuizQuestion(current),
     correctAnswer: allAnswered ? current.correct_answer : null,
     allAnswered,
@@ -896,3 +1064,136 @@ groupsRouter.post('/:groupId/quizzes/:quizId/finish', async (req, res) => {
 
   res.json(await getQuizState(groupId, quizId, userId));
 });
+
+groupsRouter.post(
+  '/:groupId/quizzes/:quizId/review/add-missed',
+  async (req, res) => {
+    const groupId = requireUuid(req.params.groupId, 'group id');
+    const quizId = requireUuid(req.params.quizId, 'quiz id');
+    const userId = req.user!.id;
+    await assertGroupMember(groupId, userId);
+
+    const quiz = await getQuizRow(groupId, quizId);
+    if (quiz.status !== 'finished') {
+      throw new AppError(409, 'QUIZ_NOT_FINISHED', 'This quiz has not finished yet');
+    }
+
+    const result = await withTransaction(async (client) => {
+      // Serialise concurrent "add missed" calls for this user so two tabs
+      // cannot create duplicate Quiz Misses decks or insert the same card.
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1)::bigint)', [
+        `quiz-misses:${userId}`,
+      ]);
+
+      const { rows: missedRows } = await client.query<{
+        question_id: string;
+        card_id: string | null;
+      }>(
+        `SELECT q.id AS question_id, q.card_id
+         FROM quiz_questions q
+         LEFT JOIN quiz_answers a
+           ON a.question_id = q.id AND a.user_id = $2
+         WHERE q.quiz_session_id = $1
+           AND (a.id IS NULL OR a.is_correct = false)
+         ORDER BY q.question_index ASC`,
+        [quizId, userId],
+      );
+
+      const cardIds = [
+        ...new Set(
+          missedRows
+            .map((row) => row.card_id)
+            .filter((cardId): cardId is string => cardId !== null),
+        ),
+      ];
+
+      if (cardIds.length === 0) {
+        return {
+          added: 0,
+          alreadyHave: 0,
+          skippedUnavailable: missedRows.length,
+          deckId: null,
+        };
+      }
+
+      const existingDeck = await client.query<{ id: string }>(
+        `SELECT id
+         FROM decks
+         WHERE user_id = $1 AND name = $2
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [userId, MISSES_DECK_NAME],
+      );
+
+      let deckId: string | null = existingDeck.rows[0]?.id ?? null;
+      if (!deckId) {
+        const insertedDeck = await client.query<{ id: string }>(
+          `INSERT INTO decks (user_id, name, description, color)
+           VALUES ($1, $2, $3, $4)
+           RETURNING id`,
+          [
+            userId,
+            MISSES_DECK_NAME,
+            'Cards you missed in group quizzes',
+            MISSES_DECK_COLOR,
+          ],
+        );
+        deckId = insertedDeck.rows[0]!.id;
+      }
+
+      const { rows: sourceCards } = await client.query<{
+        id: string;
+        front: string;
+        back: string;
+        tags: string[];
+      }>(
+        `SELECT id, front, back, tags
+         FROM cards
+         WHERE id = ANY($1::uuid[])`,
+        [cardIds],
+      );
+
+      const { rows: targetCards } = await client.query<{ front: string; back: string }>(
+        `SELECT front, back
+         FROM cards
+         WHERE deck_id = $1`,
+        [deckId],
+      );
+
+      const existingKeys = new Set(
+        targetCards.map((card) => cardKey(card.front, card.back)),
+      );
+      const seenSourceKeys = new Set<string>();
+      let added = 0;
+      let alreadyHave = 0;
+
+      for (const card of sourceCards) {
+        const key = cardKey(card.front, card.back);
+        if (seenSourceKeys.has(key)) continue;
+        seenSourceKeys.add(key);
+
+        if (existingKeys.has(key)) {
+          alreadyHave += 1;
+          continue;
+        }
+
+        await client.query(
+          `INSERT INTO cards (deck_id, front, back, tags)
+           VALUES ($1, $2, $3, $4)`,
+          [deckId, card.front, card.back, card.tags],
+        );
+        existingKeys.add(key);
+        added += 1;
+      }
+
+      const foundSourceIds = new Set(sourceCards.map((card) => card.id));
+      const skippedUnavailable = missedRows.filter(
+        (row) => !row.card_id || !foundSourceIds.has(row.card_id),
+      ).length;
+
+      return { added, alreadyHave, skippedUnavailable, deckId };
+    });
+
+    res.json(result);
+  },
+);
