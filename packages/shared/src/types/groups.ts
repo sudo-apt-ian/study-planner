@@ -31,6 +31,13 @@ export interface GroupSummary {
 export type QuizStatus = 'lobby' | 'active' | 'finished';
 export type QuizQuestionSource = 'card' | 'custom';
 
+export interface QuizSettings {
+  timerSeconds: number | null;
+  shuffleQuestions: boolean;
+  shuffleOptions: boolean;
+  hideLeaderboard: boolean;
+}
+
 export interface QuizTemplateQuestion {
   sourceType: QuizQuestionSource;
   cardId: string | null;
@@ -45,6 +52,7 @@ export interface QuizTemplate {
   createdAt: string;
   questionCount: number;
   questions: QuizTemplateQuestion[];
+  settings: QuizSettings;
 }
 
 export interface GroupQuiz {
@@ -135,6 +143,7 @@ export interface QuizSession {
   finishedAt: string | null;
   createdBy: string;
   isHost: boolean;
+  settings: QuizSettings;
 }
 
 export interface QuizState {
@@ -153,4 +162,6 @@ export interface QuizState {
   } | null;
   currentAnswers: QuizAnswer[];
   leaderboard: QuizLeaderboardEntry[];
+  leaderboardVisible: boolean;
+  timerEndsAt: string | null;
 }

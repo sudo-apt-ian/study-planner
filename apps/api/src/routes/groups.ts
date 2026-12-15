@@ -7,6 +7,7 @@ import {
   createQuizSchema,
   createTemplateSchema,
   joinGroupSchema,
+  normalizeQuizSettings,
   type Group,
   type GroupDetail,
   type GroupMember,
@@ -17,6 +18,7 @@ import {
   type QuizQuestionSource,
   type QuizReview,
   type QuizReviewAnswer,
+  type QuizSettings,
   type QuizState,
   type QuizTemplate,
   type QuizTemplateQuestion,
@@ -56,9 +58,31 @@ function shuffle<T>(items: readonly T[]): T[] {
   const result = [...items];
   for (let index = result.length - 1; index > 0; index -= 1) {
     const swapIndex = randomInt(index + 1);
-    [result[index], result[swapIndex]] = [result[swapIndex]!, result[index]!];
+    [result[index], result[swapIndex]] = [result[swapIndex]!, result[index]!]
   }
   return result;
+}
+
+function applyQuizSettings(
+  questions: NewQuizQuestion[],
+  settings: QuizSettings,
+): NewQuizQuestion[] {
+  let result = settings.shuffleQuestions
+    ? shuffle(questions)
+    : questions.map((question) => ({ ...question }));
+
+  if (settings.shuffleOptions) {
+    result = result.map((question) => {
+      const options = shuffle(question.options);
+      return {
+        ...question,
+        options,
+        correctOption: options.indexOf(question.correctAnswer),
+      };
+    });
+  }
+
+  return result.map((question, index) => ({ ...question, index }));
 }
 
 interface GroupRow {
@@ -110,6 +134,7 @@ interface QuizRow {
   current_question: number;
   started_at: Date | null;
   finished_at: Date | null;
+  settings: QuizSettings;
 }
 
 interface QuizQuestionRow {
@@ -137,6 +162,7 @@ interface QuizTemplateRow {
   id: string;
   name: string;
   questions: QuizTemplateQuestion[];
+  settings: QuizSettings;
   created_at: Date;
 }
 
@@ -251,6 +277,7 @@ function mapQuizTemplate(row: QuizTemplateRow): QuizTemplate {
     createdAt: row.created_at.toISOString(),
     questionCount: row.questions.length,
     questions: row.questions,
+    settings: normalizeQuizSettings(row.settings),
   };
 }
 
@@ -357,7 +384,7 @@ async function getGroupDetail(groupId: string, userId: string): Promise<GroupDet
 async function getQuizRow(groupId: string, quizId: string): Promise<QuizRow> {
   const { rows } = await query<QuizRow>(
     `SELECT id, group_id, created_by, deck_id, title, question_count, status,
-            current_question, started_at, finished_at
+            current_question, started_at, finished_at, settings
      FROM quiz_sessions
      WHERE id = $1 AND group_id = $2`,
     [quizId, groupId],
@@ -381,6 +408,7 @@ function mapQuizStateQuiz(row: QuizRow, userId: string): QuizState['quiz'] {
     finishedAt: row.finished_at?.toISOString() ?? null,
     createdBy: row.created_by,
     isHost: row.created_by === userId,
+    settings: normalizeQuizSettings(row.settings),
   };
 }
 
@@ -570,6 +598,9 @@ async function getQuizState(
     getLeaderboard(groupId, quizId),
   ]);
 
+  const settings = normalizeQuizSettings(quiz.settings);
+  const leaderboardVisible = quiz.status === 'finished' || !settings.hideLeaderboard;
+
   const base = {
     quiz: mapQuizStateQuiz(quiz, userId),
     you: userId,
@@ -577,7 +608,8 @@ async function getQuizState(
       userId: row.user_id,
       userName: row.user_name,
     })),
-    leaderboard,
+    leaderboard: leaderboardVisible ? leaderboard : [],
+    leaderboardVisible,
   };
 
   const review = quiz.status === 'finished'
@@ -593,6 +625,7 @@ async function getQuizState(
       allAnswered: false,
       myAnswer: null,
       currentAnswers: [],
+      timerEndsAt: null,
     };
   }
 
@@ -646,6 +679,12 @@ async function getQuizState(
         }
       : null,
     currentAnswers: answerRows.map(mapAnswer),
+    timerEndsAt:
+      settings.timerSeconds && current.opens_at
+        ? new Date(
+            current.opens_at.getTime() + settings.timerSeconds * 1000,
+          ).toISOString()
+        : null,
   };
 }
 
@@ -835,6 +874,9 @@ groupsRouter.post(
     const customQuestions = req.body.customQuestions as
       | Array<{ prompt: string; options: string[]; correctOption: number }>
       | undefined;
+    const settings = normalizeQuizSettings(
+      req.body.settings as Partial<QuizSettings> | undefined,
+    );
     const requestedCount = customQuestions?.length ?? req.body.questionCount ?? 5;
 
     let questions: NewQuizQuestion[];
@@ -917,17 +959,19 @@ groupsRouter.post(
       deckName = deck.name;
     }
 
+    questions = applyQuizSettings(questions, settings);
+
     const title = req.body.title?.trim() || (deckId ? `${deckName} quiz` : 'Custom quiz');
     const finalQuestionCount = questions.length;
 
     const created = await withTransaction(async (client) => {
       const { rows } = await client.query<QuizRow>(
         `INSERT INTO quiz_sessions
-           (group_id, created_by, deck_id, title, question_count, status, current_question)
-         VALUES ($1, $2, $3, $4, $5, 'lobby', 0)
+           (group_id, created_by, deck_id, title, question_count, status, current_question, settings)
+         VALUES ($1, $2, $3, $4, $5, 'lobby', 0, $6::jsonb)
          RETURNING id, group_id, created_by, deck_id, title, question_count,
-                   status, current_question, started_at, finished_at`,
-        [groupId, userId, sessionDeckId, title, finalQuestionCount],
+                   status, current_question, started_at, finished_at, settings`,
+        [groupId, userId, sessionDeckId, title, finalQuestionCount, JSON.stringify(settings)],
       );
       const quiz = rows[0];
       if (!quiz) {
@@ -981,7 +1025,7 @@ groupsRouter.post(
     const quizId = requireUuid(req.params.quizId, 'quiz id');
     const userId = req.user!.id;
     await assertGroupMember(groupId, userId);
-    await getQuizRow(groupId, quizId);
+    const quiz = await getQuizRow(groupId, quizId);
 
     const { rows } = await query<QuizTemplateQuestionRow>(
       `SELECT source_type, card_id, prompt, options, correct_option
@@ -1000,10 +1044,15 @@ groupsRouter.post(
     }));
 
     const { rows: templateRows } = await query<QuizTemplateRow>(
-      `INSERT INTO quiz_templates (created_by, name, questions)
-       VALUES ($1, $2, $3::jsonb)
-       RETURNING id, name, questions, created_at`,
-      [userId, req.body.name, JSON.stringify(questions)],
+      `INSERT INTO quiz_templates (created_by, name, questions, settings)
+       VALUES ($1, $2, $3::jsonb, $4::jsonb)
+       RETURNING id, name, questions, settings, created_at`,
+      [
+        userId,
+        req.body.name,
+        JSON.stringify(questions),
+        JSON.stringify(normalizeQuizSettings(quiz.settings)),
+      ],
     );
 
     const template = templateRows[0];
@@ -1020,7 +1069,7 @@ groupsRouter.get('/:groupId/templates', async (req, res) => {
   await assertGroupMember(groupId, req.user!.id);
 
   const { rows } = await query<QuizTemplateRow>(
-    `SELECT id, name, questions, created_at
+    `SELECT id, name, questions, settings, created_at
      FROM quiz_templates
      WHERE created_by = $1
      ORDER BY created_at DESC`,
@@ -1037,7 +1086,7 @@ groupsRouter.post('/:groupId/templates/:templateId/use', async (req, res) => {
   await assertGroupMember(groupId, userId);
 
   const { rows } = await query<QuizTemplateRow>(
-    `SELECT id, name, questions, created_at
+    `SELECT id, name, questions, settings, created_at
      FROM quiz_templates
      WHERE id = $1 AND created_by = $2`,
     [templateId, userId],
@@ -1060,11 +1109,11 @@ groupsRouter.post('/:groupId/templates/:templateId/use', async (req, res) => {
   const created = await withTransaction(async (client) => {
     const { rows } = await client.query<QuizRow>(
       `INSERT INTO quiz_sessions
-         (group_id, created_by, deck_id, title, question_count, status, current_question)
-       VALUES ($1, $2, NULL, $3, $4, 'lobby', 0)
+         (group_id, created_by, deck_id, title, question_count, status, current_question, settings)
+       VALUES ($1, $2, NULL, $3, $4, 'lobby', 0, $5::jsonb)
        RETURNING id, group_id, created_by, deck_id, title, question_count,
-                 status, current_question, started_at, finished_at`,
-      [groupId, userId, template.name, questions.length],
+                 status, current_question, started_at, finished_at, settings`,
+      [groupId, userId, template.name, questions.length, JSON.stringify(normalizeQuizSettings(template.settings))],
     );
     const quiz = rows[0];
     if (!quiz) {
@@ -1207,6 +1256,15 @@ groupsRouter.post(
         leaderboard: await getLeaderboard(groupId, quizId),
       });
       return;
+    }
+
+    const timerSeconds = normalizeQuizSettings(quiz.settings).timerSeconds;
+    if (
+      timerSeconds &&
+      current.opens_at &&
+      Date.now() >= current.opens_at.getTime() + timerSeconds * 1000
+    ) {
+      throw new AppError(409, 'QUIZ_TIME_UP', 'Time is up for this question');
     }
 
     const opensAt = current.opens_at?.getTime() ?? Date.now();

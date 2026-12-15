@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createQuizSchema } from './groups.js';
+import {
+  createQuizSchema,
+  defaultQuizSettings,
+  normalizeQuizSettings,
+} from './groups.js';
 
 const question = {
   prompt: 'What is 2 + 2?',
@@ -33,5 +37,26 @@ describe('createQuizSchema', () => {
       customQuestions: [question],
     });
     expect(result.success).toBe(false);
+  });
+
+  it('normalizes defaults and clamps the timer', () => {
+    expect(normalizeQuizSettings(null)).toEqual(defaultQuizSettings);
+    expect(normalizeQuizSettings({ timerSeconds: 0 })).toEqual(
+      defaultQuizSettings,
+    );
+    expect(normalizeQuizSettings({ timerSeconds: 999 }).timerSeconds).toBe(600);
+  });
+
+  it('accepts quiz settings with a custom quiz', () => {
+    const result = createQuizSchema.safeParse({
+      customQuestions: [question],
+      settings: {
+        timerSeconds: 60,
+        shuffleQuestions: true,
+        shuffleOptions: false,
+        hideLeaderboard: true,
+      },
+    });
+    expect(result.success).toBe(true);
   });
 });

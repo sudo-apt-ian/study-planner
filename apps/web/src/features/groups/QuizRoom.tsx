@@ -7,7 +7,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { QuizStatus } from '@study-planner/shared';
 import {
@@ -48,6 +48,16 @@ export function QuizRoom({
   onQuizCreated,
 }: QuizRoomProps) {
   const stateQuery = useQuizState(groupId, quizId);
+  const timerEndsAt = stateQuery.data?.timerEndsAt ?? null;
+  const quizStatus = stateQuery.data?.quiz.status;
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!timerEndsAt || quizStatus !== 'active') return;
+    setNow(Date.now());
+    const interval = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(interval);
+  }, [timerEndsAt, quizStatus]);
   const startQuiz = useStartQuiz(groupId, quizId);
   const answerQuiz = useAnswerQuiz(groupId, quizId);
   const nextQuiz = useNextQuiz(groupId, quizId);
@@ -105,6 +115,14 @@ export function QuizRoom({
   const state = stateQuery.data;
   const question = state.question;
   const myAnswer = state.myAnswer;
+  const timerRemaining =
+    timerEndsAt && state.quiz.status === 'active'
+      ? Math.max(
+          0,
+          Math.ceil((new Date(timerEndsAt).getTime() - now) / 1_000),
+        )
+      : null;
+  const timeUp = timerRemaining === 0;
   const isLastQuestion =
     state.quiz.currentQuestion + 1 === state.quiz.questionCount;
   const pendingAnswer = answerQuiz.isPending;
@@ -117,7 +135,7 @@ export function QuizRoom({
   }
 
   function handleAnswer(optionIndex: number) {
-    if (!question || myAnswer || pendingAnswer) return;
+    if (!question || myAnswer || pendingAnswer || timeUp) return;
     setActionError(null);
     answerQuiz.mutate(
       { questionId: question.id, selectedOption: optionIndex },
@@ -148,6 +166,7 @@ export function QuizRoom({
       {
         deckId: state.quiz.deckId,
         questionCount: state.quiz.questionCount,
+        settings: state.quiz.settings,
       },
       {
         onSuccess: (data) => onQuizCreated(data.quiz.id),
@@ -256,7 +275,17 @@ export function QuizRoom({
               <h2 className="text-xl font-semibold text-[var(--color-ink)]">
                 {question.prompt}
               </h2>
-              {state.allAnswered ? (
+              {state.timerEndsAt ? (
+                <span
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                    timeUp
+                      ? 'border-red-200 bg-red-50 text-red-800'
+                      : 'border-[var(--color-border)] text-[var(--color-ink-muted)]'
+                  }`}
+                >
+                  {timeUp ? "Time's up" : `${timerRemaining}s left`}
+                </span>
+              ) : state.allAnswered ? (
                 <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
                   All answered
                 </span>
@@ -290,7 +319,7 @@ export function QuizRoom({
                     key={`${question.id}-${optionIndex}`}
                     type="button"
                     onClick={() => handleAnswer(optionIndex)}
-                    disabled={Boolean(myAnswer) || pendingAnswer}
+                    disabled={Boolean(myAnswer) || pendingAnswer || timeUp}
                     className={classes}
                   >
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--color-surface-elevated)] text-xs font-bold text-[var(--color-ink-muted)]">
@@ -324,9 +353,11 @@ export function QuizRoom({
               </div>
             ) : (
               <p className="mt-4 text-sm text-[var(--color-ink-muted)]">
-                {pendingAnswer
-                  ? 'Submitting answer…'
-                  : 'Choose an answer. Correct answers are worth up to 100 points; faster answers earn more.'}
+                {timeUp
+                  ? "Time is up. Ask the host to continue."
+                  : pendingAnswer
+                    ? 'Submitting answer…'
+                    : 'Choose an answer. Correct answers are worth up to 100 points; faster answers earn more.'}
               </p>
             )}
 
@@ -401,42 +432,50 @@ export function QuizRoom({
             aria-label="Quiz leaderboard"
             className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 lg:sticky lg:top-6"
           >
-            <div className="flex items-center gap-2">
-              <Trophy className="h-4 w-4 text-[var(--color-accent)]" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-[var(--color-ink)]">
-                Leaderboard
-              </h2>
-            </div>
-            <ol className="mt-4 space-y-2">
-              {state.leaderboard.map((entry, index) => (
-                <li
-                  key={entry.userId}
-                  className={`rounded-lg px-3 py-2 ${
-                    entry.userId === state.you
-                      ? 'bg-[var(--color-accent-soft)]'
-                      : ''
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-2 text-sm">
-                      <span className="w-4 shrink-0 text-xs text-[var(--color-ink-muted)]">
-                        {index + 1}
-                      </span>
-                      <span className="truncate">
-                        {entry.userName}
-                        {entry.userId === state.you ? ' (you)' : ''}
-                      </span>
-                    </span>
-                    <span className="text-sm font-semibold text-[var(--color-ink)]">
-                      {entry.score}
-                    </span>
-                  </div>
-                  <div className="mt-1 pl-6 text-xs text-[var(--color-ink-muted)]">
-                    {entry.correctCount} correct · {entry.answeredCount} answered
-                  </div>
-                </li>
-              ))}
-            </ol>
+            {state.leaderboardVisible ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <Trophy className="h-4 w-4 text-[var(--color-accent)]" aria-hidden="true" />
+                  <h2 className="text-sm font-semibold text-[var(--color-ink)]">
+                    Leaderboard
+                  </h2>
+                </div>
+                <ol className="mt-4 space-y-2">
+                  {state.leaderboard.map((entry, index) => (
+                    <li
+                      key={entry.userId}
+                      className={`rounded-lg px-3 py-2 ${
+                        entry.userId === state.you
+                          ? 'bg-[var(--color-accent-soft)]'
+                          : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-2 text-sm">
+                          <span className="w-4 shrink-0 text-xs text-[var(--color-ink-muted)]">
+                            {index + 1}
+                          </span>
+                          <span className="truncate">
+                            {entry.userName}
+                            {entry.userId === state.you ? ' (you)' : ''}
+                          </span>
+                        </span>
+                        <span className="text-sm font-semibold text-[var(--color-ink)]">
+                          {entry.score}
+                        </span>
+                      </div>
+                      <div className="mt-1 pl-6 text-xs text-[var(--color-ink-muted)]">
+                        {entry.correctCount} correct · {entry.answeredCount} answered
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            ) : (
+              <p className="mt-4 text-sm text-[var(--color-ink-muted)]">
+                Leaderboard hidden until the quiz finishes.
+              </p>
+            )}
           </aside>
         </div>
       ) : null}

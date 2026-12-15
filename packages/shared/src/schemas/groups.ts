@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { QuizSettings } from '../types/groups.js';
 
 export const createGroupSchema = z.object({
   name: z.string().trim().min(1, 'Group name is required').max(120),
@@ -19,12 +20,41 @@ export const customQuizQuestionSchema = z.object({
   { message: 'Options must be unique' },
 );
 
+export const quizSettingsSchema = z.object({
+  timerSeconds: z.number().int().min(0).max(600).nullable().optional(),
+  shuffleQuestions: z.boolean().optional(),
+  shuffleOptions: z.boolean().optional(),
+  hideLeaderboard: z.boolean().optional(),
+});
+
+export const defaultQuizSettings: QuizSettings = {
+  timerSeconds: null,
+  shuffleQuestions: false,
+  shuffleOptions: false,
+  hideLeaderboard: false,
+};
+
+export function normalizeQuizSettings(
+  input?: Partial<QuizSettings> | null,
+): QuizSettings {
+  return {
+    timerSeconds:
+      input?.timerSeconds && input.timerSeconds > 0
+        ? Math.min(600, input.timerSeconds)
+        : null,
+    shuffleQuestions: input?.shuffleQuestions ?? false,
+    shuffleOptions: input?.shuffleOptions ?? false,
+    hideLeaderboard: input?.hideLeaderboard ?? false,
+  };
+}
+
 export const createQuizSchema = z
   .object({
     deckId: z.string().uuid('Valid deckId is required').optional(),
     customQuestions: z.array(customQuizQuestionSchema).min(1).max(20).optional(),
     title: z.string().trim().min(1).max(120).optional(),
     questionCount: z.number().int().min(1).max(20).optional(),
+    settings: quizSettingsSchema.optional(),
   })
   .refine(
     (data) => Boolean(data.deckId) || (data.customQuestions?.length ?? 0) > 0,

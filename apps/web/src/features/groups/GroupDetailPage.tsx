@@ -21,7 +21,9 @@ import {
 import { CustomQuizBuilder } from './CustomQuizBuilder';
 import { useDecks } from '@/features/decks/decksApi';
 import { QuizRoom } from './QuizRoom';
-import type { QuizTemplate } from '@study-planner/shared';
+import type { QuizTemplate, QuizSettings } from '@study-planner/shared';
+import { defaultQuizSettings } from '@study-planner/shared';
+import { QuizSettingsForm } from './QuizSettingsForm';
 
 const STATUS_STYLES: Record<QuizStatus, string> = {
   lobby: 'border-amber-200 bg-amber-50 text-amber-800',
@@ -91,6 +93,7 @@ export function GroupDetailPage() {
   const [selectedDeckId, setSelectedDeckId] = useState('');
   const [copied, setCopied] = useState(false);
   const [questionCount, setQuestionCount] = useState(5);
+  const [settings, setSettings] = useState<QuizSettings>(defaultQuizSettings);
   const [creationMode, setCreationMode] = useState<'deck' | 'custom'>('deck');
   const templatesQuery = useGroupTemplates(groupId);
   const navigate = useNavigate();
@@ -164,7 +167,7 @@ export function GroupDetailPage() {
     event.preventDefault();
     if (!activeDeckId) return;
     createQuiz.mutate(
-      { deckId: activeDeckId, questionCount },
+      { deckId: activeDeckId, questionCount, settings },
       {
         onSuccess: (data) => setSelectedQuizId(data.quiz.id),
       },
@@ -250,9 +253,12 @@ export function GroupDetailPage() {
               </button>
             </div>
 
+            <QuizSettingsForm settings={settings} onChange={setSettings} />
+
             {creationMode === 'custom' ? (
               <CustomQuizBuilder
                 groupId={groupId ?? ''}
+                settings={settings}
                 onCreated={(quizId) => setSelectedQuizId(quizId)}
               />
             ) : (

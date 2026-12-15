@@ -16,14 +16,16 @@ it works on Vercel's serverless function. Each client polls the quiz state every
    user becomes a member. Invite codes are random, unambiguous, and unique.
 3. **Create a quiz** from the group page. Choose one of your own decks and a
    question count (5–20), or use the custom-question builder to write prompts,
-   four options, and a correct answer. The API snapshots the questions, builds
-   four options for deck questions (the correct card back plus three distractors
-   from the group's cards), and stores the quiz in `lobby` state. A finished
-   quiz can be saved as a template and reused later.
+   four options, and a correct answer. Optional settings include a per-question
+   timer, question/option shuffling, and hiding the leaderboard until the end.
+   The API snapshots the questions, applies the chosen shuffles, and stores the
+   quiz in `lobby` state. A finished quiz can be saved as a template and reused
+   later with its settings.
 4. **Start** the quiz from the lobby (host only). The first question opens.
 5. **Answer** the current question. Answers are stored once per user/question;
    points use `calculateQuizPoints`: 100 minus one point per second, floored at
-   50, and 0 for a wrong answer.
+   50, and 0 for a wrong answer. If a per-question timer is enabled, the server
+   rejects answers after the deadline with `409 QUIZ_TIME_UP`.
 6. **Reveal** when every group member has answered. The correct answer and each
    person's selected option/points appear. The host can advance early instead.
 7. **Advance** with the host's `Next question` button (or `End quiz`). On the
@@ -37,20 +39,22 @@ last member leaves, the group and its quizzes are deleted.
 ## Data model
 
 All new tables are in `apps/api/src/db/migrations/003_groups_quizzes.sql`;
-`004_quiz_templates.sql` adds host-authored question support and templates:
+`004_quiz_templates.sql` adds host-authored question support and templates;
+`005_quiz_modes.sql` adds quiz/template settings:
 
 - `groups` — name, unique 8-char `invite_code`, creator.
 - `group_members` — `(group_id, user_id)` primary key, `owner`/`member` role,
   joined_at.
 - `quiz_sessions` — group, host, deck snapshot, title, question count, status
-  (`lobby`, `active`, `finished`), current question, start/finish times.
+  (`lobby`, `active`, `finished`), current question, start/finish times, and
+  `settings` (timer, shuffles, leaderboard visibility).
 - `quiz_questions` — frozen prompt/correct answer/options/correct option and
   the source card; `opens_at` is set when the question becomes current.
   `source_type` is `card` or `custom`; custom questions have a null `card_id`.
 - `quiz_answers` — one row per `(question_id, user_id)`, with selection,
   correctness, response time, and points.
-- `quiz_templates` — per-user name and a JSONB snapshot of questions, used to
-  recreate a quiz later.
+- `quiz_templates` — per-user name and a JSONB snapshot of questions and
+  settings, used to recreate a quiz later.
 
 `correct_answer` and `correct_option` are never returned by `GET
 /api/groups/:groupId/quizzes/:quizId` until all members have answered, at which
@@ -63,7 +67,7 @@ point the state includes `correctAnswer` and the current round's answers.
 | GET / POST | `/api/groups` | List my groups / create one |
 | POST | `/api/groups/join` | Join by invite code |
 | GET / DELETE | `/api/groups/:id` | Detail/members / leave |
-| GET / POST | `/api/groups/:id/quizzes` | List / create deck or custom quiz |
+| GET / POST | `/api/groups/:id/quizzes` | List / create deck or custom quiz with settings (lobby) |
 | GET | `/api/groups/:id/quizzes/:quizId` | Pollable state |
 | POST | `/api/groups/:id/quizzes/:quizId/template` | Save a quiz snapshot as a template |
 | GET | `/api/groups/:id/templates` | List my templates |
@@ -132,6 +136,9 @@ became current), not from when the client rendered it.
   questions.
 - v1 creates a quiz from either a deck or custom questions, not a mix in one
   quiz; mixing both is a follow-up.
+- Quiz settings are fixed at creation/Play again; changing them mid-quiz is a
+  follow-up.
+- Teams, sudden death, and reveal delay are not implemented yet.
 - Templates are per-user snapshots, and explanations are not stored yet.
 - The quiz uses the host's deck as the source; other members' decks are used
   only for distractor answers.

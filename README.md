@@ -158,7 +158,8 @@ Study Planner/
     │   │   │   └── migrations/
     │   │   │       ├── 001_initial_schema.sql
     │   │   │       ├── 003_groups_quizzes.sql
-    │   │   │       └── 004_quiz_templates.sql
+    │   │   │       ├── 004_quiz_templates.sql
+    │   │   │       └── 005_quiz_modes.sql
     │   │   ├── lib/auth.ts               # scrypt hashing + HS256 JWT + tests
     │   │   ├── middleware/               # requireAuth, validateBody, errorHandler
     │   │   └── routes/                   # health, auth, decks, cards, groups, sessions
@@ -178,7 +179,8 @@ Study Planner/
 
 Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db/migrations/001_initial_schema.sql) and extended by
 [`003_groups_quizzes.sql`](apps/api/src/db/migrations/003_groups_quizzes.sql) and
-[`004_quiz_templates.sql`](apps/api/src/db/migrations/004_quiz_templates.sql):
+[`004_quiz_templates.sql`](apps/api/src/db/migrations/004_quiz_templates.sql) and
+[`005_quiz_modes.sql`](apps/api/src/db/migrations/005_quiz_modes.sql):
 
 | Table | Purpose | Key Indexes |
 | --- | --- | --- |
@@ -215,7 +217,7 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `GET` / `POST` | `/api/groups` | List my groups / create a group (returns invite code) |
 | `POST` | `/api/groups/join` | Join a group with an invite code |
 | `GET` / `DELETE` | `/api/groups/:id` | Group detail + members / leave (ownership transfers if the host leaves) |
-| `GET` / `POST` | `/api/groups/:id/quizzes` | List quizzes / create a deck or custom quiz (lobby) |
+| `GET` / `POST` | `/api/groups/:id/quizzes` | List quizzes / create a deck or custom quiz with quiz settings (lobby) |
 | `GET` | `/api/groups/:id/quizzes/:quizId` | Quiz state: current question, my answer, results, leaderboard |
 | `POST` | `/api/groups/:id/quizzes/:quizId/template` | Save a quiz snapshot as a template |
 | `GET` | `/api/groups/:id/templates` | List my templates |
@@ -298,7 +300,7 @@ npm test
 
 ## Deployment Plan
 
-1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`) and templates/custom questions (`004_quiz_templates.sql`).
+1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`), templates/custom questions (`004_quiz_templates.sql`), and quiz modes/settings (`005_quiz_modes.sql`).
 2. **Vercel (web + serverless API)**: Import the repository with **Root Directory = repo root**, Framework Preset **Other**, Build Command `npm run build`, and Output Directory `apps/web/dist`. Add `DATABASE_URL`, `JWT_SECRET`, and `NODE_ENV=production` (plus optional `CORS_ORIGIN`). The committed `vercel.json` routes `/api/*` to `api/index.mjs`; do **not** set `VITE_API_URL` for this setup. Vercel does not run migrations, so run them against Supabase before first use.
 3. **Check the deploy**: `/api/health` → 200, `/api/health/db` → 200, sign up, create a group and a quiz, and confirm the live room/leaderboard. A 503 from `/api/health/db` means the DB URI or Supabase connection is wrong; a missing `users` table means the migration did not run.
 
@@ -315,8 +317,8 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide, including Supabase pooler
 
 ## Planned Feature Plans
 
-Group study and quiz battles are implemented. Ideas 1 and 2 are implemented;
-Ideas 3–6 remain planned.
+Group study and quiz battles are implemented. Ideas 1–3 are implemented;
+Ideas 4–6 remain planned.
 
 ### Idea 1 — Post-quiz review + “Study what I missed”
 
@@ -463,7 +465,7 @@ template/question bank, instead of relying only on cards.
 
 **Verification**
 
-- `typecheck`, `build`, and 40 tests pass; the new schema tests cover
+- `typecheck`, `build`, and 42 tests pass; the new schema tests cover
   custom-only input, duplicate options, and deck+custom rejection.
 - The built API returns 401 for custom-quiz creation, template save/list/use
   without a session.
@@ -473,7 +475,8 @@ template/question bank, instead of relying only on cards.
 
 ### Idea 3 — More quiz modes, including teams
 
-**Status:** Planned.
+**Status:** Implemented (backend + UI); migration `005_quiz_modes.sql` is
+required. Live two-account database QA pending.
 
 **Goal:** Add host-configurable quiz modes: per-question timer, shuffle
 questions/options, hide the leaderboard until the end, sudden death, and team
@@ -486,12 +489,37 @@ mode.
 - Settings live in the lobby; host can change before start (and possibly during
   a quiz with clear rules).
 
+**Implemented scope**
+
+- v1 implements the solo modes: a 30–300 second per-question timer, shuffling
+  questions and options at creation, and a leaderboard hidden until the quiz
+  finishes. Settings are chosen when the lobby is created and reused by
+  “Play again”.
+- The timer is enforced server-side: answers after the deadline return
+  `409 QUIZ_TIME_UP`; scoring still starts from the server-side `opens_at`.
+- Shuffle options re-maps the correct option; shuffle questions re-indexes the
+  saved questions.
+- The quiz API returns effective settings and a `timerEndsAt` for the active
+  question; the UI shows a live countdown and disables options at zero.
+- Templates store and restore quiz settings.
+- Teams, sudden death, and reveal delay remain planned.
+
 **Notes**
 
-- Team mode is the largest part; consider shipping solo modes first, then teams.
+- Team mode is the largest part; solo modes shipped first, then teams.
 - Timer needs server-side deadlines and a clear “time up” behavior; clients must
   not be trusted for scoring.
-- Polling/SSE assumptions still apply.
+- Settings are fixed at creation/Play again in v1; changing them mid-quiz is a
+  follow-up. Polling/SSE assumptions still apply.
+
+**Verification**
+
+- `typecheck`, `build`, and 42 tests pass; the new tests cover settings
+  defaults/null timers, the 600-second clamp, and settings with custom quizzes.
+- Migration `005_quiz_modes.sql` adds `quiz_sessions.settings` and
+  `quiz_templates.settings`.
+- Live two-account/template/settings QA is pending against a real Postgres/Supabase
+  database; see `docs/VERIFICATION.md`.
 
 ### Idea 4 — Better live feel: ready state, presence, and lighter updates
 

@@ -12,6 +12,7 @@ import type {
   QuizLeaderboardEntry,
   QuizState,
   QuizTemplate,
+  QuizSettings,
 } from '@study-planner/shared';
 import { apiFetch } from '@/lib/api';
 
@@ -99,7 +100,12 @@ export function useQuizState(groupId: string, quizId: string, enabled = true) {
 export function useCreateQuiz(groupId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { deckId: string; questionCount: number; title?: string }) =>
+    mutationFn: (input: {
+      deckId: string;
+      questionCount: number;
+      title?: string;
+      settings?: QuizSettings;
+    }) =>
       apiFetch<{ quiz: GroupQuiz }>(`/groups/${groupId}/quizzes`, {
         method: 'POST',
         body: JSON.stringify(input),
@@ -117,6 +123,7 @@ export interface CustomQuizInput {
     correctOption: number;
   }>;
   title?: string;
+  settings?: QuizSettings;
 }
 
 export function useCreateCustomQuiz(groupId: string) {

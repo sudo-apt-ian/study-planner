@@ -1,5 +1,6 @@
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import type { QuizSettings } from '@study-planner/shared';
 import type { CustomQuizInput } from './groupsApi';
 import { useCreateCustomQuiz } from './groupsApi';
 
@@ -11,6 +12,7 @@ interface CustomQuestion {
 
 interface CustomQuizBuilderProps {
   groupId: string;
+  settings: QuizSettings;
   onCreated: (quizId: string) => void;
 }
 
@@ -22,7 +24,11 @@ function emptyQuestion(): CustomQuestion {
   };
 }
 
-export function CustomQuizBuilder({ groupId, onCreated }: CustomQuizBuilderProps) {
+export function CustomQuizBuilder({
+  groupId,
+  settings,
+  onCreated,
+}: CustomQuizBuilderProps) {
   const createQuiz = useCreateCustomQuiz(groupId);
   const [questions, setQuestions] = useState<CustomQuestion[]>([emptyQuestion()]);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -62,7 +68,10 @@ export function CustomQuizBuilder({ groupId, onCreated }: CustomQuizBuilderProps
       return;
     }
 
-    const input: CustomQuizInput = { customQuestions: trimmed };
+    const input: CustomQuizInput = {
+      customQuestions: trimmed,
+      settings,
+    };
     createQuiz.mutate(input, {
       onSuccess: (data) => onCreated(data.quiz.id),
     });

@@ -24,7 +24,7 @@ DATABASE_URL='<supabase-session-pooler-uri>' \
   npm run db:migrate -w @study-planner/api
 ```
 
-The runner records applied files in `schema_migrations`, so it is safe to re-run. It applies `001_initial_schema.sql` (users, decks, cards, reviews, study sessions), `003_groups_quizzes.sql` (groups, memberships, quiz sessions/questions/answers), and `004_quiz_templates.sql` (custom question source type and quiz templates). The stats endpoint only reads the base tables; the new group routes need migrations `003` and `004`.
+The runner records applied files in `schema_migrations`, so it is safe to re-run. It applies `001_initial_schema.sql` (users, decks, cards, reviews, study sessions), `003_groups_quizzes.sql` (groups, memberships, quiz sessions/questions/answers), `004_quiz_templates.sql` (custom question source type and quiz templates), and `005_quiz_modes.sql` (quiz/template settings). The stats endpoint only reads the base tables; the new group routes need migrations `003`, `004`, and `005`.
 
 5. Confirm the migration output ends with `All migrations up to date.` and that Supabase shows the tables.
 
@@ -136,7 +136,7 @@ If the build fails in `npm run build -w @study-planner/shared`, the Vercel Root 
 6. Open **Review**, rate the first card, and confirm the next card appears; finish the queue and see **Queue complete**.
 7. Open **Pomodoro**, start/pause/reset, then open **Settings**, change focus minutes, save, and confirm the timer resets.
 8. Open **Stats** and confirm summary cards and the 14-day chart render. With no data yet, the page should show zeros/empty states rather than errors.
-9. Create a group, copy its invite code, join from a second browser/account, create a quiz from a deck with at least 5 cards, start it, answer from both accounts, and confirm the score, reveal, leaderboard, and host advance work. After finishing, add missed cards, confirm “Quiz Misses” is created and `/review` contains the copied cards, then add again and confirm 0 added/no duplicate.
+9. Create a group, copy its invite code, join from a second browser/account, create a quiz from a deck with at least 5 cards. Enable a 30-second timer, shuffle questions/options, and hide the leaderboard; start/answer from both accounts and confirm the countdown, shuffled options, hidden leaderboard during play, late-answer rejection or host advance, and reveal/leaderboard after finish. Repeat with defaults and confirm scoring/reveal/host advance. After finishing, add missed cards, confirm “Quiz Misses” is created and `/review` contains the copied cards, then add again and confirm 0 added/no duplicate.
 10. Create a custom quiz with at least two questions, start/answer it, finish it, save it as a template, use that template in the group, and confirm the new lobby has the same questions and a working start/answer flow. Miss a custom question and confirm its prompt/correct-answer card appears in “Quiz Misses.”
 11. Confirm the auth cookie is `HttpOnly; Secure; SameSite=None` in the browser's application storage (production only).
 
