@@ -88,6 +88,42 @@ VITE_API_URL=https://<api-host>/api
 
 **Same-origin option:** if you proxy `/api/*` through Vercel to the API (for example a `vercel.json` rewrite), set `VITE_API_URL` to `/api` and keep the API on its own host for CORS/health. A rewrite keeps browser requests same-origin, which avoids some third-party-cookie restrictions; verify login and authenticated requests after enabling it.
 
+### Option: Vercel single project (web + serverless API)
+
+The included `vercel.json` builds shared → API → web, outputs `apps/web/dist`, and routes `/api/*` to the `api/index.mjs` serverless function, which wraps the Express app. Use this when you want one Vercel project.
+
+Vercel project settings:
+
+- **Root Directory:** the repository root (where `package.json` and `vercel.json` are), **not** `apps/web`.
+- **Framework Preset:** Other.
+- **Build Command:** `npm run build` (or leave the value from `vercel.json`).
+- **Output Directory:** `apps/web/dist`.
+- **Install Command:** `npm install`.
+
+Environment variables for Production/Preview:
+
+- `DATABASE_URL` — Supabase Session Pooler URI.
+- `JWT_SECRET` — random value, at least 32 characters.
+- `NODE_ENV` — `production`.
+- `CORS_ORIGIN` — the Vercel domain (optional; the API also adds `VERCEL_URL`/`VERCEL_PROJECT_PRODUCTION_URL` to allowed origins).
+
+Do **not** set `VITE_API_URL` for this setup: the web app calls `/api`, and the rewrite forwards it to the serverless function. If you set it to a separate API, use the Render/Railway option instead and keep CORS configured.
+
+Run the schema migration against Supabase before first use (Vercel's build does not run migrations):
+
+```bash
+DATABASE_URL='<supabase-session-pooler-uri>' \
+  npm run db:migrate -w @study-planner/api
+```
+
+After deploying, check:
+
+- `https://<project>/api/health` → 200.
+- `https://<project>/api/health/db` → 200 with `database: "connected"` (503 shows the database error).
+- Sign in and open `/decks`, `/review`, `/pomodoro`, and `/stats`.
+
+If the build fails in `npm run build -w @study-planner/shared`, the Vercel Root Directory is almost certainly set to `apps/web` instead of the repository root; the npm workspaces are defined at the root. Also keep `api/index.mjs` committed — the `/api` rewrite depends on it.
+
 ---
 
 ## 4. Post-deploy smoke test
