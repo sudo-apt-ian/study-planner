@@ -1,0 +1,481 @@
+import {
+  ArrowLeft,
+  Check,
+  Loader2,
+  Lock,
+  Play,
+  Trophy,
+  X,
+} from 'lucide-react';
+import { useState } from 'react';
+import type { QuizStatus } from '@study-planner/shared';
+import {
+  useCreateQuiz,
+  useFinishQuiz,
+  useNextQuiz,
+  useQuizState,
+  useStartQuiz,
+  useAnswerQuiz,
+} from './groupsApi';
+
+interface QuizRoomProps {
+  groupId: string;
+  quizId: string;
+  onExit: () => void;
+  onQuizCreated: (quizId: string) => void;
+}
+
+const STATUS_STYLES: Record<QuizStatus, string> = {
+  lobby: 'border-amber-200 bg-amber-50 text-amber-800',
+  active: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+  finished: 'border-slate-200 bg-slate-100 text-slate-700',
+};
+
+const STATUS_LABELS: Record<QuizStatus, string> = {
+  lobby: 'Lobby',
+  active: 'Live quiz',
+  finished: 'Results',
+};
+
+export function QuizRoom({
+  groupId,
+  quizId,
+  onExit,
+  onQuizCreated,
+}: QuizRoomProps) {
+  const stateQuery = useQuizState(groupId, quizId);
+  const startQuiz = useStartQuiz(groupId, quizId);
+  const answerQuiz = useAnswerQuiz(groupId, quizId);
+  const nextQuiz = useNextQuiz(groupId, quizId);
+  const finishQuiz = useFinishQuiz(groupId, quizId);
+  const createQuiz = useCreateQuiz(groupId);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  if (stateQuery.isLoading) {
+    return (
+      <div className="space-y-4">
+        <div className="h-8 w-56 animate-pulse rounded-lg bg-[var(--color-border)]" />
+        <div className="h-64 animate-pulse rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)]" />
+      </div>
+    );
+  }
+
+  if (stateQuery.isError || !stateQuery.data) {
+    return (
+      <div className="space-y-4">
+        <button
+          type="button"
+          onClick={onExit}
+          className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] cursor-pointer"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to group
+        </button>
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-[var(--color-danger)]"
+        >
+          Could not load this quiz. It may have been deleted or you may no longer be in the group.
+        </div>
+      </div>
+    );
+  }
+
+  const state = stateQuery.data;
+  const question = state.question;
+  const myAnswer = state.myAnswer;
+  const isLastQuestion =
+    state.quiz.currentQuestion + 1 === state.quiz.questionCount;
+  const pendingAnswer = answerQuiz.isPending;
+  const answeredCount = state.currentAnswers.length;
+  const waitingFor = Math.max(0, state.members.length - answeredCount);
+
+  function handleStart() {
+    setActionError(null);
+    startQuiz.mutate(undefined, { onError: (error) => setActionError(error.message) });
+  }
+
+  function handleAnswer(optionIndex: number) {
+    if (!question || myAnswer || pendingAnswer) return;
+    setActionError(null);
+    answerQuiz.mutate(
+      { questionId: question.id, selectedOption: optionIndex },
+      { onError: (error) => setActionError(error.message) },
+    );
+  }
+
+  function handleNext() {
+    if (!state.quiz.isHost) return;
+    setActionError(null);
+    if (!state.allAnswered && !window.confirm('Not everyone has answered. Advance anyway?')) {
+      return;
+    }
+    nextQuiz.mutate(undefined, { onError: (error) => setActionError(error.message) });
+  }
+
+  function handleFinish() {
+    if (!state.quiz.isHost) return;
+    if (!window.confirm('End this quiz now?')) return;
+    setActionError(null);
+    finishQuiz.mutate(undefined, { onError: (error) => setActionError(error.message) });
+  }
+
+  function handlePlayAgain() {
+    if (!state.quiz.deckId) return;
+    setActionError(null);
+    createQuiz.mutate(
+      {
+        deckId: state.quiz.deckId,
+        questionCount: state.quiz.questionCount,
+      },
+      {
+        onSuccess: (data) => onQuizCreated(data.quiz.id),
+        onError: (error) => setActionError(error.message),
+      },
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <button
+            type="button"
+            onClick={onExit}
+            className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to group
+          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
+              {state.quiz.title}
+            </h1>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${STATUS_STYLES[state.quiz.status]}`}
+            >
+              {state.quiz.status === 'active' ? (
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+              ) : state.quiz.status === 'lobby' ? (
+                <Lock className="h-3 w-3" aria-hidden="true" />
+              ) : (
+                <Trophy className="h-3 w-3" aria-hidden="true" />
+              )}
+              {STATUS_LABELS[state.quiz.status]}
+            </span>
+          </div>
+        </div>
+        <div className="text-sm text-[var(--color-ink-muted)]">
+          {state.quiz.status === 'active' && question
+            ? `Question ${question.index + 1} of ${state.quiz.questionCount}`
+            : `${state.quiz.questionCount} questions`}
+        </div>
+      </div>
+
+      {actionError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-[var(--color-danger)]"
+        >
+          {actionError}
+        </div>
+      ) : null}
+
+      {state.quiz.status === 'lobby' ? (
+        <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-semibold text-[var(--color-ink)]">Lobby</h2>
+              <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
+                {state.members.length} member{state.members.length === 1 ? '' : 's'} in this
+                group. The host can start the quiz when everyone is ready.
+              </p>
+            </div>
+            {state.quiz.isHost ? (
+              <button
+                type="button"
+                onClick={handleStart}
+                disabled={startQuiz.isPending}
+                className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+              >
+                {startQuiz.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                )}
+                Start quiz
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm text-[var(--color-ink-muted)]">
+                <Lock className="h-4 w-4" aria-hidden="true" />
+                Waiting for the host
+              </span>
+            )}
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {state.members.map((member) => (
+              <span
+                key={member.userId}
+                className="rounded-full border border-[var(--color-border)] px-3 py-1 text-sm text-[var(--color-ink)]"
+              >
+                {member.userName}
+              </span>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {state.quiz.status === 'active' && question ? (
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+          <section
+            aria-live="polite"
+            className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-semibold text-[var(--color-ink)]">
+                {question.prompt}
+              </h2>
+              {state.allAnswered ? (
+                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+                  All answered
+                </span>
+              ) : (
+                <span className="text-sm text-[var(--color-ink-muted)]">
+                  {answeredCount} of {state.members.length} answered
+                </span>
+              )}
+            </div>
+
+            <div className="mt-5 grid gap-3">
+              {question.options.map((option, optionIndex) => {
+                const isCorrectOption =
+                  state.allAnswered && state.correctAnswer === option;
+                const isSelected = myAnswer?.selectedOption === optionIndex;
+                let classes =
+                  'flex w-full items-center gap-3 rounded-xl border p-4 text-left text-sm font-medium transition cursor-pointer disabled:cursor-not-allowed';
+                if (isCorrectOption) {
+                  classes += ' border-emerald-400 bg-emerald-50 text-emerald-900';
+                } else if (isSelected) {
+                  classes += ' border-red-300 bg-red-50 text-red-900';
+                } else {
+                  classes +=
+                    ' border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-accent)]';
+                }
+                if (myAnswer && !isCorrectOption && !isSelected) {
+                  classes += ' opacity-60';
+                }
+                return (
+                  <button
+                    key={`${question.id}-${optionIndex}`}
+                    type="button"
+                    onClick={() => handleAnswer(optionIndex)}
+                    disabled={Boolean(myAnswer) || pendingAnswer}
+                    className={classes}
+                  >
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--color-surface-elevated)] text-xs font-bold text-[var(--color-ink-muted)]">
+                      {String.fromCharCode(65 + optionIndex)}
+                    </span>
+                    <span className="flex-1">{option}</span>
+                    {isCorrectOption ? (
+                      <Check className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                    ) : null}
+                    {isSelected && !isCorrectOption ? (
+                      <X className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+
+            {myAnswer ? (
+              <div
+                className={`mt-4 rounded-xl border p-4 text-sm ${
+                  myAnswer.isCorrect
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                    : 'border-red-200 bg-red-50 text-red-900'
+                }`}
+              >
+                {myAnswer.isCorrect
+                  ? `Correct! +${myAnswer.points} points`
+                  : state.allAnswered
+                    ? `Not quite. The correct answer was “${state.correctAnswer}”.`
+                    : 'Not quite. Waiting for the rest of the group to see the answer.'}
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-[var(--color-ink-muted)]">
+                {pendingAnswer
+                  ? 'Submitting answer…'
+                  : 'Choose an answer. Correct answers are worth up to 100 points; faster answers earn more.'}
+              </p>
+            )}
+
+            {state.allAnswered ? (
+              <div className="mt-6 rounded-xl border border-[var(--color-border)] p-4">
+                <h3 className="text-sm font-semibold text-[var(--color-ink)]">
+                  This round
+                </h3>
+                <ul className="mt-3 divide-y divide-[var(--color-border)]">
+                  {state.currentAnswers.map((answer) => (
+                    <li
+                      key={answer.userId}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                    >
+                      <span className="text-[var(--color-ink)]">{answer.userName}</span>
+                      <span className="text-[var(--color-ink-muted)]">
+                        {question.options[answer.selectedOption] ?? '—'}
+                      </span>
+                      <span
+                        className={`font-semibold ${
+                          answer.isCorrect
+                            ? 'text-emerald-700'
+                            : 'text-[var(--color-ink-muted)]'
+                        }`}
+                      >
+                        {answer.isCorrect ? `+${answer.points}` : '0'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              {state.quiz.isHost ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    disabled={nextQuiz.isPending}
+                    className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                  >
+                    {nextQuiz.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Play className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    {isLastQuestion ? 'Finish quiz' : 'Next question'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleFinish}
+                    disabled={finishQuiz.isPending}
+                    className="rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                  >
+                    {finishQuiz.isPending ? 'Finishing…' : 'End quiz'}
+                  </button>
+                </>
+              ) : (
+                <span className="text-sm text-[var(--color-ink-muted)]">
+                  {state.allAnswered
+                    ? 'Waiting for the host to continue…'
+                    : `Waiting for ${waitingFor} more ${
+                        waitingFor === 1 ? 'person' : 'people'
+                      }…`}
+                </span>
+              )}
+            </div>
+          </section>
+
+          <aside
+            aria-label="Quiz leaderboard"
+            className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 lg:sticky lg:top-6"
+          >
+            <div className="flex items-center gap-2">
+              <Trophy className="h-4 w-4 text-[var(--color-accent)]" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-[var(--color-ink)]">
+                Leaderboard
+              </h2>
+            </div>
+            <ol className="mt-4 space-y-2">
+              {state.leaderboard.map((entry, index) => (
+                <li
+                  key={entry.userId}
+                  className={`rounded-lg px-3 py-2 ${
+                    entry.userId === state.you
+                      ? 'bg-[var(--color-accent-soft)]'
+                      : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-2 text-sm">
+                      <span className="w-4 shrink-0 text-xs text-[var(--color-ink-muted)]">
+                        {index + 1}
+                      </span>
+                      <span className="truncate">
+                        {entry.userName}
+                        {entry.userId === state.you ? ' (you)' : ''}
+                      </span>
+                    </span>
+                    <span className="text-sm font-semibold text-[var(--color-ink)]">
+                      {entry.score}
+                    </span>
+                  </div>
+                  <div className="mt-1 pl-6 text-xs text-[var(--color-ink-muted)]">
+                    {entry.correctCount} correct · {entry.answeredCount} answered
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </aside>
+        </div>
+      ) : null}
+
+      {state.quiz.status === 'finished' ? (
+        <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6">
+          <h2 className="text-xl font-semibold text-[var(--color-ink)]">
+            Final leaderboard
+          </h2>
+          <ol className="mt-4 space-y-2">
+            {state.leaderboard.map((entry, index) => (
+              <li
+                key={entry.userId}
+                className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2 ${
+                  entry.userId === state.you
+                    ? 'bg-[var(--color-accent-soft)]'
+                    : ''
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-3 text-sm">
+                  <span className="w-5 text-xs font-semibold text-[var(--color-ink-muted)]">
+                    {index + 1}
+                  </span>
+                  <span className="truncate">
+                    {entry.userName}
+                    {entry.userId === state.you ? ' (you)' : ''}
+                  </span>
+                </span>
+                <span className="text-sm font-semibold text-[var(--color-ink)]">
+                  {entry.score} pts · {entry.correctCount} correct
+                </span>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {state.quiz.deckId ? (
+              <button
+                type="button"
+                onClick={handlePlayAgain}
+                disabled={createQuiz.isPending}
+                className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+              >
+                {createQuiz.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                )}
+                Play again
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={onExit}
+              className="rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] cursor-pointer"
+            >
+              Back to group
+            </button>
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}

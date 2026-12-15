@@ -5,7 +5,7 @@ Study Planner is a three-part deployment:
 | Piece | Host | Notes |
 | --- | --- | --- |
 | Web app | Vercel | Static Vite build in `apps/web` |
-| API | Render or Railway | Node/Express in `apps/api` |
+| API | Same Vercel project (serverless function) | Express in `api/index.mjs`; a separate Render/Railway API is supported as an alternative |
 | Database | Supabase (PostgreSQL) | Session Pooler connection string |
 
 The web app calls the API with `credentials: 'include'`, so the API must allow the web origin with credentials and must be served over HTTPS in production. The auth cookie is `HttpOnly`, `Secure`, and `SameSite=None` when `NODE_ENV=production`, which supports a cross-origin web/API setup.
@@ -24,7 +24,7 @@ DATABASE_URL='<supabase-session-pooler-uri>' \
   npm run db:migrate -w @study-planner/api
 ```
 
-The runner records applied files in `schema_migrations`, so it is safe to re-run. There is one migration (`001_initial_schema.sql`) containing users, decks, cards, reviews, and study sessions; the stats endpoint only reads those tables, so no new migration is required.
+The runner records applied files in `schema_migrations`, so it is safe to re-run. It applies `001_initial_schema.sql` (users, decks, cards, reviews, study sessions) and `003_groups_quizzes.sql` (groups, memberships, quiz sessions/questions/answers). The stats endpoint only reads the base tables; the new group routes need migration `003`.
 
 5. Confirm the migration output ends with `All migrations up to date.` and that Supabase shows the tables.
 
@@ -32,7 +32,7 @@ The runner records applied files in `schema_migrations`, so it is safe to re-run
 
 ---
 
-## 2. API (Render or Railway)
+## 2. API (Render or Railway — optional split deployment)
 
 Use the repository root as the service root so npm workspaces resolve. If your platform requires `apps/api` as the root, run the install/build from the workspace root instead or adjust the commands.
 
@@ -136,7 +136,8 @@ If the build fails in `npm run build -w @study-planner/shared`, the Vercel Root 
 6. Open **Review**, rate the first card, and confirm the next card appears; finish the queue and see **Queue complete**.
 7. Open **Pomodoro**, start/pause/reset, then open **Settings**, change focus minutes, save, and confirm the timer resets.
 8. Open **Stats** and confirm summary cards and the 14-day chart render. With no data yet, the page should show zeros/empty states rather than errors.
-9. Confirm the auth cookie is `HttpOnly; Secure; SameSite=None` in the browser's application storage (production only).
+9. Create a group, copy its invite code, join from a second browser/account, create a quiz from a deck with at least 5 cards, start it, answer from both accounts, and confirm the score, reveal, leaderboard, and host advance work.
+10. Confirm the auth cookie is `HttpOnly; Secure; SameSite=None` in the browser's application storage (production only).
 
 ---
 

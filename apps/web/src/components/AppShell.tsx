@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, BookOpen, Clock, Layers, LogOut } from 'lucide-react';
+import { BarChart3, BookOpen, Clock, Layers, LogOut, Users } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { apiFetch, ApiClientError } from '@/lib/api';
@@ -13,6 +13,7 @@ interface HealthResponse {
 
 const NAV_ITEMS = [
   { to: '/decks', label: 'Decks', icon: Layers },
+  { to: '/groups', label: 'Groups', icon: Users },
   { to: '/review', label: 'Review', icon: BookOpen },
   { to: '/pomodoro', label: 'Pomodoro', icon: Clock },
   { to: '/stats', label: 'Stats', icon: BarChart3 },

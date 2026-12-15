@@ -1,0 +1,122 @@
+# Group Study & Quiz Battles
+
+Group study lets a group of users create a shared space, invite each other with a
+code, and run a competitive multiple-choice quiz where everyone answers the same
+questions and competes on a leaderboard.
+
+The implementation is intentionally polling-based rather than WebSocket-based so
+it works on Vercel's serverless function. Each client polls the quiz state every
+2 seconds while a quiz is active.
+
+## Flow
+
+1. **Create a group** from `Groups → Create a group`. The creator becomes the
+   owner/host and receives an 8-character invite code.
+2. **Join** from `Groups → Join with a code` on another account/browser. The
+   user becomes a member. Invite codes are random, unambiguous, and unique.
+3. **Create a quiz** from the group page. Pick one of your own decks and a
+   question count (5–20). The API snapshots cards, builds four options per
+   question (the correct card back plus three distractors from the group's
+   cards), and stores the quiz in `lobby` state.
+4. **Start** the quiz from the lobby (host only). The first question opens.
+5. **Answer** the current question. Answers are stored once per user/question;
+   points use `calculateQuizPoints`: 100 minus one point per second, floored at
+   50, and 0 for a wrong answer.
+6. **Reveal** when every group member has answered. The correct answer and each
+   person's selected option/points appear. The host can advance early instead.
+7. **Advance** with the host's `Next question` button (or `End quiz`). On the
+   last question, advancing finishes the quiz and shows the final leaderboard.
+8. **Play again** starts a new lobby from the same deck and question count.
+
+If the host leaves a group with an in-progress quiz, ownership transfers to the
+oldest remaining member and any hosted lobby/active quizzes change hosts. If the
+last member leaves, the group and its quizzes are deleted.
+
+## Data model
+
+All new tables are in `apps/api/src/db/migrations/003_groups_quizzes.sql`:
+
+- `groups` — name, unique 8-char `invite_code`, creator.
+- `group_members` — `(group_id, user_id)` primary key, `owner`/`member` role,
+  joined_at.
+- `quiz_sessions` — group, host, deck snapshot, title, question count, status
+  (`lobby`, `active`, `finished`), current question, start/finish times.
+- `quiz_questions` — frozen prompt/correct answer/options/correct option and
+  the source card; `opens_at` is set when the question becomes current.
+- `quiz_answers` — one row per `(question_id, user_id)`, with selection,
+  correctness, response time, and points.
+
+`correct_answer` and `correct_option` are never returned by `GET
+/api/groups/:groupId/quizzes/:quizId` until all members have answered, at which
+point the state includes `correctAnswer` and the current round's answers.
+
+## API
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET / POST | `/api/groups` | List my groups / create one |
+| POST | `/api/groups/join` | Join by invite code |
+| GET / DELETE | `/api/groups/:id` | Detail/members / leave |
+| GET / POST | `/api/groups/:id/quizzes` | List / create lobby |
+| GET | `/api/groups/:id/quizzes/:quizId` | Pollable state |
+| POST | `/api/groups/:id/quizzes/:quizId/start` | Host starts |
+| POST | `/api/groups/:id/quizzes/:quizId/answer` | Answer current question |
+| POST | `/api/groups/:id/quizzes/:quizId/next` | Host advances/finishes |
+| POST | `/api/groups/:id/quizzes/:quizId/finish` | Host ends early |
+
+All routes require a valid session cookie and group membership. Quiz creation
+requires the deck to belong to the requesting user. The quiz host is
+`quiz_sessions.created_by`; only that user can start/next/finish.
+
+## Scoring
+
+`packages/shared/src/quiz/scoring.ts`:
+
+```
+correct: max(50, 100 - floor(responseTimeMs / 1000))
+wrong:   0
+```
+
+Response time is measured from the question's `opens_at` (server time when it
+became current), not from when the client rendered it.
+
+## Security / correctness notes
+
+- Group membership is checked in SQL for every route; users cannot read or
+  answer another group's quiz.
+- Invite codes are not user-supplied secrets beyond the 8-character code, but
+  they are bearer access to a group. Treat them like invites, not passwords.
+- Answers are unique per user/question, and a stale `questionId` returns
+  `409 STALE_QUESTION` if the host has advanced.
+- The API generates and shuffles options server-side; the client never sends a
+  correct answer or receives one before the reveal.
+- Leaving during a quiz is allowed. The host-leave path transfers hosted quizzes;
+  non-host leavers simply stop participating.
+
+## Manual two-account test
+
+1. Sign in in browser A, create a group, and copy the invite code.
+2. Sign in in an incognito window as a second user (browser B), join with the
+   code, and open the group.
+3. In A, create a quiz from a deck with at least 5 cards, then start it.
+4. In B, answer the first question. In A, answer too. Confirm the leaderboard
+   updates and, once all members have answered, the correct answer/round results
+   appear.
+5. As host, advance. Confirm B sees the next question and that the previous
+   round is no longer editable.
+6. Finish the quiz and confirm the final leaderboard; use Play again to confirm
+   a new lobby is created.
+7. Optional: leave as host with an active quiz and confirm the other member
+   becomes host and can continue.
+
+## Known limitations
+
+- Polling granularity is 2 seconds; there is no sub-second push or offline
+  synchronization.
+- A quiz must have a deck with at least the chosen number of cards, and the
+  group must have at least four distinct card backs to build four-option
+  questions.
+- The quiz uses the host's deck as the source; other members' decks are used
+  only for distractor answers.
+- There is no email/SMS invitation or real-time presence indicator; membership
+  is by invite code.

@@ -1,0 +1,898 @@
+import { randomInt } from 'node:crypto';
+import { Router } from 'express';
+import {
+  answerQuizSchema,
+  calculateQuizPoints,
+  createGroupSchema,
+  createQuizSchema,
+  joinGroupSchema,
+  type Group,
+  type GroupDetail,
+  type GroupMember,
+  type GroupQuiz,
+  type GroupSummary,
+  type PublicQuizQuestion,
+  type QuizAnswer,
+  type QuizState,
+} from '@study-planner/shared';
+import { query, withTransaction } from '../db/pool.js';
+import { requireAuth } from '../middleware/auth.js';
+import { AppError } from '../middleware/errorHandler.js';
+import { validateBody } from '../middleware/validate.js';
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function requireUuid(value: string, label: string): string {
+  if (!UUID_RE.test(value)) {
+    throw new AppError(400, 'INVALID_ID', `Invalid ${label}`);
+  }
+  return value;
+}
+
+function generateInviteCode(): string {
+  let code = '';
+  for (let index = 0; index < 8; index += 1) {
+    code += INVITE_ALPHABET[randomInt(INVITE_ALPHABET.length)]!;
+  }
+  return code;
+}
+
+function shuffle<T>(items: readonly T[]): T[] {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const swapIndex = randomInt(index + 1);
+    [result[index], result[swapIndex]] = [result[swapIndex]!, result[index]!];
+  }
+  return result;
+}
+
+interface GroupRow {
+  id: string;
+  name: string;
+  invite_code: string;
+  created_by: string;
+  created_at: Date;
+}
+
+interface MemberRow {
+  user_id: string;
+  user_name: string;
+  role: string;
+  joined_at: Date;
+}
+
+interface GroupSummaryRow {
+  id: string;
+  name: string;
+  my_role: string;
+  member_count: number;
+  created_at: Date;
+}
+
+interface GroupQuizRow {
+  id: string;
+  title: string;
+  status: string;
+  deck_id: string | null;
+  question_count: number;
+  current_question: number;
+  created_by: string;
+  host_name: string;
+  answered_count: number;
+  created_at: Date;
+  started_at: Date | null;
+  finished_at: Date | null;
+}
+
+interface QuizRow {
+  id: string;
+  group_id: string;
+  created_by: string;
+  deck_id: string | null;
+  title: string;
+  question_count: number;
+  status: string;
+  current_question: number;
+  started_at: Date | null;
+  finished_at: Date | null;
+}
+
+interface QuizQuestionRow {
+  id: string;
+  quiz_session_id: string;
+  question_index: number;
+  prompt: string;
+  correct_answer: string;
+  options: string[];
+  correct_option: number;
+  card_id: string | null;
+  opens_at: Date | null;
+}
+
+interface QuizAnswerRow {
+  question_id: string;
+  user_id: string;
+  user_name: string;
+  selected_option: number;
+  is_correct: boolean;
+  points: number;
+  response_time_ms: number;
+}
+
+interface CardRow {
+  id: string;
+  front: string;
+  back: string;
+}
+
+function mapGroup(row: GroupRow): Group {
+  return {
+    id: row.id,
+    name: row.name,
+    inviteCode: row.invite_code,
+    createdBy: row.created_by,
+    createdAt: row.created_at.toISOString(),
+  };
+}
+
+function mapMember(row: MemberRow): GroupMember {
+  return {
+    userId: row.user_id,
+    userName: row.user_name,
+    role: row.role as GroupMember['role'],
+    joinedAt: row.joined_at.toISOString(),
+  };
+}
+
+function mapSummary(row: GroupSummaryRow): GroupSummary {
+  return {
+    id: row.id,
+    name: row.name,
+    memberCount: row.member_count,
+    myRole: row.my_role as GroupSummary['myRole'],
+    createdAt: row.created_at.toISOString(),
+  };
+}
+
+function mapQuiz(row: GroupQuizRow): GroupQuiz {
+  return {
+    id: row.id,
+    title: row.title,
+    status: row.status as GroupQuiz['status'],
+    deckId: row.deck_id,
+    questionCount: row.question_count,
+    currentQuestion: row.current_question,
+    createdBy: row.created_by,
+    hostName: row.host_name,
+    answeredCount: row.answered_count,
+    createdAt: row.created_at.toISOString(),
+    startedAt: row.started_at?.toISOString() ?? null,
+    finishedAt: row.finished_at?.toISOString() ?? null,
+  };
+}
+
+function mapQuizQuestion(row: QuizQuestionRow): PublicQuizQuestion {
+  return {
+    id: row.id,
+    index: row.question_index,
+    prompt: row.prompt,
+    options: row.options,
+  };
+}
+
+function mapAnswer(row: QuizAnswerRow): QuizAnswer {
+  return {
+    questionId: row.question_id,
+    userId: row.user_id,
+    userName: row.user_name,
+    selectedOption: row.selected_option,
+    isCorrect: row.is_correct,
+    points: row.points,
+    responseTimeMs: row.response_time_ms,
+  };
+}
+
+async function assertGroupMember(groupId: string, userId: string): Promise<GroupRow> {
+  const { rows } = await query<GroupRow>(
+    `SELECT g.id, g.name, g.invite_code, g.created_by, g.created_at
+     FROM groups g
+     JOIN group_members m ON m.group_id = g.id AND m.user_id = $1
+     WHERE g.id = $2`,
+    [userId, groupId],
+  );
+  const group = rows[0];
+  if (!group) {
+    throw new AppError(404, 'GROUP_NOT_FOUND', 'Group not found');
+  }
+  return group;
+}
+
+async function getGroupDetail(groupId: string, userId: string): Promise<GroupDetail> {
+  const group = await assertGroupMember(groupId, userId);
+  const { rows } = await query<MemberRow>(
+    `SELECT gm.user_id, u.name AS user_name, gm.role, gm.joined_at
+     FROM group_members gm
+     JOIN users u ON u.id = gm.user_id
+     WHERE gm.group_id = $1
+     ORDER BY (gm.role = 'owner') DESC, gm.joined_at ASC`,
+    [groupId],
+  );
+  return { group: mapGroup(group), members: rows.map(mapMember) };
+}
+
+async function getQuizRow(groupId: string, quizId: string): Promise<QuizRow> {
+  const { rows } = await query<QuizRow>(
+    `SELECT id, group_id, created_by, deck_id, title, question_count, status,
+            current_question, started_at, finished_at
+     FROM quiz_sessions
+     WHERE id = $1 AND group_id = $2`,
+    [quizId, groupId],
+  );
+  const quiz = rows[0];
+  if (!quiz) {
+    throw new AppError(404, 'QUIZ_NOT_FOUND', 'Quiz not found');
+  }
+  return quiz;
+}
+
+function mapQuizStateQuiz(row: QuizRow, userId: string): QuizState['quiz'] {
+  return {
+    id: row.id,
+    title: row.title,
+    status: row.status as QuizState['quiz']['status'],
+    deckId: row.deck_id,
+    questionCount: row.question_count,
+    currentQuestion: row.current_question,
+    startedAt: row.started_at?.toISOString() ?? null,
+    finishedAt: row.finished_at?.toISOString() ?? null,
+    createdBy: row.created_by,
+    isHost: row.created_by === userId,
+  };
+}
+
+async function getLeaderboard(groupId: string, quizId: string) {
+  const { rows } = await query<QuizLeaderboardRow>(
+    `SELECT u.id AS user_id,
+            u.name AS user_name,
+            COALESCE(SUM(a.points), 0)::int AS score,
+            COUNT(a.id) FILTER (WHERE a.is_correct)::int AS correct_count,
+            COUNT(a.id)::int AS answered_count
+     FROM group_members gm
+     JOIN users u ON u.id = gm.user_id
+     LEFT JOIN quiz_answers a ON a.quiz_session_id = $1 AND a.user_id = gm.user_id
+     WHERE gm.group_id = $2
+     GROUP BY u.id, u.name
+     ORDER BY score DESC, correct_count DESC, u.name ASC`,
+    [quizId, groupId],
+  );
+  return rows.map((row) => ({
+    userId: row.user_id,
+    userName: row.user_name,
+    score: row.score,
+    correctCount: row.correct_count,
+    answeredCount: row.answered_count,
+  }));
+}
+
+interface QuizLeaderboardRow {
+  user_id: string;
+  user_name: string;
+  score: number;
+  correct_count: number;
+  answered_count: number;
+}
+
+async function getQuizState(
+  groupId: string,
+  quizId: string,
+  userId: string,
+): Promise<QuizState> {
+  await assertGroupMember(groupId, userId);
+  const quiz = await getQuizRow(groupId, quizId);
+  const [{ rows: memberRows }, leaderboard] = await Promise.all([
+    query<MemberRow>(
+      `SELECT gm.user_id, u.name AS user_name, gm.role, gm.joined_at
+       FROM group_members gm
+       JOIN users u ON u.id = gm.user_id
+       WHERE gm.group_id = $1
+       ORDER BY (gm.role = 'owner') DESC, gm.joined_at ASC`,
+      [groupId],
+    ),
+    getLeaderboard(groupId, quizId),
+  ]);
+
+  const base = {
+    quiz: mapQuizStateQuiz(quiz, userId),
+    you: userId,
+    members: memberRows.map((row) => ({
+      userId: row.user_id,
+      userName: row.user_name,
+    })),
+    leaderboard,
+  };
+
+  if (quiz.status !== 'active') {
+    return {
+      ...base,
+      question: null,
+      correctAnswer: null,
+      allAnswered: false,
+      myAnswer: null,
+      currentAnswers: [],
+    };
+  }
+
+  const { rows: currentRows } = await query<QuizQuestionRow>(
+    `SELECT id, quiz_session_id, question_index, prompt, correct_answer, options,
+            correct_option, card_id, opens_at
+     FROM quiz_questions
+     WHERE quiz_session_id = $1 AND question_index = $2`,
+    [quizId, quiz.current_question],
+  );
+  const current = currentRows[0];
+  if (!current) {
+    throw new AppError(409, 'QUIZ_NOT_ACTIVE', 'This quiz is no longer accepting answers');
+  }
+
+  const [{ rows: answerRows }, { rows: myAnswerRows }] = await Promise.all([
+    query<QuizAnswerRow>(
+      `SELECT a.question_id, a.user_id, u.name AS user_name, a.selected_option,
+              a.is_correct, a.points, a.response_time_ms
+       FROM quiz_answers a
+       JOIN users u ON u.id = a.user_id
+       WHERE a.quiz_session_id = $1 AND a.question_id = $2
+       ORDER BY u.name ASC`,
+      [quizId, current.id],
+    ),
+    query<QuizAnswerRow>(
+      `SELECT a.question_id, a.user_id, u.name AS user_name, a.selected_option,
+              a.is_correct, a.points, a.response_time_ms
+       FROM quiz_answers a
+       JOIN users u ON u.id = a.user_id
+       WHERE a.quiz_session_id = $1 AND a.question_id = $2 AND a.user_id = $3`,
+      [quizId, current.id, userId],
+    ),
+  ]);
+
+  const myAnswerRowData = myAnswerRows[0];
+  const allAnswered = answerRows.length >= memberRows.length;
+
+  return {
+    ...base,
+    question: mapQuizQuestion(current),
+    correctAnswer: allAnswered ? current.correct_answer : null,
+    allAnswered,
+    myAnswer: myAnswerRowData
+      ? {
+          questionId: myAnswerRowData.question_id,
+          selectedOption: myAnswerRowData.selected_option,
+          isCorrect: myAnswerRowData.is_correct,
+          points: myAnswerRowData.points,
+        }
+      : null,
+    currentAnswers: answerRows.map(mapAnswer),
+  };
+}
+
+async function createGroupWithOwner(name: string, userId: string): Promise<GroupRow> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const inviteCode = generateInviteCode();
+    try {
+      return await withTransaction(async (client) => {
+        const { rows } = await client.query<GroupRow>(
+          `INSERT INTO groups (name, invite_code, created_by)
+           VALUES ($1, $2, $3)
+           RETURNING id, name, invite_code, created_by, created_at`,
+          [name, inviteCode, userId],
+        );
+        const group = rows[0];
+        if (!group) {
+          throw new AppError(500, 'GROUP_CREATE_FAILED', 'Could not create group');
+        }
+        await client.query(
+          `INSERT INTO group_members (group_id, user_id, role)
+           VALUES ($1, $2, 'owner')`,
+          [group.id, userId],
+        );
+        return group;
+      });
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === '23505' && attempt < 2) continue;
+      throw error;
+    }
+  }
+  throw new AppError(500, 'GROUP_CREATE_FAILED', 'Could not create group');
+}
+
+export const groupsRouter = Router();
+groupsRouter.use(requireAuth);
+
+groupsRouter.get('/', async (req, res) => {
+  const { rows } = await query<GroupSummaryRow>(
+    `SELECT g.id, g.name, m.role AS my_role, g.created_at,
+            (SELECT COUNT(*)::int FROM group_members gm WHERE gm.group_id = g.id) AS member_count
+     FROM groups g
+     JOIN group_members m ON m.group_id = g.id AND m.user_id = $1
+     ORDER BY g.created_at DESC`,
+    [req.user!.id],
+  );
+  res.json({ groups: rows.map(mapSummary) });
+});
+
+groupsRouter.post(
+  '/',
+  validateBody(createGroupSchema),
+  async (req, res) => {
+    const group = await createGroupWithOwner(req.body.name, req.user!.id);
+    res.status(201).json(await getGroupDetail(group.id, req.user!.id));
+  },
+);
+
+// Must stay before /:groupId.
+groupsRouter.post('/join', validateBody(joinGroupSchema), async (req, res) => {
+  const { rows } = await query<GroupRow>(
+    `SELECT id, name, invite_code, created_by, created_at
+     FROM groups
+     WHERE invite_code = $1`,
+    [req.body.inviteCode],
+  );
+  const group = rows[0];
+  if (!group) {
+    throw new AppError(404, 'GROUP_NOT_FOUND', 'Invalid invite code');
+  }
+
+  const existing = await query<{ id: string }>(
+    'SELECT id FROM group_members WHERE group_id = $1 AND user_id = $2',
+    [group.id, req.user!.id],
+  );
+  if (existing.rows.length === 0) {
+    try {
+      await query(
+        `INSERT INTO group_members (group_id, user_id, role)
+         VALUES ($1, $2, 'member')`,
+        [group.id, req.user!.id],
+      );
+    } catch (error) {
+      if ((error as { code?: string }).code !== '23505') throw error;
+    }
+  }
+
+  res.status(201).json(await getGroupDetail(group.id, req.user!.id));
+});
+
+groupsRouter.get('/:groupId', async (req, res) => {
+  const groupId = requireUuid(req.params.groupId, 'group id');
+  res.json(await getGroupDetail(groupId, req.user!.id));
+});
+
+groupsRouter.delete('/:groupId/leave', async (req, res) => {
+  const groupId = requireUuid(req.params.groupId, 'group id');
+  const userId = req.user!.id;
+
+  const membership = await query<{ role: string }>(
+    'SELECT role FROM group_members WHERE group_id = $1 AND user_id = $2',
+    [groupId, userId],
+  );
+  if (membership.rows.length === 0) {
+    throw new AppError(404, 'GROUP_NOT_FOUND', 'Group not found');
+  }
+
+  await withTransaction(async (client) => {
+    let nextOwnerId: string | null = null;
+
+    if (membership.rows[0]!.role === 'owner') {
+      const { rows } = await client.query<{ user_id: string }>(
+        `SELECT user_id
+         FROM group_members
+         WHERE group_id = $1 AND user_id <> $2
+         ORDER BY joined_at ASC
+         LIMIT 1`,
+        [groupId, userId],
+      );
+
+      if (rows.length === 0) {
+        await client.query('DELETE FROM groups WHERE id = $1', [groupId]);
+      } else {
+        nextOwnerId = rows[0]!.user_id;
+        await client.query(
+          `UPDATE group_members
+           SET role = 'owner'
+           WHERE group_id = $1 AND user_id = $2`,
+          [groupId, nextOwnerId],
+        );
+
+        const { rows: hostedQuizzes } = await client.query<{ id: string }>(
+          `SELECT id
+           FROM quiz_sessions
+           WHERE group_id = $1 AND created_by = $2
+             AND status IN ('lobby', 'active')`,
+          [groupId, userId],
+        );
+        for (const quiz of hostedQuizzes) {
+          await client.query(
+            `UPDATE quiz_sessions
+             SET created_by = $2
+             WHERE id = $1`,
+            [quiz.id, nextOwnerId],
+          );
+        }
+      }
+    }
+
+    await client.query(
+      'DELETE FROM group_members WHERE group_id = $1 AND user_id = $2',
+      [groupId, userId],
+    );
+  });
+
+  res.json({ left: true });
+});
+
+groupsRouter.get('/:groupId/quizzes', async (req, res) => {
+  const groupId = requireUuid(req.params.groupId, 'group id');
+  await assertGroupMember(groupId, req.user!.id);
+  const { rows } = await query<GroupQuizRow>(
+    `SELECT q.id, q.title, q.status, q.deck_id, q.question_count, q.current_question,
+            q.created_by, u.name AS host_name,
+            (SELECT COUNT(DISTINCT a.user_id)::int
+             FROM quiz_answers a
+             WHERE a.quiz_session_id = q.id) AS answered_count,
+            q.created_at, q.started_at, q.finished_at
+     FROM quiz_sessions q
+     JOIN users u ON u.id = q.created_by
+     WHERE q.group_id = $1
+     ORDER BY q.created_at DESC`,
+    [groupId],
+  );
+  res.json({ quizzes: rows.map(mapQuiz) });
+});
+
+groupsRouter.post(
+  '/:groupId/quizzes',
+  validateBody(createQuizSchema),
+  async (req, res) => {
+    const groupId = requireUuid(req.params.groupId, 'group id');
+    const userId = req.user!.id;
+    await assertGroupMember(groupId, userId);
+
+    const { rows: deckRows } = await query<{ id: string; name: string }>(
+      'SELECT id, name FROM decks WHERE id = $1 AND user_id = $2',
+      [req.body.deckId, userId],
+    );
+    const deck = deckRows[0];
+    if (!deck) {
+      throw new AppError(404, 'DECK_NOT_FOUND', 'Deck not found');
+    }
+
+    const { rows: cardRows } = await query<CardRow>(
+      'SELECT id, front, back FROM cards WHERE deck_id = $1 ORDER BY random()',
+      [req.body.deckId],
+    );
+    if (cardRows.length < req.body.questionCount) {
+      throw new AppError(
+        400,
+        'DECK_TOO_SMALL',
+        `This deck has ${cardRows.length} cards; it needs at least ${req.body.questionCount} for this quiz`,
+      );
+    }
+
+    const { rows: poolRows } = await query<{ back: string }>(
+      `SELECT DISTINCT c.back
+       FROM cards c
+       JOIN decks d ON d.id = c.deck_id
+       JOIN group_members gm ON gm.user_id = d.user_id AND gm.group_id = $1`,
+      [groupId],
+    );
+    const pool = [...new Set(poolRows.map((row) => row.back))];
+
+    if (pool.length < 4) {
+      throw new AppError(
+        400,
+        'NOT_ENOUGH_ANSWERS',
+        'The group needs at least 4 distinct card backs to make multiple-choice questions',
+      );
+    }
+
+    const selectedCards = shuffle(cardRows).slice(0, req.body.questionCount);
+    const questions = selectedCards.map((card, index) => {
+      const distractors = shuffle(pool.filter((back) => back !== card.back))
+        .slice(0, 3)
+        .map((back) => back);
+      const options = shuffle([card.back, ...distractors]);
+      return {
+        index,
+        prompt: card.front,
+        correctAnswer: card.back,
+        options,
+        correctOption: options.indexOf(card.back),
+        cardId: card.id,
+      };
+    });
+
+    const title = req.body.title?.trim() || `${deck.name} quiz`;
+
+    const created = await withTransaction(async (client) => {
+      const { rows } = await client.query<QuizRow>(
+        `INSERT INTO quiz_sessions
+           (group_id, created_by, deck_id, title, question_count, status, current_question)
+         VALUES ($1, $2, $3, $4, $5, 'lobby', 0)
+         RETURNING id, group_id, created_by, deck_id, title, question_count,
+                   status, current_question, started_at, finished_at`,
+        [groupId, userId, req.body.deckId, title, req.body.questionCount],
+      );
+      const quiz = rows[0];
+      if (!quiz) {
+        throw new AppError(500, 'QUIZ_CREATE_FAILED', 'Could not create quiz');
+      }
+
+      for (const question of questions) {
+        await client.query(
+          `INSERT INTO quiz_questions
+             (quiz_session_id, question_index, prompt, correct_answer, options, correct_option, card_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [
+            quiz.id,
+            question.index,
+            question.prompt,
+            question.correctAnswer,
+            question.options,
+            question.correctOption,
+            question.cardId,
+          ],
+        );
+      }
+
+      return quiz;
+    });
+
+    const { rows } = await query<GroupQuizRow>(
+      `SELECT q.id, q.title, q.status, q.deck_id, q.question_count, q.current_question,
+              q.created_by, u.name AS host_name, 0 AS answered_count,
+              q.created_at, q.started_at, q.finished_at
+       FROM quiz_sessions q
+       JOIN users u ON u.id = q.created_by
+       WHERE q.id = $1`,
+      [created.id],
+    );
+    const quizRow = rows[0];
+    if (!quizRow) {
+      throw new AppError(500, 'QUIZ_CREATE_FAILED', 'Could not load quiz');
+    }
+
+    res.status(201).json({ quiz: mapQuiz(quizRow) });
+  },
+);
+
+groupsRouter.post('/:groupId/quizzes/:quizId/start', async (req, res) => {
+  const groupId = requireUuid(req.params.groupId, 'group id');
+  const quizId = requireUuid(req.params.quizId, 'quiz id');
+  const userId = req.user!.id;
+  await assertGroupMember(groupId, userId);
+
+  const quiz = await getQuizRow(groupId, quizId);
+  if (quiz.created_by !== userId) {
+    throw new AppError(403, 'NOT_HOST', 'Only the quiz host can start the quiz');
+  }
+  if (quiz.status !== 'lobby') {
+    throw new AppError(409, 'INVALID_STATE', 'Quiz is already started or finished');
+  }
+
+  await withTransaction(async (client) => {
+    await client.query(
+      `UPDATE quiz_sessions
+       SET status = 'active', current_question = 0,
+           started_at = COALESCE(started_at, NOW())
+       WHERE id = $1`,
+      [quizId],
+    );
+    await client.query(
+      `UPDATE quiz_questions
+       SET opens_at = NOW()
+       WHERE quiz_session_id = $1 AND question_index = 0`,
+      [quizId],
+    );
+  });
+
+  res.json(await getQuizState(groupId, quizId, userId));
+});
+
+groupsRouter.get('/:groupId/quizzes/:quizId', async (req, res) => {
+  const groupId = requireUuid(req.params.groupId, 'group id');
+  const quizId = requireUuid(req.params.quizId, 'quiz id');
+  res.json(await getQuizState(groupId, quizId, req.user!.id));
+});
+
+groupsRouter.post(
+  '/:groupId/quizzes/:quizId/answer',
+  validateBody(answerQuizSchema),
+  async (req, res) => {
+    const groupId = requireUuid(req.params.groupId, 'group id');
+    const quizId = requireUuid(req.params.quizId, 'quiz id');
+    const userId = req.user!.id;
+    await assertGroupMember(groupId, userId);
+
+    const quiz = await getQuizRow(groupId, quizId);
+    if (quiz.status !== 'active') {
+      throw new AppError(409, 'QUIZ_NOT_ACTIVE', 'This quiz is not accepting answers');
+    }
+
+    const { rows: currentRows } = await query<QuizQuestionRow>(
+      `SELECT id, quiz_session_id, question_index, prompt, correct_answer, options,
+              correct_option, card_id, opens_at
+       FROM quiz_questions
+       WHERE quiz_session_id = $1 AND question_index = $2`,
+      [quizId, quiz.current_question],
+    );
+    const current = currentRows[0];
+    if (!current) {
+      throw new AppError(409, 'QUIZ_NOT_ACTIVE', 'This quiz is not accepting answers');
+    }
+    if (req.body.questionId !== current.id) {
+      throw new AppError(409, 'STALE_QUESTION', 'That question is no longer current');
+    }
+
+    const { rows: existingRows } = await query<QuizAnswerRow>(
+      `SELECT question_id, user_id, '' AS user_name, selected_option, is_correct,
+              points, response_time_ms
+       FROM quiz_answers
+       WHERE question_id = $1 AND user_id = $2`,
+      [current.id, userId],
+    );
+    if (existingRows.length > 0) {
+      const row = existingRows[0]!;
+      res.json({
+        answer: {
+          questionId: row.question_id,
+          userId,
+          userName: '',
+          selectedOption: row.selected_option,
+          isCorrect: row.is_correct,
+          points: row.points,
+          responseTimeMs: row.response_time_ms,
+        },
+        leaderboard: await getLeaderboard(groupId, quizId),
+      });
+      return;
+    }
+
+    const opensAt = current.opens_at?.getTime() ?? Date.now();
+    const responseTimeMs = Math.max(0, Date.now() - opensAt);
+    const isCorrect = req.body.selectedOption === current.correct_option;
+    const points = calculateQuizPoints(isCorrect, responseTimeMs);
+
+    try {
+      const { rows } = await query<QuizAnswerRow>(
+        `INSERT INTO quiz_answers
+           (quiz_session_id, question_id, user_id, selected_option, is_correct,
+            response_time_ms, points)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING question_id, user_id, '' AS user_name, selected_option,
+                   is_correct, points, response_time_ms`,
+        [
+          quizId,
+          current.id,
+          userId,
+          req.body.selectedOption,
+          isCorrect,
+          responseTimeMs,
+          points,
+        ],
+      );
+      const row = rows[0];
+      if (!row) {
+        throw new AppError(500, 'ANSWER_SAVE_FAILED', 'Could not save answer');
+      }
+      res.json({
+        answer: {
+          questionId: row.question_id,
+          userId,
+          userName: '',
+          selectedOption: row.selected_option,
+          isCorrect: row.is_correct,
+          points: row.points,
+          responseTimeMs: row.response_time_ms,
+        },
+        leaderboard: await getLeaderboard(groupId, quizId),
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === '23505') {
+        const { rows } = await query<QuizAnswerRow>(
+          `SELECT question_id, user_id, '' AS user_name, selected_option, is_correct,
+                  points, response_time_ms
+           FROM quiz_answers
+           WHERE question_id = $1 AND user_id = $2`,
+          [current.id, userId],
+        );
+        const row = rows[0];
+        if (!row) throw error;
+        res.json({
+          answer: {
+            questionId: row.question_id,
+            userId,
+            userName: '',
+            selectedOption: row.selected_option,
+            isCorrect: row.is_correct,
+            points: row.points,
+            responseTimeMs: row.response_time_ms,
+          },
+          leaderboard: await getLeaderboard(groupId, quizId),
+        });
+        return;
+      }
+      throw error;
+    }
+  },
+);
+
+async function advanceQuiz(groupId: string, quizId: string, userId: string) {
+  const quiz = await getQuizRow(groupId, quizId);
+  if (quiz.created_by !== userId) {
+    throw new AppError(403, 'NOT_HOST', 'Only the quiz host can advance the quiz');
+  }
+  if (quiz.status !== 'active') {
+    throw new AppError(409, 'INVALID_STATE', 'Quiz is not active');
+  }
+
+  if (quiz.current_question + 1 < quiz.question_count) {
+    const nextIndex = quiz.current_question + 1;
+    await withTransaction(async (client) => {
+      await client.query(
+        `UPDATE quiz_sessions
+         SET current_question = $2
+         WHERE id = $1`,
+        [quizId, nextIndex],
+      );
+      await client.query(
+        `UPDATE quiz_questions
+         SET opens_at = NOW()
+         WHERE quiz_session_id = $1 AND question_index = $2`,
+        [quizId, nextIndex],
+      );
+    });
+  } else {
+    await withTransaction(async (client) => {
+      await client.query(
+        `UPDATE quiz_sessions
+         SET status = 'finished', finished_at = NOW()
+         WHERE id = $1`,
+        [quizId],
+      );
+    });
+  }
+
+  return getQuizState(groupId, quizId, userId);
+}
+
+groupsRouter.post('/:groupId/quizzes/:quizId/next', async (req, res) => {
+  const groupId = requireUuid(req.params.groupId, 'group id');
+  const quizId = requireUuid(req.params.quizId, 'quiz id');
+  res.json(await advanceQuiz(groupId, quizId, req.user!.id));
+});
+
+groupsRouter.post('/:groupId/quizzes/:quizId/finish', async (req, res) => {
+  const groupId = requireUuid(req.params.groupId, 'group id');
+  const quizId = requireUuid(req.params.quizId, 'quiz id');
+  const userId = req.user!.id;
+  const quiz = await getQuizRow(groupId, quizId);
+  if (quiz.created_by !== userId) {
+    throw new AppError(403, 'NOT_HOST', 'Only the quiz host can finish the quiz');
+  }
+  if (quiz.status !== 'active') {
+    throw new AppError(409, 'INVALID_STATE', 'Quiz is not active');
+  }
+
+  await withTransaction(async (client) => {
+    await client.query(
+      `UPDATE quiz_sessions
+       SET status = 'finished', finished_at = NOW()
+       WHERE id = $1`,
+      [quizId],
+    );
+  });
+
+  res.json(await getQuizState(groupId, quizId, userId));
+});

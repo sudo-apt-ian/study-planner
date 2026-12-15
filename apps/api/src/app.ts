@@ -6,6 +6,7 @@ import { AppError, errorHandler } from './middleware/errorHandler.js';
 import { authRouter } from './routes/auth.js';
 import { cardsRouter } from './routes/cards.js';
 import { decksRouter } from './routes/decks.js';
+import { groupsRouter } from './routes/groups.js';
 import { healthRouter } from './routes/health.js';
 import { reviewsRouter } from './routes/reviews.js';
 import { sessionsRouter } from './routes/sessions.js';
@@ -32,6 +33,7 @@ export function createApp() {
   app.use('/api', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/decks', decksRouter);
+app.use('/api/groups', groupsRouter);
   app.use('/api/cards', cardsRouter);
   app.use('/api/reviews', reviewsRouter);
   app.use('/api/sessions', sessionsRouter);

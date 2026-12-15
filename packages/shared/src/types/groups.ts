@@ -1,0 +1,101 @@
+export type GroupRole = 'owner' | 'member';
+
+export interface Group {
+  id: string;
+  name: string;
+  inviteCode: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface GroupMember {
+  userId: string;
+  userName: string;
+  role: GroupRole;
+  joinedAt: string;
+}
+
+export interface GroupDetail {
+  group: Group;
+  members: GroupMember[];
+}
+
+export interface GroupSummary {
+  id: string;
+  name: string;
+  memberCount: number;
+  myRole: GroupRole;
+  createdAt: string;
+}
+
+export type QuizStatus = 'lobby' | 'active' | 'finished';
+
+export interface GroupQuiz {
+  id: string;
+  title: string;
+  status: QuizStatus;
+  deckId: string | null;
+  questionCount: number;
+  currentQuestion: number;
+  createdBy: string;
+  hostName: string;
+  answeredCount: number;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface PublicQuizQuestion {
+  id: string;
+  index: number;
+  prompt: string;
+  options: string[];
+}
+
+export interface QuizLeaderboardEntry {
+  userId: string;
+  userName: string;
+  score: number;
+  correctCount: number;
+  answeredCount: number;
+}
+
+export interface QuizAnswer {
+  questionId: string;
+  userId: string;
+  userName: string;
+  selectedOption: number;
+  isCorrect: boolean;
+  points: number;
+  responseTimeMs: number;
+}
+
+export interface QuizSession {
+  id: string;
+  title: string;
+  status: QuizStatus;
+  deckId: string | null;
+  questionCount: number;
+  currentQuestion: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdBy: string;
+  isHost: boolean;
+}
+
+export interface QuizState {
+  quiz: QuizSession;
+  you: string;
+  question: PublicQuizQuestion | null;
+  correctAnswer: string | null;
+  members: { userId: string; userName: string }[];
+  allAnswered: boolean;
+  myAnswer: {
+    questionId: string;
+    selectedOption: number;
+    isCorrect: boolean;
+    points: number;
+  } | null;
+  currentAnswers: QuizAnswer[];
+  leaderboard: QuizLeaderboardEntry[];
+}

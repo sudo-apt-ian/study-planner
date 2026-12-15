@@ -69,6 +69,7 @@ flowchart LR
 | **E. Pomodoro Focus Timer** | Configurable Focus / Short Break / Long Break (4 rounds), deck linking, timestamp-based drift-free countdown (accurate in background tabs), Web Audio / Browser Notification alert, session persistence via `POST /api/sessions` | Done |
 | **F.** Progress Stats Dashboard | `GET /api/stats/overview` SQL aggregations, daily reviews bar chart, accuracy trend (% Good/Easy vs Again), Pomodoro focus time, current & longest study streaks, GitHub-style calendar heatmap, 7-day due forecast | Done |
 | **G.** Polish, Testing & Deployment | Accessibility fixes (modal focus trap, live regions, aria-hidden faces), verification notes, interview talking points, and a Vercel + Render/Railway + Supabase deployment guide | Done |
+| **H.** Group Study & Quiz Battles | Groups with invite codes, quiz snapshots from decks, 2-second polling rooms, correctness/speed scoring, live leaderboard, host start/advance/finish, play again, and ownership transfer on host leave | Done (build/typecheck/tests; live DB/group E2E pending) |
 
 ### Pomodoro timer behavior
 
@@ -109,6 +110,13 @@ flowchart LR
 - **Activity calendar heatmap** (GitHub-style)
 - **7-day review forecast** of upcoming due cards
 
+### 5. Group Study & Quiz Battles
+- Create a group, share an 8-character invite code, and join from the Groups page; ownership transfers automatically if the host leaves.
+- A host starts a quiz from one of their decks (5–20 questions). Each question is multiple choice, with distractors drawn from the group’s cards.
+- Members answer the current question in a live room (2-second polling). Correct answers score up to 100 points, with faster answers earning more; wrong answers score zero.
+- The leaderboard updates after every answer. Once everyone has answered, the correct answer and each person’s choice/points are revealed; the host advances to the next question or ends the quiz. “Play again” starts a new quiz from the same deck.
+- The room uses polling rather than WebSockets so it works on Vercel’s serverless function; this keeps the deployment stateless and simple.
+
 ---
 
 ## Tech Stack
@@ -132,8 +140,11 @@ Study Planner/
 │   └── shared/
 │       └── src/
 │           ├── types/domain.ts           # User, Deck, Card, StudySession types
+│           ├── types/groups.ts           # Group, quiz, and leaderboard types
 │           ├── schemas/api.ts            # Shared Zod validation schemas
-│           └── sm2/                      # (Milestone D) Pure SM-2 engine + tests
+│           ├── schemas/groups.ts         # Group/quiz Zod schemas
+│           ├── quiz/scoring.ts           # Quiz speed/correctness scoring
+│           └── sm2/                      # Pure SM-2 engine + tests
 └── apps/
     ├── api/
     │   ├── .env.example
@@ -141,14 +152,15 @@ Study Planner/
     │       ├── index.ts                  # HTTP server + graceful pool shutdown
     │       ├── app.ts                    # Express app factory
     │       ├── config/env.ts             # Zod-validated env config
-    │       ├── db/
-    │       │   ├── pool.ts               # pg.Pool + withTransaction helper
-    │       │   ├── migrate.ts            # Idempotent SQL migration runner
-    │       │   └── migrations/
-    │       │       └── 001_initial_schema.sql
-    │       ├── lib/auth.ts               # scrypt hashing + HS256 JWT + tests
-    │       ├── middleware/               # requireAuth, validateBody, errorHandler
-    │       └── routes/                   # health, auth, decks, cards, sessions
+    │   │   ├── db/
+    │   │   │   ├── pool.ts               # pg.Pool + withTransaction helper
+    │   │   │   ├── migrate.ts            # Idempotent SQL migration runner
+    │   │   │   └── migrations/
+    │   │   │       ├── 001_initial_schema.sql
+    │   │   │       └── 003_groups_quizzes.sql
+    │   │   ├── lib/auth.ts               # scrypt hashing + HS256 JWT + tests
+    │   │   ├── middleware/               # requireAuth, validateBody, errorHandler
+    │   │   └── routes/                   # health, auth, decks, cards, groups, sessions
     └── web/
         ├── .env.example
         ├── vite.config.ts
@@ -156,14 +168,15 @@ Study Planner/
             ├── index.css                 # Tailwind v4 + semantic design tokens
             ├── lib/                      # apiFetch client, RFC 4180 CSV util
             ├── components/               # AppShell, shared UI primitives
-            └── features/                 # auth, decks, review, pomodoro, stats
+            └── features/                 # auth, decks, groups, review, pomodoro, stats
 ```
 
 ---
 
 ## Database Schema
 
-Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db/migrations/001_initial_schema.sql):
+Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db/migrations/001_initial_schema.sql) and extended by
+[`003_groups_quizzes.sql`](apps/api/src/db/migrations/003_groups_quizzes.sql):
 
 | Table | Purpose | Key Indexes |
 | --- | --- | --- |
@@ -172,6 +185,11 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `cards` | Flashcards + SM-2 state (`interval_days`, `ease_factor`, `repetitions`, `due_date`, `tags[]`) | `idx_cards_deck_due (deck_id, due_date)`, `idx_cards_tags_gin USING GIN (tags)` |
 | `reviews` | Append-only review history (`rating`, previous/new interval & ease, `reviewed_at`) | `idx_reviews_card_id (card_id)`, `idx_reviews_user_reviewed_at (user_id, reviewed_at DESC)` |
 | `study_sessions` | Completed Pomodoro logs (`deck_id ON DELETE SET NULL`, `started_at`, `duration_seconds`, `mode`) | `idx_study_sessions_user_started_at (user_id, started_at DESC)`, `idx_study_sessions_deck_id (deck_id)` |
+| `groups` | Group names and 8-character invite codes | unique `invite_code`; `idx_groups_created_by` |
+| `group_members` | Group membership and owner/member role | primary key `(group_id, user_id)`; `idx_group_members_user` |
+| `quiz_sessions` | Quiz rooms (`lobby` / `active` / `finished`), host, deck snapshot, question count | `idx_quiz_sessions_group` |
+| `quiz_questions` | Question prompts, four shuffled options, correct option, card snapshot, per-question `opens_at` | unique `(quiz_session_id, question_index)` |
+| `quiz_answers` | One answer per user/question: choice, correctness, response time, points | unique `(question_id, user_id)`; `idx_quiz_answers_user` |
 
 ---
 
@@ -191,11 +209,22 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `PATCH` / `DELETE` | `/api/cards/:id` | Update or delete card |
 | `GET` / `POST` | `/api/sessions` | List recent / log completed Pomodoro session |
 | `GET` / `POST` | `/api/reviews/queue`, `/api/reviews` | *(Milestone D)* Fetch due queue / record SM-2 review |
+| `GET` / `POST` | `/api/groups` | List my groups / create a group (returns invite code) |
+| `POST` | `/api/groups/join` | Join a group with an invite code |
+| `GET` / `DELETE` | `/api/groups/:id` | Group detail + members / leave (ownership transfers if the host leaves) |
+| `GET` / `POST` | `/api/groups/:id/quizzes` | List quizzes / create a quiz from a deck (lobby) |
+| `GET` | `/api/groups/:id/quizzes/:quizId` | Quiz state: current question, my answer, results, leaderboard |
+| `POST` | `/api/groups/:id/quizzes/:quizId/start` | Host starts the quiz |
+| `POST` | `/api/groups/:id/quizzes/:quizId/answer` | Submit one answer to the current question |
+| `POST` | `/api/groups/:id/quizzes/:quizId/next` | Host advances (or finishes on the last question) |
+| `POST` | `/api/groups/:id/quizzes/:quizId/finish` | Host ends the quiz early |
 | `GET` | `/api/stats/overview` | Aggregated analytics, streaks, heatmap & forecast |
 
 `GET /api/reviews/queue` returns up to 200 due cards, soonest due first, plus `dueCount` — the total matching the optional `deckId` filter before the page limit. `POST /api/reviews` runs in one transaction: it locks the card row, applies the SM-2 update, and appends the `reviews` audit row together, so a failure leaves neither a partial card update nor a partial log.
 
 `GET /api/stats/overview` returns totals (cards due/new/learning, review accuracy and rating counts, focus minutes), current/longest streaks, a 14-day daily series, a 365-day heatmap, and a 7-day due forecast. Dates are UTC calendar days; a streak counts days with at least one focus session and stays alive if today has not happened yet.
+
+Group quizzes generate a snapshot of questions and shuffled options when the host creates the lobby, so later deck edits do not change an in-flight quiz. Scoring lives in `calculateQuizPoints`: a correct answer starts at 100 and loses 1 point per second, with a 50-point floor; wrong answers score 0. The API hides the correct option/answer until every group member has answered, then reveals it and the per-person results. Clients poll the state endpoint every 2 seconds while a quiz is active; the host controls `next`/`finish`. All group routes require membership, and only the quiz host can start, advance, or finish.
 
 ---
 
@@ -263,21 +292,25 @@ npm test
 
 ## Deployment Plan
 
-1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`.
-2. **Backend (Render or Railway)**: Deploy `apps/api` with build command `npm install && npm run build -w @study-planner/shared && npm run build -w @study-planner/api`, start command `npm run start -w @study-planner/api`, and set `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, and `CORS_ORIGIN`.
-3. **Frontend (Vercel)**: Deploy `apps/web` with `VITE_API_URL=https://<your-api-host>/api`.
+1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`).
+2. **Vercel (web + serverless API)**: Import the repository with **Root Directory = repo root**, Framework Preset **Other**, Build Command `npm run build`, and Output Directory `apps/web/dist`. Add `DATABASE_URL`, `JWT_SECRET`, and `NODE_ENV=production` (plus optional `CORS_ORIGIN`). The committed `vercel.json` routes `/api/*` to `api/index.mjs`; do **not** set `VITE_API_URL` for this setup. Vercel does not run migrations, so run them against Supabase before first use.
+3. **Check the deploy**: `/api/health` → 200, `/api/health/db` → 200, sign up, create a group and a quiz, and confirm the live room/leaderboard. A 503 from `/api/health/db` means the DB URI or Supabase connection is wrong; a missing `users` table means the migration did not run.
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide, including Supabase pooler setup, environment variables, cookie/CORS notes, post-deploy smoke tests, and troubleshooting.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide, including Supabase pooler setup, environment variables, cookie/CORS notes, post-deploy smoke tests, and troubleshooting. The separate Render/Railway API + Vercel frontend option is still documented there for a split deployment; that setup requires `VITE_API_URL` and CORS.
 
 ## Documentation
 
 - [Deployment guide](DEPLOYMENT.md)
 - [Verification notes](docs/VERIFICATION.md)
+- [Group study & quiz design](docs/GROUP_STUDY.md)
 - [Interview talking points](docs/INTERVIEW.md)
 
 ---
 
 ## Future Improvements
+- Real-time push (WebSockets or SSE) instead of 2-second polling for group quizzes
+- Email/SMS invitations and group roles beyond host/member
+- Quiz question authoring and question-bank reuse
 - Dark mode theme toggle with persisted system preference
 - Offline-first review queue & background sync (PWA + IndexedDB)
 - Daily study goals and scheduled review reminders
