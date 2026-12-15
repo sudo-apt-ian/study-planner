@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+:root {
+  --color-surface: #faf9f6;
+  --color-surface-elevated: #ffffff;
+  --color-surface-subtle: #f2f0ea;
+  --color-border: #e5e2d9;
+  --color-ink: #18181b;
+  --color-ink-muted: #52525b;
+  --color-accent: #1b6b52;
+  --color-accent-hover: #14533f;
+  --color-accent-soft: #e6f3ee;
+  --color-focus-amber: #c97a1a;
+  --color-danger: #c43d32;
+
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

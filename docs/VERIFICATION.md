@@ -1,0 +1,86 @@
+# Verification Notes
+
+This file records how the current build was checked and what still needs a real database.
+
+## Automated checks (run from the repo root)
+
+```bash
+npm run typecheck
+npm run build
+npm test
+```
+
+Latest result: **all pass**.
+
+- `typecheck`: shared, API, and web TypeScript projects exit 0.
+- `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
+- `test`: **34 tests**
+  - 15 SM-2 scheduler edge-case tests (`packages/shared/src/sm2/index.test.ts`)
+  - 13 stats helper tests (`packages/shared/src/stats/overview.test.ts`): date ranges, streaks, accuracy, and zero-fill behavior
+  - 3 API auth tests (`apps/api/src/lib/auth.test.ts`)
+  - 3 web CSV parser tests (`apps/web/src/lib/csv.test.ts`)
+
+## API smoke checks
+
+Run the built API and exercise it with a signed test token (no real database configured in this environment):
+
+- `GET /api/reviews/queue` without a session → `401 UNAUTHORIZED`
+- `POST /api/reviews` with `rating: 9` → `400 VALIDATION_ERROR`
+- `POST /api/reviews` with a non-UUID `cardId` → `400 VALIDATION_ERROR`
+- `GET /api/reviews/queue?deckId=not-a-uuid` → `400 INVALID_DECK_ID`
+- `GET /api/stats/overview` without a session → `401 UNAUTHORIZED`
+- `GET /api/health/db` → `503` with `getaddrinfo ENOTFOUND db.YOUR_PROJECT_REF.supabase.co` while the placeholder is still set. `/api/health` remains 200 because it only checks that the process is listening; `/api/health/db` is the DB-specific check.
+
+The `apps/api/.env` still contains a placeholder Supabase project (`db.YOUR_PROJECT_REF.supabase.co`) and no local PostgreSQL server is installed here, so the database-backed paths (queue rows, transactional review updates, stats aggregation) could not be executed against real data. Those paths use the existing schema and the same query/mapping patterns as the working decks/cards/sessions routes; they need a real `DATABASE_URL` for the final end-to-end pass.
+
+## UI verification
+
+The dashboard was rendered in headless Chrome against a mocked `/api/stats/overview` response with 14 daily points, 365 heatmap days, a 7-day forecast, and populated totals. The rendered DOM included:
+
+- Both chart SVGs plus icon SVGs (12 `<svg>` elements total)
+- 371 heatmap cells (53 weeks × 7 days)
+- Key summary values (`1,240` reviews, `79%` accuracy, `6d` current streak, `42d` longest streak)
+- Section headings for reviews, accuracy, activity, forecast, review breakdown, and the daily data table
+
+### Accessibility fixes included in this pass
+
+- Pomodoro settings modal: initial focus on the close button, `Tab`/`Shift+Tab` focus trap, `Escape` to close, and focus restoration to the Settings button on close.
+- Review screen: a polite live region announces the current card position; the inactive 3D face is `aria-hidden` so screen readers do not read both sides of the card.
+- Charts: `role="img"` with descriptive labels, plus a visually available daily data table; the heatmap exposes a summary label.
+
+### Remaining manual a11y pass
+
+Run an automated scan (for example axe DevTools or `@axe-core/cli`) against `/decks`, `/review`, `/pomodoro`, and `/stats`, then test with a keyboard-only and screen-reader pass. Pay particular attention to:
+
+- Focus visibility on the custom 3D card and chart controls.
+- Color contrast for small muted text on the warmed background.
+- Screen-reader order in the review session (flip → rate → next card).
+
+## End-to-end manual checklist
+
+With the API and web running (and a real database for full coverage):
+
+1. Register/sign in; the sidebar shows **API connected**.
+2. Create a deck and cards; confirm deck counts.
+3. Review a card: flip with `Space`/click, rate `1`–`4`, confirm the next card and the progress counter.
+4. Complete a small queue and confirm **Queue complete**.
+5. Start/pause/reset the Pomodoro timer; confirm the countdown changes while running and stays stable while paused.
+6. Open Pomodoro settings, change values, save, and confirm the timer resets to the new focus duration.
+7. Complete a focus/break session and confirm it is logged (Today card and stats focus time).
+8. Open Stats and confirm the forecast and heatmap reflect recent activity.
+
+## Headless end-to-end result
+
+A headless Chrome check driving the local app with a mocked API passed:
+
+- **Review:** first card → **Good** → second card → **Again** → **Queue complete**.
+- **Pomodoro:** start (25:00 → 24:59), pause remained stable across two samples, and reset returned to 25:00.
+- **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
+
+This is a local verification with a mocked backend, not a CI browser pipeline.
+
+## Known limitations
+
+- Database transaction behavior and multi-row aggregates are verified by code review and unit/integration-adjacent tests, not by a live Postgres instance in this environment.
+- The end-to-end checks above are local and use a mocked API; they are not wired into a CI browser runner yet.
+- The stats endpoint's date ranges are UTC-based; users in other timezones may see day boundaries shifted by a few hours.

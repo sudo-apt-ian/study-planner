@@ -1,0 +1,21 @@
+{
+  "name": "study-planner",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w @study-planner/api\" \"npm run dev -w @study-planner/web\"",
+    "dev:api": "npm run dev -w @study-planner/api",
+    "dev:web": "npm run dev -w @study-planner/web",
+    "build": "npm run build -w @study-planner/shared && npm run build -w @study-planner/api && npm run build -w @study-planner/web",
+    "typecheck": "npm run typecheck -w @study-planner/shared && npm run typecheck -w @study-planner/api && npm run typecheck -w @study-planner/web",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2"
+  }
+}
