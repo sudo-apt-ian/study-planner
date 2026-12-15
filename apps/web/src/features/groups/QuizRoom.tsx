@@ -4,6 +4,7 @@ import {
   Loader2,
   Lock,
   Play,
+  Share2,
   Trophy,
   X,
 } from 'lucide-react';
@@ -81,6 +82,7 @@ export function QuizRoom({
   const navigate = useNavigate();
   const [actionError, setActionError] = useState<string | null>(null);
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
+  const [shareNotice, setShareNotice] = useState<string | null>(null);
 
   function handleSaveTemplate(): void {
     const name = window.prompt('Name this template');
@@ -93,6 +95,19 @@ export function QuizRoom({
         onError: (error) => setTemplateNotice(error.message),
       },
     );
+  }
+
+  async function handleShareResults(): Promise<void> {
+    const top = state.leaderboard[0];
+    const summary = `${state.quiz.title} — ${
+      top ? `${top.userName} led with ${top.score} points` : 'Quiz finished'
+    } (${state.leaderboard.length} player${state.leaderboard.length === 1 ? '' : 's'}).`;
+    try {
+      await navigator.clipboard.writeText(summary);
+      setShareNotice('Results copied to the clipboard.');
+    } catch {
+      setShareNotice('Could not copy the results.');
+    }
   }
 
   if (stateQuery.isLoading) {
@@ -559,17 +574,32 @@ export function QuizRoom({
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] pt-4">
             <p className="text-sm text-[var(--color-ink-muted)]">
               Save this quiz as a template to reuse its questions in a later
-              quiz.
+              quiz, or share a quick results summary.
             </p>
-            <button
-              type="button"
-              onClick={handleSaveTemplate}
-              disabled={saveTemplate.isPending}
-              className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-            >
-              {saveTemplate.isPending ? 'Saving…' : 'Save as template'}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleShareResults}
+                className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] cursor-pointer"
+              >
+                <Share2 className="h-4 w-4" aria-hidden="true" />
+                Share results
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveTemplate}
+                disabled={saveTemplate.isPending}
+                className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+              >
+                {saveTemplate.isPending ? 'Saving…' : 'Save as template'}
+              </button>
+            </div>
           </div>
+          {shareNotice ? (
+            <p role="status" className="mt-2 text-sm text-[var(--color-ink-muted)]">
+              {shareNotice}
+            </p>
+          ) : null}
           {templateNotice ? (
             <p role="status" className="mt-2 text-sm text-[var(--color-ink-muted)]">
               {templateNotice}

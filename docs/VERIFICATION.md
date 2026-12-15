@@ -40,11 +40,18 @@ Run the built API and exercise it with a signed test token (no real database con
 - `POST /api/groups/:groupId/quizzes/:quizId/ready` without a session → `401 UNAUTHORIZED`
 - `DELETE /api/groups/:groupId/quizzes/:quizId/ready` without a session → `401 UNAUTHORIZED`
 - `POST /api/groups/:groupId/quizzes/:quizId/start` without a session → `401 UNAUTHORIZED`
+- `GET /api/notifications` without a session → `401 UNAUTHORIZED`
+- `POST /api/notifications/read-all` without a session → `401 UNAUTHORIZED`
+- `POST /api/notifications/:id/read` without a session → `401 UNAUTHORIZED`
 - `POST /api/groups/:groupId/quizzes/:quizId/template` without a session →
   `401 UNAUTHORIZED`
 - `GET /api/health/db` → `503` with `getaddrinfo ENOTFOUND db.YOUR_PROJECT_REF.supabase.co` while the placeholder is still set. `/api/health` remains 200 because it only checks that the process is listening; `/api/health/db` is the DB-specific check.
 
-The `apps/api/.env` still contains a placeholder Supabase project (`db.YOUR_PROJECT_REF.supabase.co`) and no local PostgreSQL server is installed here, so the database-backed paths (queue rows, transactional review updates, stats aggregation, group/membership queries, quiz creation, answers, leaderboards, the finished-quiz `review` payload, the missed-card copy/insert path, custom-question creation, template save/use, custom missed-card copying, ready state, and presence timestamps) could not be executed against real data. Those paths use the same query/mapping patterns as the working decks/cards/sessions routes; they need a real `DATABASE_URL` and migrations `003_groups_quizzes.sql` through `006_ready_presence.sql` for the final end-to-end pass.
+The `apps/api/.env` still contains a placeholder Supabase project (`db.YOUR_PROJECT_REF.supabase.co`) and no local PostgreSQL server is installed here, so the database-backed paths (queue rows, transactional review updates, stats aggregation, group/membership queries, quiz creation, answers, leaderboards, the finished-quiz `review` payload, the missed-card copy/insert path, custom-question creation, template save/use, custom missed-card copying, ready state, presence timestamps, notifications, and the weekly group
+leaderboard) could not be executed against real data. Those paths use the same
+query/mapping patterns as the working decks/cards/sessions routes; they need a
+real `DATABASE_URL` and migrations `003_groups_quizzes.sql` through
+`007_notifications.sql` for the final end-to-end pass.
 
 ## UI verification
 
@@ -85,6 +92,7 @@ With the API and web running (and a real database for full coverage):
 10. Create a lobby quiz. Have both accounts mark ready; confirm the host sees “Waiting for 1 ready” until both are ready and Start is disabled, then both click ready, Start enables, and starting succeeds. Cancel readiness and confirm the host waits again. Check lobby member chips show online/last-seen and ready status; after 90s absence the label should move to last seen. Confirm active quizzes still poll every 2 seconds and finished quizzes stop polling.
 11. After finishing, confirm the review shows the wrong question with the correct answer and both players’ choices; add missed cards and confirm a “Quiz Misses” deck is created and `/review` contains the card; add missed again and confirm 0 added/no duplicate. Then leave the group and confirm membership/ownership behavior (or test host leave with an active quiz and confirm the host transfers).
 12. Create a custom quiz with at least two questions, start/answer it, and confirm the review and scoring. Finish it, save it as a template, use that template in the group, and confirm the new lobby has the same questions and a working start/answer flow. Miss a custom question, add missed cards, and confirm the prompt/correct-answer card appears in “Quiz Misses” and `/review`.
+13. Copy the group invite link, open it in a second account, and confirm the join code is prefilled. Join and confirm existing members receive a notification in the app bell. Start a quiz with everyone ready, confirm other members receive a “Quiz started” notification, mark one read and mark all read. After finishing, confirm the share-results text and the group page “This week” leaderboard include the completed quiz points.
 
 ## Headless end-to-end result
 
@@ -100,7 +108,7 @@ This is a local verification with a mocked backend, not a CI browser pipeline.
 
 - Database transaction behavior and multi-row aggregates are verified by code review and unit/integration-adjacent tests, not by a live Postgres instance in this environment. This includes the new group/quiz migration, routes, the finished-quiz `review` payload, and the missed-card copy/insert path.
 - The add-missed endpoint is verified only for its unauthenticated 401; its idempotent insert/dedupe logic and the review payload are not runtime-tested against a real database.
-- Custom-question creation, template save/use, custom missed-card copying, quiz settings/timer behavior, ready state, and presence timestamps are not runtime-tested against a real database; migration `006_ready_presence.sql` has not been applied in this environment.
+- Custom-question creation, template save/use, custom missed-card copying, quiz settings/timer behavior, ready state, presence timestamps, notifications, and the weekly group leaderboard are not runtime-tested against a real database; migration `007_notifications.sql` has not been applied in this environment.
 - Group/quiz end-to-end behavior has not been driven in a browser here; the manual checklist above is the verification path against a real Supabase database.
 - Group rooms poll every 2 seconds while active and every 3 seconds while in the lobby, rather than using WebSockets; a client opened while offline will catch up on the next poll, but there is no sub-second live push.
 - The end-to-end checks above are local and use a mocked API; they are not wired into a CI browser runner yet.

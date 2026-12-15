@@ -20,7 +20,8 @@ it works on Vercel's serverless function. Each client polls the quiz state every
    timer, question/option shuffling, and hiding the leaderboard until the end.
    The API snapshots the questions, applies the chosen shuffles, and stores the
    quiz in `lobby` state. A finished quiz can be saved as a template and reused
-   later with its settings.
+   later with its settings. Starting the quiz notifies the other group members;
+   joining a group notifies existing members, and both appear in the app bell.
 4. **Start** the quiz from the lobby (host only). Every member, including the
    host, must be ready first; the host then opens the first question.
 5. **Answer** the current question. Answers are stored once per user/question;
@@ -48,6 +49,8 @@ All new tables are in `apps/api/src/db/migrations/003_groups_quizzes.sql`;
   `joined_at`, and `last_seen_at` for presence.
 - `quiz_ready_states` — one lobby readiness row per member/quiz
   (`quiz_id`, `user_id`, `ready_at`), cascaded with quiz/user deletion.
+- `notifications` — per-user in-app notifications (`type`, `title`, `body`,
+  `read_at`, `created_at`), cascaded with user/group deletion.
 - `quiz_sessions` — group, host, deck snapshot, title, question count, status
   (`lobby`, `active`, `finished`), current question, start/finish times, and
   `settings` (timer, shuffles, leaderboard visibility).
@@ -76,6 +79,9 @@ point the state includes `correctAnswer` and the current round's answers.
 | GET | `/api/groups/:id/templates` | List my templates |
 | POST | `/api/groups/:id/templates/:templateId/use` | Create a lobby quiz from a template |
 | `POST` / `DELETE` | `/api/groups/:id/quizzes/:quizId/ready` | Mark/cancel lobby readiness (returns ready/member counts) |
+| `GET` / `POST` | `/api/notifications` | List my notifications / unread count |
+| `POST` | `/api/notifications/read-all` | Mark all notifications read |
+| `POST` | `/api/notifications/:id/read` | Mark one notification read |
 | `POST` | `/api/groups/:id/quizzes/:quizId/start` | Host starts; requires every member ready |
 | POST | `/api/groups/:id/quizzes/:quizId/answer` | Answer current question |
 | POST | `/api/groups/:id/quizzes/:quizId/next` | Host advances/finishes |
@@ -147,6 +153,11 @@ became current), not from when the client rendered it.
 - Ready rows are cascaded with quiz/user deletion and ignored for members who
   leave, but are not eagerly purged on leave.
 - SSE/WebSockets are not implemented; polling remains the Vercel-safe fallback.
+- Notifications are in-app only, and the app bell polls every 30 seconds; there
+  is no email/push or real-time push.
+- The weekly leaderboard sums individual answer points over finished quizzes in
+  the last 7 days; it is not team-based.
+- Share results copies clipboard text; it is not a hosted URL/image.
 - Templates are per-user snapshots, and explanations are not stored yet.
 - The quiz uses the host's deck as the source; other members' decks are used
   only for distractor answers.

@@ -1,6 +1,6 @@
 import { Users, Plus, Ticket, ArrowRight, Loader2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useCreateGroup,
   useGroups,
@@ -16,9 +16,12 @@ export function GroupsPage() {
   const groupsQuery = useGroups();
   const createGroup = useCreateGroup();
   const joinGroup = useJoinGroup();
+  const [searchParams] = useSearchParams();
 
   const [groupName, setGroupName] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
+  const [inviteCode, setInviteCode] = useState(
+    searchParams.get('invite') ?? '',
+  );
 
   const groups = groupsQuery.data ?? [];
   const mutationError = createGroup.error ?? joinGroup.error;

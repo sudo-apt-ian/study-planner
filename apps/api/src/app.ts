@@ -8,6 +8,7 @@ import { cardsRouter } from './routes/cards.js';
 import { decksRouter } from './routes/decks.js';
 import { groupsRouter } from './routes/groups.js';
 import { healthRouter } from './routes/health.js';
+import { notificationsRouter } from './routes/notifications.js';
 import { reviewsRouter } from './routes/reviews.js';
 import { sessionsRouter } from './routes/sessions.js';
 import { statsRouter } from './routes/stats.js';
@@ -35,6 +36,7 @@ export function createApp() {
   app.use('/api/decks', decksRouter);
 app.use('/api/groups', groupsRouter);
   app.use('/api/cards', cardsRouter);
+  app.use('/api/notifications', notificationsRouter);
   app.use('/api/reviews', reviewsRouter);
   app.use('/api/sessions', sessionsRouter);
   app.use('/api/stats', statsRouter);

@@ -113,6 +113,13 @@ interface GroupSummaryRow {
   created_at: Date;
 }
 
+interface WeeklyLeaderboardRow {
+  user_id: string;
+  user_name: string;
+  points: number;
+  quizzes_completed: number;
+}
+
 interface GroupQuizRow {
   id: string;
   title: string;
@@ -389,7 +396,53 @@ async function getGroupDetail(groupId: string, userId: string): Promise<GroupDet
      ORDER BY (gm.role = 'owner') DESC, gm.joined_at ASC`,
     [groupId],
   );
-  return { group: mapGroup(group), members: rows.map(mapMember) };
+  const { rows: weeklyRows } = await query<WeeklyLeaderboardRow>(
+    `SELECT u.id AS user_id,
+            u.name AS user_name,
+            COUNT(DISTINCT qs.id)::int AS quizzes_completed,
+            COALESCE(SUM(qa.points), 0)::int AS points
+     FROM quiz_answers qa
+     JOIN quiz_questions qq ON qq.id = qa.question_id
+     JOIN quiz_sessions qs ON qs.id = qq.quiz_session_id
+     JOIN group_members gm
+       ON gm.group_id = qs.group_id AND gm.user_id = qa.user_id
+     JOIN users u ON u.id = qa.user_id
+     WHERE qs.group_id = $1
+       AND qs.status = 'finished'
+       AND qs.finished_at >= NOW() - INTERVAL '7 days'
+     GROUP BY u.id, u.name
+     ORDER BY points DESC, quizzes_completed DESC, u.name ASC
+     LIMIT 10`,
+    [groupId],
+  );
+
+  return {
+    group: mapGroup(group),
+    members: rows.map(mapMember),
+    weeklyLeaderboard: weeklyRows.map((row) => ({
+      userId: row.user_id,
+      userName: row.user_name,
+      points: row.points,
+      quizzesCompleted: row.quizzes_completed,
+    })),
+  };
+}
+
+async function notifyGroupMembers(
+  groupId: string,
+  excludeUserId: string,
+  type: string,
+  title: string,
+  body: string,
+): Promise<void> {
+  await query(
+    `INSERT INTO notifications (user_id, group_id, type, title, body)
+     SELECT u.id, $1, $3, $4, $5
+     FROM group_members gm
+     JOIN users u ON u.id = gm.user_id
+     WHERE gm.group_id = $1 AND u.id <> $2`,
+    [groupId, excludeUserId, type, title, body],
+  );
 }
 
 async function getQuizRow(groupId: string, quizId: string): Promise<QuizRow> {
@@ -784,6 +837,13 @@ groupsRouter.post('/join', validateBody(joinGroupSchema), async (req, res) => {
         `INSERT INTO group_members (group_id, user_id, role)
          VALUES ($1, $2, 'member')`,
         [group.id, req.user!.id],
+      );
+      await notifyGroupMembers(
+        group.id,
+        req.user!.id,
+        'member_joined',
+        'New member',
+        `Someone joined ${group.name}.`,
       );
     } catch (error) {
       if ((error as { code?: string }).code !== '23505') throw error;
@@ -1310,6 +1370,14 @@ groupsRouter.post('/:groupId/quizzes/:quizId/start', async (req, res) => {
       [quizId],
     );
   });
+
+  await notifyGroupMembers(
+    groupId,
+    quiz.created_by,
+    'quiz_started',
+    'Quiz started',
+    `${quiz.title} is live.`,
+  );
 
   res.json(await getQuizState(groupId, quizId, userId));
 });

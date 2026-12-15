@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   Copy,
+  Link2,
   Loader2,
   LogOut,
   Play,
@@ -103,6 +104,7 @@ export function GroupDetailPage() {
   const [selectedQuizId, setSelectedQuizId] = useState<string | null>(null);
   const [selectedDeckId, setSelectedDeckId] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [questionCount, setQuestionCount] = useState(5);
   const [settings, setSettings] = useState<QuizSettings>(defaultQuizSettings);
   const [creationMode, setCreationMode] = useState<'deck' | 'custom'>('deck');
@@ -164,6 +166,20 @@ export function GroupDetailPage() {
       window.setTimeout(() => setCopied(false), 2_000);
     } catch {
       setCopied(false);
+    }
+  }
+
+  async function handleCopyLink() {
+    if (!group) return;
+    try {
+      const url = `${window.location.origin}/groups?invite=${encodeURIComponent(
+        group.group.inviteCode,
+      )}`;
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2_000);
+    } catch {
+      setCopiedLink(false);
     }
   }
 
@@ -467,6 +483,14 @@ export function GroupDetailPage() {
                 <Copy className="h-4 w-4" aria-hidden="true" />
                 {copied ? 'Copied' : 'Copy'}
               </button>
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] cursor-pointer"
+              >
+                <Link2 className="h-4 w-4" aria-hidden="true" />
+                {copiedLink ? 'Copied link' : 'Copy link'}
+              </button>
             </div>
           </section>
 
@@ -492,6 +516,40 @@ export function GroupDetailPage() {
                 </li>
               ))}
             </ul>
+          </section>
+
+          <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+            <h2 className="text-sm font-semibold text-[var(--color-ink)]">
+              This week
+            </h2>
+            <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+              Points from finished quizzes in the last 7 days.
+            </p>
+            {group.weeklyLeaderboard.length === 0 ? (
+              <p className="mt-3 text-sm text-[var(--color-ink-muted)]">
+                No completed quizzes yet.
+              </p>
+            ) : (
+              <ol className="mt-3 space-y-2">
+                {group.weeklyLeaderboard.slice(0, 10).map((entry, index) => (
+                  <li
+                    key={entry.userId}
+                    className="flex items-center justify-between gap-2 text-sm"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="w-4 shrink-0 text-xs text-[var(--color-ink-muted)]">
+                        {index + 1}
+                      </span>
+                      <span className="truncate">{entry.userName}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-[var(--color-ink-muted)]">
+                      {entry.points} pts · {entry.quizzesCompleted} quiz
+                      {entry.quizzesCompleted === 1 ? '' : 'es'}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
           </section>
         </aside>
       </div>

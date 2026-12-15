@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { BarChart3, BookOpen, Clock, Layers, LogOut, Users } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { NotificationsBell } from '@/components/NotificationsBell';
 import { apiFetch, ApiClientError } from '@/lib/api';
 
 interface HealthResponse {
@@ -69,6 +70,10 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
+
+          <div className="mt-4">
+            <NotificationsBell />
+          </div>
         </div>
 
         <div className="hidden md:flex flex-col gap-3 pt-6 border-t border-[var(--color-border)]">

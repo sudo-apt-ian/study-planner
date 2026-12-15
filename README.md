@@ -160,7 +160,8 @@ Study Planner/
     │   │   │       ├── 003_groups_quizzes.sql
     │   │   │       ├── 004_quiz_templates.sql
     │   │   │       ├── 005_quiz_modes.sql
-    │   │   │       └── 006_ready_presence.sql
+    │   │   │       ├── 006_ready_presence.sql
+    │   │   │       └── 007_notifications.sql
     │   │   ├── lib/auth.ts               # scrypt hashing + HS256 JWT + tests
     │   │   ├── middleware/               # requireAuth, validateBody, errorHandler
     │   │   └── routes/                   # health, auth, decks, cards, groups, sessions
@@ -197,6 +198,7 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `quiz_answers` | One answer per user/question: choice, correctness, response time, points | unique `(question_id, user_id)`; `idx_quiz_answers_user` |
 | `quiz_templates` | Per-user reusable quiz snapshots (JSONB questions) | `idx_quiz_templates_creator` |
 | `quiz_ready_states` | Per-user lobby readiness (JSONB-free) | `PK (quiz_id,user_id)`, `idx_quiz_ready_states_quiz` |
+| `notifications` | Per-user in-app notifications (quiz starts, joins) | `idx_notifications_user_recent`, `idx_notifications_user_unread` |
 
 ---
 
@@ -229,6 +231,9 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `POST` | `/api/groups/:id/quizzes/:quizId/answer` | Submit one answer to the current question |
 | `POST` | `/api/groups/:id/quizzes/:quizId/next` | Host advances (or finishes on the last question) |
 | `POST` | `/api/groups/:id/quizzes/:quizId/finish` | Host ends the quiz early |
+| `GET` | `/api/notifications` | List my notifications and unread count |
+| `POST` | `/api/notifications/read-all` | Mark all notifications read |
+| `POST` | `/api/notifications/:id/read` | Mark one notification read |
 | `GET` | `/api/stats/overview` | Aggregated analytics, streaks, heatmap & forecast |
 
 `GET /api/reviews/queue` returns up to 200 due cards, soonest due first, plus `dueCount` — the total matching the optional `deckId` filter before the page limit. `POST /api/reviews` runs in one transaction: it locks the card row, applies the SM-2 update, and appends the `reviews` audit row together, so a failure leaves neither a partial card update nor a partial log.
@@ -303,7 +308,7 @@ npm test
 
 ## Deployment Plan
 
-1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`), templates/custom questions (`004_quiz_templates.sql`), quiz modes/settings (`005_quiz_modes.sql`), and ready/presence (`006_ready_presence.sql`).
+1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`), templates/custom questions (`004_quiz_templates.sql`), quiz modes/settings (`005_quiz_modes.sql`), and ready/presence (`006_ready_presence.sql`), and notifications (`007_notifications.sql`).
 2. **Vercel (web + serverless API)**: Import the repository with **Root Directory = repo root**, Framework Preset **Other**, Build Command `npm run build`, and Output Directory `apps/web/dist`. Add `DATABASE_URL`, `JWT_SECRET`, and `NODE_ENV=production` (plus optional `CORS_ORIGIN`). The committed `vercel.json` routes `/api/*` to `api/index.mjs`; do **not** set `VITE_API_URL` for this setup. Vercel does not run migrations, so run them against Supabase before first use.
 3. **Check the deploy**: `/api/health` → 200, `/api/health/db` → 200, sign up, create a group and a quiz, and confirm the live room/leaderboard. A 503 from `/api/health/db` means the DB URI or Supabase connection is wrong; a missing `users` table means the migration did not run.
 
@@ -320,8 +325,8 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide, including Supabase pooler
 
 ## Planned Feature Plans
 
-Group study and quiz battles are implemented. Ideas 1–3 are implemented;
-Ideas 4–6 remain planned.
+Group study and quiz battles are implemented. Ideas 1–5 are implemented;
+Idea 6 remains planned.
 
 ### Idea 1 — Post-quiz review + “Study what I missed”
 
@@ -572,7 +577,8 @@ presence, and updates closer to real-time.
 
 ### Idea 5 — Social and engagement features
 
-**Status:** Planned.
+**Status:** Implemented (backend + UI); migration `007_notifications.sql` is
+required. Live two-account notification/leaderboard QA pending.
 
 **Goal:** Make groups easier to invite and more likely to come back.
 
@@ -583,11 +589,32 @@ presence, and updates closer to real-time.
 - Weekly group leaderboard / simple achievements or streaks.
 - Optional shareable results summary.
 
+**Implemented scope**
+
+- The group page has **Copy** for the code and **Copy link** for a
+  `/groups?invite=CODE` URL; opening that URL prefills the join form.
+- A notifications bell in the app shell polls every 30 seconds. Starting a quiz
+  notifies other group members, and joining a group notifies existing members.
+  Users can mark notifications read or mark all read.
+- The group page shows a **This week** leaderboard: points from finished quizzes
+  in the last 7 days, with completed-quiz counts.
+- Finished quizzes have a **Share results** button that copies a one-line
+  summary (leader, score, player count).
+
 **Notes**
 
-- Email/SMS requires an external provider; start with in-app notifications and
-  links.
-- Define privacy/frequency rules for notifications and leaderboards.
+- Notifications are in-app only; email/push is a follow-up. Notifications cascade
+  with user/group deletion.
+- Weekly points are the sum of individual answer points; there is no team scoring.
+- The share summary is clipboard text, not a hosted URL or image.
+- Polling remains the Vercel-safe update strategy.
+
+**Verification**
+
+- `typecheck`, `build`, and 42 tests pass.
+- Migration `007_notifications.sql` adds the `notifications` table and unread index.
+- Live two-account invite/notification/leaderboard/share QA is pending against a
+  real Postgres/Supabase database; see `docs/VERIFICATION.md`.
 
 ### Idea 6 — Host results dashboard
 

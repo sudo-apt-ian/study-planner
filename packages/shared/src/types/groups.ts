@@ -19,6 +19,7 @@ export interface GroupMember {
 export interface GroupDetail {
   group: Group;
   members: GroupMember[];
+  weeklyLeaderboard: WeeklyLeaderboardEntry[];
 }
 
 export interface GroupSummary {
@@ -152,6 +153,27 @@ export interface QuizMember {
   userName: string;
   ready: boolean;
   lastSeenAt: string | null;
+}
+
+export interface Notification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface NotificationList {
+  notifications: Notification[];
+  unreadCount: number;
+}
+
+export interface WeeklyLeaderboardEntry {
+  userId: string;
+  userName: string;
+  points: number;
+  quizzesCompleted: number;
 }
 
 export interface QuizState {
