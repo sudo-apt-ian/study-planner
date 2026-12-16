@@ -339,12 +339,12 @@ Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 | P2 | Team quiz mode | Implemented (settings/UI); live QA pending | Team size 2–4, derived teams, and team leaderboards |
 | P3 | Sudden-death and reveal-delay modes | Implemented (reveal delay); sudden death planned | Reveal delay uses `quiz_answers.created_at`; sudden death remains |
 | P4 | Mixed deck + custom quizzes | Implemented (API/UI); shared/host bank planned | Custom questions plus deck cards in one quiz, with a total question count |
-| P5 | SSE/WebSockets or reduced polling for live rooms | Planned | Vercel-safe polling remains the fallback |
+| P5 | SSE/WebSockets or reduced polling | Implemented (reduced polling); SSE deferred | Polling stops when the tab is hidden; 2s/3s active/lobby cadence |
 | P6 | Email/push notifications | Planned | In-app bell only today |
 | P7 | Achievements, streaks, or weekly challenges | Planned | Extend group engagement beyond leaderboards |
 | P8 | Dark mode, offline-first review, goals/reminders, markdown flashcards, deck sharing | Backlog | Unrelated/small improvements |
 
-Recommended order: finish P0 first, then P4–P5 as the next feature batch.
+Recommended order: finish P0 first, then P6–P7 as the next feature batch.
 
 ### Idea 1 — Post-quiz review + “Study what I missed”
 

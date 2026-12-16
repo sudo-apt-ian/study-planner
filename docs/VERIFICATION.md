@@ -101,6 +101,7 @@ With the API and web running (and a real database for full coverage):
 16. Create a quiz with Team mode on and team size 2, start it, and confirm the room shows a team leaderboard with correct member names/sums; finish it and confirm the final team leaderboard. Create another quiz with team mode off and confirm the normal individual leaderboard returns.
 17. Create a quiz with a 5-second reveal delay, start it, and have everyone answer. Before the delay expires, confirm the correct answer and round results are hidden with a countdown; after it expires, confirm they reveal. Create a quiz with no delay and confirm immediate reveal.
 18. Create a mixed quiz with 2 custom questions and 3 deck questions, confirm the lobby shows 5 questions and both source types, play through, and confirm the results reflect all 5. If available, confirm “Create again” behavior for mixed sessions; recreate mixed quizzes from their parts if the deck ID is not stored.
+19. Keep a quiz room open in one tab and switch to another tab, then return. Confirm polling resumes only while the room is visible and the room does not issue active/lobby refreshes while hidden; reopening the tab shows current state within the normal 2s/3s cadence.
 
 ## Headless end-to-end result
 

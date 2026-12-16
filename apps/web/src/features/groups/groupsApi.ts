@@ -109,7 +109,9 @@ export function useQuizState(groupId: string, quizId: string, enabled = true) {
     },
     enabled: enabled && Boolean(groupId && quizId),
     staleTime: 1_000,
+    refetchIntervalInBackground: false,
     refetchInterval: (query) => {
+      if (document.visibilityState !== 'visible') return false;
       const status = query.state.data?.quiz.status;
       if (status === 'active') return 2_000;
       if (status === 'lobby') return 3_000;
