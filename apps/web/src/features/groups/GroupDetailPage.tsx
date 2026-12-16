@@ -113,6 +113,9 @@ export function GroupDetailPage() {
   const [leaderboardScope, setLeaderboardScope] = useState<'weekly' | 'all-time'>(
     'weekly',
   );
+  const [quizFilter, setQuizFilter] = useState<
+    'all' | 'lobby' | 'active' | 'finished'
+  >('all');
 
   const group = groupQuery.data;
   const quizzes = quizzesQuery.data ?? [];
@@ -122,6 +125,9 @@ export function GroupDetailPage() {
       ? group.weeklyLeaderboard
       : group.allTimeLeaderboard
     : [];
+  const filteredQuizzes = quizzes.filter(
+    (quiz) => quizFilter === 'all' || quiz.status === quizFilter,
+  );
   const usableDecks = decks.filter((deck) => deck.totalCards >= questionCount);
   const activeDeckId = selectedDeckId || usableDecks[0]?.id || '';
 
@@ -367,16 +373,42 @@ export function GroupDetailPage() {
           </section>
 
           <section aria-labelledby="quizzes-heading">
-            <div className="mb-4 flex items-center justify-between">
-              <h2
-                id="quizzes-heading"
-                className="text-xl font-semibold text-[var(--color-ink)]"
-              >
-                Quizzes
-              </h2>
-              <span className="text-sm text-[var(--color-ink-muted)]">
-                {quizzes.length} {quizzes.length === 1 ? 'quiz' : 'quizzes'}
-              </span>
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2
+                  id="quizzes-heading"
+                  className="text-xl font-semibold text-[var(--color-ink)]"
+                >
+                  Quizzes
+                </h2>
+                <span className="text-sm text-[var(--color-ink-muted)]">
+                  {filteredQuizzes.length}{' '}
+                  {filteredQuizzes.length === 1 ? 'quiz' : 'quizzes'}
+                </span>
+              </div>
+              <div className="inline-flex flex-wrap rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
+                {(
+                  [
+                    ['all', 'All'],
+                    ['lobby', 'Lobby'],
+                    ['active', 'Live'],
+                    ['finished', 'Finished'],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setQuizFilter(value)}
+                    className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                      quizFilter === value
+                        ? 'bg-[var(--color-surface-elevated)] text-[var(--color-ink)]'
+                        : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
+                    } cursor-pointer`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {quizzesQuery.isLoading ? (
@@ -388,15 +420,17 @@ export function GroupDetailPage() {
               >
                 Could not load quizzes.
               </div>
-            ) : quizzes.length === 0 ? (
+            ) : filteredQuizzes.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-8 text-center">
                 <p className="text-sm text-[var(--color-ink-muted)]">
-                  No quizzes yet. Create one above to start a group battle.
+                  {quizzes.length === 0
+                    ? 'No quizzes yet. Create one above to start a group battle.'
+                    : 'No quizzes in this view.'}
                 </p>
               </div>
             ) : (
               <ul className="space-y-3">
-                {quizzes.map((quiz) => (
+                {filteredQuizzes.map((quiz) => (
                   <li
                     key={quiz.id}
                     className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4"
@@ -416,14 +450,35 @@ export function GroupDetailPage() {
                         {quiz.hostName} · {quiz.questionCount} questions ·{' '}
                         {quiz.answeredCount} answered
                       </p>
+                      {quiz.status === 'finished' ? (
+                        <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+                          {quiz.participantCount} player
+                          {quiz.participantCount === 1 ? '' : 's'} · top score{' '}
+                          {quiz.topScore} · finished{' '}
+                          {quiz.finishedAt
+                            ? new Date(quiz.finishedAt).toLocaleDateString()
+                            : 'earlier'}
+                        </p>
+                      ) : null}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedQuizId(quiz.id)}
-                      className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] cursor-pointer"
-                    >
-                      {quiz.status === 'lobby' ? 'Open lobby' : 'Open quiz'}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedQuizId(quiz.id)}
+                        className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] cursor-pointer"
+                      >
+                        {quiz.status === 'lobby' ? 'Open lobby' : 'Open quiz'}
+                      </button>
+                      {quiz.status === 'finished' && quiz.createdBy === group?.you ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedQuizId(quiz.id)}
+                          className="rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
+                        >
+                          View results
+                        </button>
+                      ) : null}
+                    </div>
                   </li>
                 ))}
               </ul>

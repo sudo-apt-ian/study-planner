@@ -149,6 +149,8 @@ interface GroupQuizRow {
   created_by: string;
   host_name: string;
   answered_count: number;
+  participant_count?: number;
+  top_score?: number;
   created_at: Date;
   started_at: Date | null;
   finished_at: Date | null;
@@ -287,6 +289,8 @@ function mapQuiz(row: GroupQuizRow): GroupQuiz {
     createdBy: row.created_by,
     hostName: row.host_name,
     answeredCount: row.answered_count,
+    participantCount: row.participant_count ?? 0,
+    topScore: row.top_score ?? 0,
     createdAt: row.created_at.toISOString(),
     startedAt: row.started_at?.toISOString() ?? null,
     finishedAt: row.finished_at?.toISOString() ?? null,
@@ -456,6 +460,7 @@ async function getGroupDetail(groupId: string, userId: string): Promise<GroupDet
 
   return {
     group: mapGroup(group),
+    you: userId,
     members: rows.map(mapMember),
     weeklyLeaderboard: weeklyRows.map((row) => ({
       userId: row.user_id,
@@ -973,7 +978,14 @@ groupsRouter.get('/:groupId/quizzes', async (req, res) => {
             q.created_by, u.name AS host_name,
             (SELECT COUNT(DISTINCT a.user_id)::int
              FROM quiz_answers a
-             WHERE a.quiz_session_id = q.id) AS answered_count,
+             WHERE a.quiz_session_id = q.id) AS participant_count,
+            (SELECT COALESCE(MAX(total), 0)::int
+             FROM (
+               SELECT SUM(a2.points) AS total
+               FROM quiz_answers a2
+               WHERE a2.quiz_session_id = q.id
+               GROUP BY a2.user_id
+             ) totals) AS top_score,
             q.created_at, q.started_at, q.finished_at
      FROM quiz_sessions q
      JOIN users u ON u.id = q.created_by

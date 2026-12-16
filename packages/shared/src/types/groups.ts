@@ -18,6 +18,7 @@ export interface GroupMember {
 
 export interface GroupDetail {
   group: Group;
+  you: string;
   members: GroupMember[];
   weeklyLeaderboard: WeeklyLeaderboardEntry[];
   allTimeLeaderboard: WeeklyLeaderboardEntry[];
@@ -68,6 +69,8 @@ export interface GroupQuiz {
   createdBy: string;
   hostName: string;
   answeredCount: number;
+  participantCount: number;
+  topScore: number;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;

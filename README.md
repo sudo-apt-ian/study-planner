@@ -220,8 +220,8 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `GET` / `POST` | `/api/reviews/queue`, `/api/reviews` | *(Milestone D)* Fetch due queue / record SM-2 review |
 | `GET` / `POST` | `/api/groups` | List my groups / create a group (returns invite code) |
 | `POST` | `/api/groups/join` | Join a group with an invite code |
-| `GET` / `DELETE` | `/api/groups/:id` | Group detail + members / leave, including weekly and all-time leaderboards (ownership transfers if the host leaves) |
-| `GET` / `POST` | `/api/groups/:id/quizzes` | List quizzes / create a deck or custom quiz with quiz settings (lobby) |
+| `GET` / `DELETE` | `/api/groups/:id` | Group detail + members / leave, including `you`, weekly/all-time leaderboards (ownership transfers if the host leaves) |
+| `GET` / `POST` | `/api/groups/:id/quizzes` | List quizzes (with participant count/top score) / create a deck or custom quiz with quiz settings (lobby) |
 | `GET` | `/api/groups/:id/quizzes/:quizId` | Quiz state: current question, my answer, results, leaderboard |
 | `GET` | `/api/groups/:id/quizzes/:quizId/results` | Finished-quiz per-question/per-player results (group members) |
 | `POST` | `/api/groups/:id/quizzes/:quizId/template` | Save a quiz snapshot as a template |
@@ -333,7 +333,7 @@ Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 | Priority | Plan | Status | Notes |
 | --- | --- | --- | --- |
 | P0 | Runtime QA for migrations `003`–`007` and the two-account group checklist | Next | Blocks trust in ready/presence, notifications, leaderboards, and results/export against real Postgres |
-| P1 | Group quiz history & replay | Planned | Reuse existing quiz list/results; show recent finished quizzes and host-only result access |
+| P1 | Group quiz history & replay | Implemented (UI/API); live QA pending | Reuses existing quiz list/results; filter by status and show finished-quiz summary/host actions |
 | P2 | Team quiz mode | Planned | Largest follow-up in Idea 3; needs team membership/scoring rules |
 | P3 | Sudden-death and reveal-delay modes | Planned | Extend quiz settings and lobby/question flow |
 | P4 | Mixed deck + custom quizzes and a shared/host question bank | Planned | Current v1 is deck-only or custom-only |
@@ -342,7 +342,7 @@ Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 | P7 | Achievements, streaks, or weekly challenges | Planned | Extend group engagement beyond leaderboards |
 | P8 | Dark mode, offline-first review, goals/reminders, markdown flashcards, deck sharing | Backlog | Unrelated/small improvements |
 
-Recommended order: finish P0 first, then P1, then P2–P3 as one quiz-modes milestone.
+Recommended order: finish P0 first, then P2–P3 as one quiz-modes milestone.
 
 ### Idea 1 — Post-quiz review + “Study what I missed”
 
@@ -672,9 +672,10 @@ Live two-account results/export QA pending.
 - Live two-account results/export QA is pending against a real Postgres/Supabase
   database; see `docs/VERIFICATION.md`.
 
-### Future plan — Group quiz history & replay
+### Group quiz history & replay
 
-**Status:** Not started. Recommended next feature after runtime QA.
+**Status:** Implemented (backend + UI); no new migration required.
+Live two-account history QA pending.
 
 **Goal:** Let everyone review past group quizzes and let the host reopen the
 results dashboard for a finished quiz.
@@ -688,21 +689,31 @@ results dashboard for a finished quiz.
 - Optional “Use as template” from history, reusing the existing template flow.
 - No live replay; history is read-only.
 
+**Implemented scope**
+
+- `GET /api/groups/:id/quizzes` now returns `participantCount` and `topScore` for
+  each quiz using aggregate subqueries over `quiz_answers`.
+- The group page has an **All / Lobby / Live / Finished** filter. Finished quizzes
+  show player count, top score, and finish date.
+- The host sees a **View results** action on finished quizzes; non-hosts see
+  **Open quiz** for the review/leaderboard. The results dashboard remains
+  host-only.
+- Template use from history is deferred; the existing template flow still works
+  from a finished quiz.
+
 **Implementation notes**
 
-- Prefer reusing the existing `GET /api/groups/:id/quizzes` list and the
-  finished-quiz results endpoint. If the list lacks player count/top score, add
-  one aggregate query to that response rather than a new table.
-- No new migration should be required; an index on `(group_id, status,
-  finished_at)` may help if the table grows, but it is not needed for v1.
-- Keep the results UI host-only; the results API is already group-member-only.
+- Reuses the existing quiz list and results endpoints; no new table.
+- The aggregate subqueries run per quiz in the list response; add an index on
+  `(group_id, status, finished_at)` only if list latency becomes a problem.
+- No new migration is required.
 
 **Verification**
 
 - `typecheck`, `build`, and 44 tests pass.
-- Manual QA: create/finish two quizzes, confirm history shows both, host opens
-  results, non-host sees the summary but not the dashboard, and “Use as
-  template” still works.
+- Manual QA: create/finish two quizzes, filter to **Finished**, confirm player
+  count/top score/date, host sees **View results**, non-host does not, and
+  **Open quiz** still reaches review/leaderboard.
 - No live database in this environment; add fixtures/integration coverage before
   shipping.
 
