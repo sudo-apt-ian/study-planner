@@ -4,7 +4,7 @@
     "api": {
       "root": "apps/api",
       "framework": "express",
-      "entrypoint": "dist/index.js",
+      "entrypoint": "src/index.ts",
       "buildCommand": "npm run build -w @study-planner/shared && npm run build"
     },
     "web": {
