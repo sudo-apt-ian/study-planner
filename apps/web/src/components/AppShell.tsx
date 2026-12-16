@@ -163,7 +163,7 @@ export function AppShell() {
       {/* Desktop sticky sidebar */}
       <aside
         aria-label="Primary navigation"
-        className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:justify-between border-r border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-5 py-6 overflow-y-auto"
+        className="hidden md:sticky md:top-0 md:z-20 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:justify-between border-r border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-5 py-6"
       >
         <div className="space-y-6">
           <div className="flex items-center justify-between gap-2">
