@@ -44,7 +44,7 @@ export function AuthPage() {
             className="text-4xl tracking-tight text-[var(--color-ink)]"
             style={{ fontFamily: 'var(--font-serif)' }}
           >
-            Study Planner
+            Kwaderno
           </h1>
           <p className="text-sm text-[var(--color-ink-muted)]">
             {mode === 'login'

@@ -44,7 +44,7 @@ export function AppShell() {
               className="text-2xl tracking-tight text-[var(--color-ink)]"
               style={{ fontFamily: 'var(--font-serif)' }}
             >
-              Study Planner
+              Kwaderno
             </span>
             <span className="text-xs font-medium text-[var(--color-accent)] bg-[var(--color-accent-soft)] px-2 py-0.5 rounded-full">
               SM-2
