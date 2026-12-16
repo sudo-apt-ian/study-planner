@@ -328,6 +328,22 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide, including Supabase pooler
 
 Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 
+### Roadmap at a glance
+
+| Priority | Plan | Status | Notes |
+| --- | --- | --- | --- |
+| P0 | Runtime QA for migrations `003`–`007` and the two-account group checklist | Next | Blocks trust in ready/presence, notifications, leaderboards, and results/export against real Postgres |
+| P1 | Group quiz history & replay | Planned | Reuse existing quiz list/results; show recent finished quizzes and host-only result access |
+| P2 | Team quiz mode | Planned | Largest follow-up in Idea 3; needs team membership/scoring rules |
+| P3 | Sudden-death and reveal-delay modes | Planned | Extend quiz settings and lobby/question flow |
+| P4 | Mixed deck + custom quizzes and a shared/host question bank | Planned | Current v1 is deck-only or custom-only |
+| P5 | SSE/WebSockets or reduced polling for live rooms | Planned | Vercel-safe polling remains the fallback |
+| P6 | Email/push notifications | Planned | In-app bell only today |
+| P7 | Achievements, streaks, or weekly challenges | Planned | Extend group engagement beyond leaderboards |
+| P8 | Dark mode, offline-first review, goals/reminders, markdown flashcards, deck sharing | Backlog | Unrelated/small improvements |
+
+Recommended order: finish P0 first, then P1, then P2–P3 as one quiz-modes milestone.
+
 ### Idea 1 — Post-quiz review + “Study what I missed”
 
 **Status:** Implemented (backend + review UI); live two-account database QA
@@ -655,6 +671,40 @@ Live two-account results/export QA pending.
 - No new migration is required for the results endpoint.
 - Live two-account results/export QA is pending against a real Postgres/Supabase
   database; see `docs/VERIFICATION.md`.
+
+### Future plan — Group quiz history & replay
+
+**Status:** Not started. Recommended next feature after runtime QA.
+
+**Goal:** Let everyone review past group quizzes and let the host reopen the
+results dashboard for a finished quiz.
+
+**Scope**
+
+- Add a “Recent finished quizzes” section (or a finished/all filter) to the group
+  page, showing title, host, finished date, player count, and top score.
+- Host sees “View results” and can open the finished quiz and its results
+  dashboard; non-hosts see the summary and may open the review/leaderboard.
+- Optional “Use as template” from history, reusing the existing template flow.
+- No live replay; history is read-only.
+
+**Implementation notes**
+
+- Prefer reusing the existing `GET /api/groups/:id/quizzes` list and the
+  finished-quiz results endpoint. If the list lacks player count/top score, add
+  one aggregate query to that response rather than a new table.
+- No new migration should be required; an index on `(group_id, status,
+  finished_at)` may help if the table grows, but it is not needed for v1.
+- Keep the results UI host-only; the results API is already group-member-only.
+
+**Verification**
+
+- `typecheck`, `build`, and 44 tests pass.
+- Manual QA: create/finish two quizzes, confirm history shows both, host opens
+  results, non-host sees the summary but not the dashboard, and “Use as
+  template” still works.
+- No live database in this environment; add fixtures/integration coverage before
+  shipping.
 
 ---
 
