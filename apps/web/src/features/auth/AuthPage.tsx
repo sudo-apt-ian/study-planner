@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { KwadernoLogo } from '@/components/KwadernoLogo';
 import { ApiClientError } from '@/lib/api';
 import { useAuth } from './AuthProvider';
 
@@ -37,15 +38,20 @@ export function AuthPage() {
     <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-[var(--color-surface)]">
       <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-8 shadow-sm space-y-6">
         <div className="space-y-1.5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-            Spaced Repetition & Focus
-          </p>
-          <h1
-            className="text-4xl tracking-tight text-[var(--color-ink)]"
-            style={{ fontFamily: 'var(--font-serif)' }}
-          >
-            Kwaderno
-          </h1>
+          <div className="flex items-center gap-3 mb-2">
+            <KwadernoLogo className="w-10 h-10 shrink-0" />
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">
+                Spaced Repetition & Focus
+              </p>
+              <h1
+                className="text-4xl leading-none tracking-tight text-[var(--color-ink)]"
+                style={{ fontFamily: 'var(--font-serif)' }}
+              >
+                Kwaderno
+              </h1>
+            </div>
+          </div>
           <p className="text-sm text-[var(--color-ink-muted)]">
             {mode === 'login'
               ? 'Sign in to access your decks, SM-2 review queue, and focus stats.'

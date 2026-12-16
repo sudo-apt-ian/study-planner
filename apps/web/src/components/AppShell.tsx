@@ -3,6 +3,7 @@ import { BarChart3, BookOpen, Clock, Layers, LogOut, Users } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { NotificationsBell } from '@/components/NotificationsBell';
+import { KwadernoLogo } from '@/components/KwadernoLogo';
 import { apiFetch, ApiClientError } from '@/lib/api';
 
 interface HealthResponse {
@@ -39,16 +40,19 @@ export function AppShell() {
         className="w-full md:w-64 md:shrink-0 border-b md:border-b-0 md:border-r border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-5 py-6 flex flex-col justify-between"
       >
         <div>
-          <div className="flex items-baseline gap-2 mb-8">
-            <span
-              className="text-2xl tracking-tight text-[var(--color-ink)]"
-              style={{ fontFamily: 'var(--font-serif)' }}
-            >
-              Kwaderno
-            </span>
-            <span className="text-xs font-medium text-[var(--color-accent)] bg-[var(--color-accent-soft)] px-2 py-0.5 rounded-full">
-              SM-2
-            </span>
+          <div className="flex items-center gap-2.5 mb-8">
+            <KwadernoLogo className="w-8 h-8 shrink-0" />
+            <div className="flex items-baseline gap-2">
+              <span
+                className="text-2xl tracking-tight text-[var(--color-ink)]"
+                style={{ fontFamily: 'var(--font-serif)' }}
+              >
+                Kwaderno
+              </span>
+              <span className="text-xs font-medium text-[var(--color-accent)] bg-[var(--color-accent-soft)] px-2 py-0.5 rounded-full">
+                SM-2
+              </span>
+            </div>
           </div>
 
           <nav className="flex md:flex-col gap-1.5 overflow-x-auto">
