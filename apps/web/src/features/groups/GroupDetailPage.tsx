@@ -8,6 +8,7 @@ import {
   Plus,
   Trash2,
   Users,
+  Trophy,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -142,6 +143,8 @@ export function GroupDetailPage() {
       ? group.weeklyLeaderboard
       : group.allTimeLeaderboard
     : [];
+  const weeklyLeader = group?.weeklyLeaderboard[0];
+  const allTimeLeader = group?.allTimeLeaderboard[0];
   const filteredQuizzes = quizzes.filter(
     (quiz) => quizFilter === 'all' || quiz.status === quizFilter,
   );
@@ -891,29 +894,75 @@ export function GroupDetailPage() {
                 ? 'Points from finished quizzes in the last 7 days.'
                 : 'All-time points from every finished quiz.'}
             </p>
+            <div className="mt-3 rounded-xl bg-[var(--color-accent-soft)] p-3">
+              <div className="flex items-start gap-2">
+                <Trophy
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-accent)]"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-muted)]">
+                    Weekly challenge
+                  </p>
+                  <p className="mt-0.5 text-sm text-[var(--color-ink)]">
+                    {weeklyLeader
+                      ? `${weeklyLeader.userName} leads with ${weeklyLeader.points} pts from ${weeklyLeader.quizzesCompleted} quiz${
+                          weeklyLeader.quizzesCompleted === 1 ? '' : 'es'
+                        }.`
+                      : 'Finish a quiz to set the weekly pace.'}
+                  </p>
+                </div>
+              </div>
+              <p className="mt-2 border-t border-[var(--color-border)] pt-2 text-xs text-[var(--color-ink-muted)]">
+                All-time leader:{' '}
+                {allTimeLeader
+                  ? `${allTimeLeader.userName} · ${allTimeLeader.points} pts`
+                  : 'no completed quizzes yet'}
+              </p>
+            </div>
             {leaderboard.length === 0 ? (
               <p className="mt-3 text-sm text-[var(--color-ink-muted)]">
                 No completed quizzes yet.
               </p>
             ) : (
               <ol className="mt-3 space-y-2">
-                {leaderboard.slice(0, 10).map((entry, index) => (
-                  <li
-                    key={entry.userId}
-                    className="flex items-center justify-between gap-2 text-sm"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="w-4 shrink-0 text-xs text-[var(--color-ink-muted)]">
-                        {index + 1}
+                {leaderboard.slice(0, 10).map((entry, index) => {
+                  const isWeekLeader =
+                    leaderboardScope === 'weekly' &&
+                    weeklyLeader?.userId === entry.userId;
+                  const isAllTimeLeader =
+                    leaderboardScope === 'all-time' &&
+                    allTimeLeader?.userId === entry.userId;
+                  return (
+                    <li
+                      key={entry.userId}
+                      className="flex items-center justify-between gap-2 text-sm"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="w-4 shrink-0 text-xs text-[var(--color-ink-muted)]">
+                          {index + 1}
+                        </span>
+                        <span className="truncate">
+                          {entry.userName}
+                          {isWeekLeader ? (
+                            <span className="ml-2 rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-accent)]">
+                              Week leader
+                            </span>
+                          ) : null}
+                          {isAllTimeLeader ? (
+                            <span className="ml-2 rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-ink-muted)]">
+                              All-time leader
+                            </span>
+                          ) : null}
+                        </span>
                       </span>
-                      <span className="truncate">{entry.userName}</span>
-                    </span>
-                    <span className="shrink-0 text-xs text-[var(--color-ink-muted)]">
-                      {entry.points} pts · {entry.quizzesCompleted} quiz
-                      {entry.quizzesCompleted === 1 ? '' : 'es'}
-                    </span>
-                  </li>
-                ))}
+                      <span className="shrink-0 text-xs text-[var(--color-ink-muted)]">
+                        {entry.points} pts · {entry.quizzesCompleted} quiz
+                        {entry.quizzesCompleted === 1 ? '' : 'es'}
+                      </span>
+                    </li>
+                  );
+                })}
               </ol>
             )}
           </section>

@@ -342,7 +342,7 @@ Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 | P4 | Mixed deck + custom quizzes and a shared/host question bank | Implemented (API/UI) | Custom + deck mixing and a host-owned group bank with bank-only quizzes |
 | P5 | SSE/WebSockets or reduced polling | Implemented (reduced polling); SSE deferred | Polling stops when the tab is hidden; 2s/3s active/lobby cadence |
 | P6 | Email/push notifications | Planned | In-app bell only today |
-| P7 | Achievements, streaks, or weekly challenges | Planned | Extend group engagement beyond leaderboards |
+| P7 | Achievements, streaks, or weekly challenges | Implemented (weekly challenge highlight); streaks/achievements planned | Weekly/all-time leader card and leader badges; no new data model |
 | P8 | Dark mode, offline-first review, goals/reminders, markdown flashcards, deck sharing | Backlog | Unrelated/small improvements |
 
 Recommended order: finish P0 first, then P6–P7 as the next feature batch.
