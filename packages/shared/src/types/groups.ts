@@ -40,6 +40,8 @@ export interface QuizSettings {
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
   hideLeaderboard: boolean;
+  teamsEnabled: boolean;
+  teamSize: number;
 }
 
 export interface QuizTemplateQuestion {

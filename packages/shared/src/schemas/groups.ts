@@ -25,6 +25,8 @@ export const quizSettingsSchema = z.object({
   shuffleQuestions: z.boolean().optional(),
   shuffleOptions: z.boolean().optional(),
   hideLeaderboard: z.boolean().optional(),
+  teamsEnabled: z.boolean().optional(),
+  teamSize: z.number().int().min(1).max(10).optional(),
 });
 
 export const defaultQuizSettings: QuizSettings = {
@@ -32,6 +34,8 @@ export const defaultQuizSettings: QuizSettings = {
   shuffleQuestions: false,
   shuffleOptions: false,
   hideLeaderboard: false,
+  teamsEnabled: false,
+  teamSize: 2,
 };
 
 export function normalizeQuizSettings(
@@ -45,6 +49,8 @@ export function normalizeQuizSettings(
     shuffleQuestions: input?.shuffleQuestions ?? false,
     shuffleOptions: input?.shuffleOptions ?? false,
     hideLeaderboard: input?.hideLeaderboard ?? false,
+    teamsEnabled: input?.teamsEnabled ?? false,
+    teamSize: input?.teamSize && input.teamSize > 0 ? input.teamSize : 2,
   };
 }
 

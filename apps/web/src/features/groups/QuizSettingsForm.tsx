@@ -83,6 +83,34 @@ export function QuizSettingsForm({
           />
           Hide leaderboard until end
         </label>
+        <label className="flex items-center gap-2 text-sm text-[var(--color-ink)]">
+          <input
+            type="checkbox"
+            checked={settings.teamsEnabled}
+            onChange={(event) =>
+              onChange({ ...settings, teamsEnabled: event.target.checked })
+            }
+            className="h-4 w-4 accent-[var(--color-accent)]"
+          />
+          Team mode
+        </label>
+        <label className="block text-sm font-medium text-[var(--color-ink)]">
+          Team size
+          <select
+            value={settings.teamSize}
+            disabled={!settings.teamsEnabled}
+            onChange={(event) =>
+              onChange({ ...settings, teamSize: Number(event.target.value) })
+            }
+            className="mt-1 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {[2, 3, 4].map((size) => (
+              <option key={size} value={size}>
+                {size} per team
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
     </fieldset>
   );

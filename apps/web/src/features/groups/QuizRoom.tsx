@@ -10,7 +10,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { QuizStatus } from '@study-planner/shared';
+import {
+  buildQuizTeams,
+  type QuizStatus,
+} from '@study-planner/shared';
 import {
   useAddMissed,
   useCreateQuiz,
@@ -168,6 +171,13 @@ export function QuizRoom({
   const allMembersReady =
     state.members.length > 0 && state.members.every((member) => member.ready);
   const waitingForReady = Math.max(0, state.members.length - readyCount);
+  const teams = state.quiz.settings.teamsEnabled
+    ? buildQuizTeams(
+        state.members,
+        state.leaderboard,
+        state.quiz.settings.teamSize,
+      )
+    : [];
 
   function handleToggleReady(): void {
     setActionError(null);
@@ -518,39 +528,74 @@ export function QuizRoom({
                 <div className="flex items-center gap-2">
                   <Trophy className="h-4 w-4 text-[var(--color-accent)]" aria-hidden="true" />
                   <h2 className="text-sm font-semibold text-[var(--color-ink)]">
-                    Leaderboard
+                    {teams.length > 0 ? 'Team leaderboard' : 'Leaderboard'}
                   </h2>
                 </div>
-                <ol className="mt-4 space-y-2">
-                  {state.leaderboard.map((entry, index) => (
-                    <li
-                      key={entry.userId}
-                      className={`rounded-lg px-3 py-2 ${
-                        entry.userId === state.you
-                          ? 'bg-[var(--color-accent-soft)]'
-                          : ''
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex min-w-0 items-center gap-2 text-sm">
-                          <span className="w-4 shrink-0 text-xs text-[var(--color-ink-muted)]">
-                            {index + 1}
+                {teams.length > 0 ? (
+                  <ol className="mt-4 space-y-2">
+                    {teams.map((team, index) => {
+                      const isMyTeam = team.memberIds.includes(state.you);
+                      return (
+                        <li
+                          key={team.id}
+                          className={`rounded-lg px-3 py-2 ${
+                            isMyTeam ? 'bg-[var(--color-accent-soft)]' : ''
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="flex min-w-0 items-center gap-2 text-sm">
+                              <span className="w-4 shrink-0 text-xs text-[var(--color-ink-muted)]">
+                                {index + 1}
+                              </span>
+                              <span className="truncate font-medium">
+                                {team.name}
+                                {isMyTeam ? ' (your team)' : ''}
+                              </span>
+                            </span>
+                            <span className="text-sm font-semibold text-[var(--color-ink)]">
+                              {team.score}
+                            </span>
+                          </div>
+                          <div className="mt-1 pl-6 text-xs text-[var(--color-ink-muted)]">
+                            {team.memberNames.join(' · ')} · {team.correctCount}{' '}
+                            correct · {team.answeredCount} answered
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : (
+                  <ol className="mt-4 space-y-2">
+                    {state.leaderboard.map((entry, index) => (
+                      <li
+                        key={entry.userId}
+                        className={`rounded-lg px-3 py-2 ${
+                          entry.userId === state.you
+                            ? 'bg-[var(--color-accent-soft)]'
+                            : ''
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex min-w-0 items-center gap-2 text-sm">
+                            <span className="w-4 shrink-0 text-xs text-[var(--color-ink-muted)]">
+                              {index + 1}
+                            </span>
+                            <span className="truncate">
+                              {entry.userName}
+                              {entry.userId === state.you ? ' (you)' : ''}
+                            </span>
                           </span>
-                          <span className="truncate">
-                            {entry.userName}
-                            {entry.userId === state.you ? ' (you)' : ''}
+                          <span className="text-sm font-semibold text-[var(--color-ink)]">
+                            {entry.score}
                           </span>
-                        </span>
-                        <span className="text-sm font-semibold text-[var(--color-ink)]">
-                          {entry.score}
-                        </span>
-                      </div>
-                      <div className="mt-1 pl-6 text-xs text-[var(--color-ink-muted)]">
-                        {entry.correctCount} correct · {entry.answeredCount} answered
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+                        </div>
+                        <div className="mt-1 pl-6 text-xs text-[var(--color-ink-muted)]">
+                          {entry.correctCount} correct · {entry.answeredCount} answered
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </>
             ) : (
               <p className="mt-4 text-sm text-[var(--color-ink-muted)]">
@@ -614,8 +659,36 @@ export function QuizRoom({
           ) : null}
 
           <h2 className="mt-8 text-xl font-semibold text-[var(--color-ink)]">
-            Final leaderboard
-          </h2>
+          {teams.length > 0 ? 'Final team leaderboard' : 'Final leaderboard'}
+        </h2>
+        {teams.length > 0 ? (
+          <ol className="mt-4 space-y-2">
+            {teams.map((team, index) => {
+              const isMyTeam = team.memberIds.includes(state.you);
+              return (
+                <li
+                  key={team.id}
+                  className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2 ${
+                    isMyTeam ? 'bg-[var(--color-accent-soft)]' : ''
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-3 text-sm">
+                    <span className="w-5 text-xs font-semibold text-[var(--color-ink-muted)]">
+                      {index + 1}
+                    </span>
+                    <span className="truncate">
+                      {team.name}
+                      {isMyTeam ? ' (your team)' : ''}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-sm font-semibold text-[var(--color-ink)]">
+                    {team.score} pts · {team.correctCount} correct
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
           <ol className="mt-4 space-y-2">
             {state.leaderboard.map((entry, index) => (
               <li
@@ -641,6 +714,7 @@ export function QuizRoom({
               </li>
             ))}
           </ol>
+        )}
           {state.quiz.isHost ? (
             resultsQuery.isLoading ? (
               <p className="mt-4 text-sm text-[var(--color-ink-muted)]">

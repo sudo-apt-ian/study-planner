@@ -6,4 +6,5 @@ export * from './schemas/groups.js';
 export * from './sm2/index.js';
 export * from './quiz/scoring.js';
 export * from './quiz/results.js';
+export * from './quiz/teams.js';
 export * from './stats/overview.js';

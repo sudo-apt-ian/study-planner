@@ -335,7 +335,7 @@ Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 | --- | --- | --- | --- |
 | P0 | Runtime QA for migrations `003`–`007` and the two-account group checklist | Next | Blocks trust in ready/presence, notifications, leaderboards, and results/export against real Postgres |
 | P1 | Group quiz history & replay | Implemented (UI/API); live QA pending | Reuses existing quiz list/results; filter by status and show finished-quiz summary/host actions |
-| P2 | Team quiz mode | Planned | Largest follow-up in Idea 3; needs team membership/scoring rules |
+| P2 | Team quiz mode | Implemented (settings/UI); live QA pending | Team size 2–4, derived teams, and team leaderboards |
 | P3 | Sudden-death and reveal-delay modes | Planned | Extend quiz settings and lobby/question flow |
 | P4 | Mixed deck + custom quizzes and a shared/host question bank | Planned | Current v1 is deck-only or custom-only |
 | P5 | SSE/WebSockets or reduced polling for live rooms | Planned | Vercel-safe polling remains the fallback |
@@ -343,7 +343,7 @@ Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 | P7 | Achievements, streaks, or weekly challenges | Planned | Extend group engagement beyond leaderboards |
 | P8 | Dark mode, offline-first review, goals/reminders, markdown flashcards, deck sharing | Backlog | Unrelated/small improvements |
 
-Recommended order: finish P0 first, then P2–P3 as one quiz-modes milestone.
+Recommended order: finish P0 first, then P3–P4 as the next feature batch.
 
 ### Idea 1 — Post-quiz review + “Study what I missed”
 
@@ -490,7 +490,7 @@ template/question bank, instead of relying only on cards.
 
 **Verification**
 
-- `typecheck`, `build`, and 44 tests pass; the new schema tests cover
+- `typecheck`, `build`, and 46 tests pass; the new schema tests cover
   custom-only input, duplicate options, and deck+custom rejection.
 - The built API returns 401 for custom-quiz creation, template save/list/use
   without a session.
@@ -527,11 +527,17 @@ mode.
 - The quiz API returns effective settings and a `timerEndsAt` for the active
   question; the UI shows a live countdown and disables options at zero.
 - Templates store and restore quiz settings.
-- Teams, sudden death, and reveal delay remain planned.
+- Team mode v1: settings include `teamsEnabled` and `teamSize` (2–4). The lobby
+  form exposes them; the room derives teams from the current member order and
+  sums individual scores into team totals. Active/final sidebars and the final
+  leaderboard switch to a **Team leaderboard** when team mode is on.
+- Sudden death and reveal delay remain planned.
 
 **Notes**
 
-- Team mode is the largest part; solo modes shipped first, then teams.
+- Team mode is v1 and is derived from the current member order; it is not a
+  persisted team snapshot. Joining/leaving during a quiz can change team
+  composition. A dedicated team table/snapshot is a follow-up.
 - Timer needs server-side deadlines and a clear “time up” behavior; clients must
   not be trusted for scoring.
 - Settings are fixed at creation/Play again in v1; changing them mid-quiz is a
@@ -539,12 +545,14 @@ mode.
 
 **Verification**
 
-- `typecheck`, `build`, and 44 tests pass; the new tests cover settings
-  defaults/null timers, the 600-second clamp, and settings with custom quizzes.
+- `typecheck`, `build`, and 46 tests pass; the new tests cover settings
+  defaults/null timers, the 600-second clamp, settings with custom quizzes, and
+  team splitting/scoring.
 - Migration `005_quiz_modes.sql` adds `quiz_sessions.settings` and
-  `quiz_templates.settings`.
-- Live two-account/template/settings QA is pending against a real Postgres/Supabase
-  database; see `docs/VERIFICATION.md`.
+  `quiz_templates.settings`; team settings live in that JSONB, so no new
+  migration is required.
+- Live two-account/template/settings/team QA is pending against a real
+  Postgres/Supabase database; see `docs/VERIFICATION.md`.
 
 ### Idea 4 — Better live feel: ready state, presence, and lighter updates
 
@@ -586,7 +594,7 @@ presence, and updates closer to real-time.
 
 **Verification**
 
-- `typecheck`, `build`, and 44 tests pass.
+- `typecheck`, `build`, and 46 tests pass.
 - Migration `006_ready_presence.sql` adds `quiz_ready_states` and
   `group_members.last_seen_at`.
 - Live two-account ready/start/presence QA is pending against a real
@@ -629,7 +637,7 @@ required. Live two-account notification/leaderboard QA pending.
 
 **Verification**
 
-- `typecheck`, `build`, and 44 tests pass.
+- `typecheck`, `build`, and 46 tests pass.
 - Migration `007_notifications.sql` adds the `notifications` table and unread index.
 - Live two-account invite/notification/leaderboard/share QA is pending against a
   real Postgres/Supabase database; see `docs/VERIFICATION.md`.
@@ -713,7 +721,7 @@ results dashboard for a finished quiz.
 
 **Verification**
 
-- `typecheck`, `build`, and 44 tests pass.
+- `typecheck`, `build`, and 46 tests pass.
 - Manual QA: create/finish two quizzes, filter to **Finished**, confirm player
   count/top score/date, host sees **View results** and **Create again**, and
   **Create again** opens a lobby with the same questions/settings. Non-hosts
