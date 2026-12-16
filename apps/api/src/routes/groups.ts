@@ -1198,6 +1198,94 @@ groupsRouter.post(
   },
 );
 
+groupsRouter.post(
+  '/:groupId/quizzes/:quizId/replay',
+  async (req, res) => {
+    const groupId = requireUuid(req.params.groupId, 'group id');
+    const quizId = requireUuid(req.params.quizId, 'quiz id');
+    const userId = req.user!.id;
+    await assertGroupMember(groupId, userId);
+
+    const quiz = await getQuizRow(groupId, quizId);
+    if (quiz.status !== 'finished') {
+      throw new AppError(409, 'INVALID_STATE', 'Only finished quizzes can be replayed');
+    }
+    if (quiz.created_by !== userId) {
+      throw new AppError(403, 'NOT_HOST', 'Only the quiz host can create a replay');
+    }
+
+    const { rows } = await query<QuizQuestionRow>(
+      `SELECT source_type, card_id, prompt, correct_answer, options, correct_option
+       FROM quiz_questions
+       WHERE quiz_session_id = $1
+       ORDER BY question_index ASC`,
+      [quizId],
+    );
+    if (rows.length === 0) {
+      throw new AppError(409, 'QUIZ_HAS_QUESTIONS', 'This quiz has no questions to replay');
+    }
+
+    const created = await withTransaction(async (client) => {
+      const { rows: quizRows } = await client.query<QuizRow>(
+        `INSERT INTO quiz_sessions
+           (group_id, created_by, deck_id, title, question_count, status, current_question, settings)
+         VALUES ($1, $2, NULL, $3, $4, 'lobby', 0, $5::jsonb)
+         RETURNING id, group_id, created_by, deck_id, title, question_count,
+                   status, current_question, started_at, finished_at, settings`,
+        [
+          groupId,
+          userId,
+          `${quiz.title} (again)`,
+          rows.length,
+          JSON.stringify(normalizeQuizSettings(quiz.settings)),
+        ],
+      );
+      const createdQuiz = quizRows[0];
+      if (!createdQuiz) {
+        throw new AppError(500, 'QUIZ_CREATE_FAILED', 'Could not create replay quiz');
+      }
+
+      for (const [index, question] of rows.entries()) {
+        await client.query(
+          `INSERT INTO quiz_questions
+             (quiz_session_id, question_index, prompt, correct_answer, options,
+              correct_option, card_id, source_type)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [
+            createdQuiz.id,
+            index,
+            question.prompt,
+            question.correct_answer,
+            question.options,
+            question.correct_option,
+            question.card_id,
+            question.source_type,
+          ],
+        );
+      }
+
+      return createdQuiz;
+    });
+
+    const { rows: quizRows } = await query<GroupQuizRow>(
+      `SELECT q.id, q.title, q.status, q.deck_id, q.question_count, q.current_question,
+              q.created_by, u.name AS host_name, 0 AS answered_count,
+              0 AS participant_count, 0 AS top_score,
+              q.created_at, q.started_at, q.finished_at
+       FROM quiz_sessions q
+       JOIN users u ON u.id = q.created_by
+       WHERE q.id = $1`,
+      [created.id],
+    );
+    const quizRow = quizRows[0];
+    if (!quizRow) {
+      throw new AppError(500, 'QUIZ_CREATE_FAILED', 'Could not load replay quiz');
+    }
+
+    res.status(201).json({ quiz: mapQuiz(quizRow) });
+  },
+);
+
 groupsRouter.get('/:groupId/templates', async (req, res) => {
   const groupId = requireUuid(req.params.groupId, 'group id');
   await assertGroupMember(groupId, req.user!.id);

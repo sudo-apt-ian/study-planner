@@ -85,6 +85,22 @@ export function useGroupQuizzes(groupId: string | undefined) {
   });
 }
 
+export function useReplayQuiz(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (quizId: string) => {
+      const res = await apiFetch<{ quiz: GroupQuiz }>(
+        `/groups/${groupId}/quizzes/${quizId}/replay`,
+        { method: 'POST' },
+      );
+      return res;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: groupKeys.quizzes(groupId) });
+    },
+  });
+}
+
 export function useQuizState(groupId: string, quizId: string, enabled = true) {
   return useQuery({
     queryKey: groupKeys.quiz(groupId, quizId),

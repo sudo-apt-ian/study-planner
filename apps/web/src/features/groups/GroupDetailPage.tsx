@@ -17,6 +17,7 @@ import {
   useGroupQuizzes,
   useGroupTemplates,
   useLeaveGroup,
+  useReplayQuiz,
   useUseTemplate,
 } from './groupsApi';
 import { CustomQuizBuilder } from './CustomQuizBuilder';
@@ -100,6 +101,7 @@ export function GroupDetailPage() {
   const quizzesQuery = useGroupQuizzes(groupId);
   const decksQuery = useDecks();
   const createQuiz = useCreateQuiz(groupId ?? '');
+  const replayQuiz = useReplayQuiz(groupId ?? '');
   const leaveGroup = useLeaveGroup(groupId ?? '');
   const [selectedQuizId, setSelectedQuizId] = useState<string | null>(null);
   const [selectedDeckId, setSelectedDeckId] = useState('');
@@ -470,19 +472,39 @@ export function GroupDetailPage() {
                         {quiz.status === 'lobby' ? 'Open lobby' : 'Open quiz'}
                       </button>
                       {quiz.status === 'finished' && quiz.createdBy === group?.you ? (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedQuizId(quiz.id)}
-                          className="rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
-                        >
-                          View results
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedQuizId(quiz.id)}
+                            className="rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
+                          >
+                            View results
+                          </button>
+                          <button
+                            type="button"
+                            disabled={replayQuiz.isPending}
+                            onClick={() =>
+                              replayQuiz.mutate(quiz.id, {
+                                onSuccess: (data) => setSelectedQuizId(data.quiz.id),
+                              })
+                            }
+                            className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                          >
+                            {replayQuiz.isPending ? 'Creating…' : 'Create again'}
+                          </button>
+                        </>
                       ) : null}
                     </div>
                   </li>
                 ))}
               </ul>
             )}
+
+            {replayQuiz.error ? (
+              <p role="alert" className="mt-3 text-sm text-[var(--color-danger)]">
+                {replayQuiz.error.message}
+              </p>
+            ) : null}
           </section>
 
           <section aria-labelledby="templates-heading" className="mt-8">

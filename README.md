@@ -224,6 +224,7 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `GET` / `POST` | `/api/groups/:id/quizzes` | List quizzes (with participant count/top score) / create a deck or custom quiz with quiz settings (lobby) |
 | `GET` | `/api/groups/:id/quizzes/:quizId` | Quiz state: current question, my answer, results, leaderboard |
 | `GET` | `/api/groups/:id/quizzes/:quizId/results` | Finished-quiz per-question/per-player results (group members) |
+| `POST` | `/api/groups/:id/quizzes/:quizId/replay` | Create a lobby replay of a finished quiz (host only) |
 | `POST` | `/api/groups/:id/quizzes/:quizId/template` | Save a quiz snapshot as a template |
 | `GET` | `/api/groups/:id/templates` | List my templates |
 | `POST` | `/api/groups/:id/templates/:templateId/use` | Create a lobby quiz from a template |
@@ -698,6 +699,8 @@ results dashboard for a finished quiz.
 - The host sees a **View results** action on finished quizzes; non-hosts see
   **Open quiz** for the review/leaderboard. The results dashboard remains
   host-only.
+- **Create again** (host-only, finished quizzes) copies the questions and
+  settings into a new lobby titled “{quiz} (again)” and opens it.
 - Template use from history is deferred; the existing template flow still works
   from a finished quiz.
 
@@ -712,8 +715,9 @@ results dashboard for a finished quiz.
 
 - `typecheck`, `build`, and 44 tests pass.
 - Manual QA: create/finish two quizzes, filter to **Finished**, confirm player
-  count/top score/date, host sees **View results**, non-host does not, and
-  **Open quiz** still reaches review/leaderboard.
+  count/top score/date, host sees **View results** and **Create again**, and
+  **Create again** opens a lobby with the same questions/settings. Non-hosts
+  cannot create a replay, and replaying a non-finished quiz returns 409.
 - No live database in this environment; add fixtures/integration coverage before
   shipping.
 
