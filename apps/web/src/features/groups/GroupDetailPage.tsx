@@ -110,10 +110,18 @@ export function GroupDetailPage() {
   const [creationMode, setCreationMode] = useState<'deck' | 'custom'>('deck');
   const templatesQuery = useGroupTemplates(groupId);
   const navigate = useNavigate();
+  const [leaderboardScope, setLeaderboardScope] = useState<'weekly' | 'all-time'>(
+    'weekly',
+  );
 
   const group = groupQuery.data;
   const quizzes = quizzesQuery.data ?? [];
   const decks = decksQuery.data ?? [];
+  const leaderboard = group
+    ? leaderboardScope === 'weekly'
+      ? group.weeklyLeaderboard
+      : group.allTimeLeaderboard
+    : [];
   const usableDecks = decks.filter((deck) => deck.totalCards >= questionCount);
   const activeDeckId = selectedDeckId || usableDecks[0]?.id || '';
 
@@ -519,19 +527,47 @@ export function GroupDetailPage() {
           </section>
 
           <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
-            <h2 className="text-sm font-semibold text-[var(--color-ink)]">
-              This week
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[var(--color-ink)]">
+                Leaderboard
+              </h2>
+              <div className="inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
+                <button
+                  type="button"
+                  onClick={() => setLeaderboardScope('weekly')}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                    leaderboardScope === 'weekly'
+                      ? 'bg-[var(--color-surface-elevated)] text-[var(--color-ink)]'
+                      : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
+                  } cursor-pointer`}
+                >
+                  This week
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLeaderboardScope('all-time')}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                    leaderboardScope === 'all-time'
+                      ? 'bg-[var(--color-surface-elevated)] text-[var(--color-ink)]'
+                      : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
+                  } cursor-pointer`}
+                >
+                  All time
+                </button>
+              </div>
+            </div>
             <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
-              Points from finished quizzes in the last 7 days.
+              {leaderboardScope === 'weekly'
+                ? 'Points from finished quizzes in the last 7 days.'
+                : 'All-time points from every finished quiz.'}
             </p>
-            {group.weeklyLeaderboard.length === 0 ? (
+            {leaderboard.length === 0 ? (
               <p className="mt-3 text-sm text-[var(--color-ink-muted)]">
                 No completed quizzes yet.
               </p>
             ) : (
               <ol className="mt-3 space-y-2">
-                {group.weeklyLeaderboard.slice(0, 10).map((entry, index) => (
+                {leaderboard.slice(0, 10).map((entry, index) => (
                   <li
                     key={entry.userId}
                     className="flex items-center justify-between gap-2 text-sm"

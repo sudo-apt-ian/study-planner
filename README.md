@@ -220,7 +220,7 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `GET` / `POST` | `/api/reviews/queue`, `/api/reviews` | *(Milestone D)* Fetch due queue / record SM-2 review |
 | `GET` / `POST` | `/api/groups` | List my groups / create a group (returns invite code) |
 | `POST` | `/api/groups/join` | Join a group with an invite code |
-| `GET` / `DELETE` | `/api/groups/:id` | Group detail + members / leave (ownership transfers if the host leaves) |
+| `GET` / `DELETE` | `/api/groups/:id` | Group detail + members / leave, including weekly and all-time leaderboards (ownership transfers if the host leaves) |
 | `GET` / `POST` | `/api/groups/:id/quizzes` | List quizzes / create a deck or custom quiz with quiz settings (lobby) |
 | `GET` | `/api/groups/:id/quizzes/:quizId` | Quiz state: current question, my answer, results, leaderboard |
 | `GET` | `/api/groups/:id/quizzes/:quizId/results` | Finished-quiz per-question/per-player results (group members) |
@@ -596,8 +596,9 @@ required. Live two-account notification/leaderboard QA pending.
 - A notifications bell in the app shell polls every 30 seconds. Starting a quiz
   notifies other group members, and joining a group notifies existing members.
   Users can mark notifications read or mark all read.
-- The group page shows a **This week** leaderboard: points from finished quizzes
-  in the last 7 days, with completed-quiz counts.
+- The group page shows a **Leaderboard** with a **This week** / **All time**
+  toggle: points from finished quizzes in the last 7 days, and all-time points
+  from every finished quiz, with completed-quiz counts.
 - Finished quizzes have a **Share results** button that copies a one-line
   summary (leader, score, player count).
 

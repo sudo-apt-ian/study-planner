@@ -435,10 +435,35 @@ async function getGroupDetail(groupId: string, userId: string): Promise<GroupDet
     [groupId],
   );
 
+  const { rows: allTimeRows } = await query<WeeklyLeaderboardRow>(
+    `SELECT u.id AS user_id,
+            u.name AS user_name,
+            COUNT(DISTINCT qs.id)::int AS quizzes_completed,
+            COALESCE(SUM(qa.points), 0)::int AS points
+     FROM quiz_answers qa
+     JOIN quiz_questions qq ON qq.id = qa.question_id
+     JOIN quiz_sessions qs ON qs.id = qq.quiz_session_id
+     JOIN group_members gm
+       ON gm.group_id = qs.group_id AND gm.user_id = qa.user_id
+     JOIN users u ON u.id = qa.user_id
+     WHERE qs.group_id = $1
+       AND qs.status = 'finished'
+     GROUP BY u.id, u.name
+     ORDER BY points DESC, quizzes_completed DESC, u.name ASC
+     LIMIT 20`,
+    [groupId],
+  );
+
   return {
     group: mapGroup(group),
     members: rows.map(mapMember),
     weeklyLeaderboard: weeklyRows.map((row) => ({
+      userId: row.user_id,
+      userName: row.user_name,
+      points: row.points,
+      quizzesCompleted: row.quizzes_completed,
+    })),
+    allTimeLeaderboard: allTimeRows.map((row) => ({
       userId: row.user_id,
       userName: row.user_name,
       points: row.points,

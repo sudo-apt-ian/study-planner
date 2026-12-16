@@ -72,7 +72,7 @@ point the state includes `correctAnswer` and the current round's answers.
 | --- | --- | --- |
 | GET / POST | `/api/groups` | List my groups / create one |
 | POST | `/api/groups/join` | Join by invite code |
-| GET / DELETE | `/api/groups/:id` | Detail/members / leave |
+| GET / DELETE | `/api/groups/:id` | Detail/members / leave, including weekly and all-time leaderboards |
 | GET / POST | `/api/groups/:id/quizzes` | List / create deck or custom quiz with settings (lobby) |
 | GET | `/api/groups/:id/quizzes/:quizId` | Pollable state |
 | GET | `/api/groups/:id/quizzes/:quizId/results` | Finished-quiz per-question/per-player results (group members) |

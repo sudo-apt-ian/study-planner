@@ -20,6 +20,7 @@ export interface GroupDetail {
   group: Group;
   members: GroupMember[];
   weeklyLeaderboard: WeeklyLeaderboardEntry[];
+  allTimeLeaderboard: WeeklyLeaderboardEntry[];
 }
 
 export interface GroupSummary {
