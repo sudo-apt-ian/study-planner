@@ -49,3 +49,5 @@ app.use('/api/groups', groupsRouter);
 
   return app;
 }
+
+export default createApp();
