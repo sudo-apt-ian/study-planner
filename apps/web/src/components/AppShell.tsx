@@ -129,9 +129,18 @@ export function AppShell() {
                 onClick={() => setAccountMenuOpen((v) => !v)}
                 aria-label="Account menu"
                 aria-expanded={accountMenuOpen}
-                className="flex h-11 w-11 items-center justify-center rounded-lg bg-[var(--color-accent-soft)] text-xs font-bold text-[var(--color-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-lg bg-[var(--color-accent-soft)] text-xs font-bold text-[var(--color-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
               >
-                {getInitials(user.name)}
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  getInitials(user.name)
+                )}
               </button>
 
               {accountMenuOpen && (
@@ -273,8 +282,17 @@ export function AppShell() {
           {user && (
             <div className="space-y-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-xs font-bold text-[var(--color-accent)]">
-                  {getInitials(user.name)}
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--color-accent-soft)] text-xs font-bold text-[var(--color-accent)]">
+                  {user.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.name}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    getInitials(user.name)
+                  )}
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-[var(--color-ink)]">

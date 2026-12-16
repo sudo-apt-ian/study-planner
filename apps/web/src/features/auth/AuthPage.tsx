@@ -1,9 +1,43 @@
+import { useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff, Moon, Sun } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { KwadernoLogo } from '@/components/KwadernoLogo';
 import { useTheme } from '@/components/ThemeProvider';
-import { ApiClientError } from '@/lib/api';
+import { apiFetch, ApiClientError } from '@/lib/api';
 import { useAuth } from './AuthProvider';
+
+const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
+
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  google_cancelled: 'Google sign-in was cancelled.',
+  google_invalid_state: 'Sign-in session expired. Please try continuing with Google again.',
+  google_unverified_email: 'Your Google account email must be verified to sign in.',
+  google_not_configured: 'Google sign-in is not configured on this server yet.',
+  google_failed: 'Could not complete Google sign-in. Please try again.',
+};
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3a7.17 7.17 0 0 1-10.67-3.77H1.39v3.09A12 12 0 0 0 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.39 14.32A7.22 7.22 0 0 1 5.01 12c0-.81.14-1.6.38-2.32V6.59H1.39a12 12 0 0 0 0 10.82l4-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.39 6.59l4 3.09A7.16 7.16 0 0 1 12 4.75z"
+      />
+    </svg>
+  );
+}
 
 export function AuthPage() {
   const { login, register } = useAuth();
@@ -15,6 +49,24 @@ export function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const providersQuery = useQuery({
+    queryKey: ['auth', 'providers'],
+    queryFn: () => apiFetch<{ google: boolean }>('/auth/providers'),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const authError = params.get('authError');
+    if (authError) {
+      setError(OAUTH_ERROR_MESSAGES[authError] ?? 'Could not complete sign-in. Please try again.');
+      params.delete('authError');
+      const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+      window.history.replaceState({}, '', nextUrl);
+    }
+  }, []);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -56,6 +108,8 @@ export function AuthPage() {
     }
   }
 
+  const googleEnabled = providersQuery.data?.google === true;
+
   return (
     <div className="relative min-h-screen flex items-center justify-center px-4 py-12 bg-[var(--color-surface)]">
       <button
@@ -90,6 +144,26 @@ export function AuthPage() {
               : 'Create an account to start building your personal study decks.'}
           </p>
         </div>
+
+        {googleEnabled && (
+          <div className="space-y-4">
+            <a
+              href={`${API_BASE}/auth/google`}
+              className="flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+            >
+              <GoogleMark />
+              Continue with Google
+            </a>
+
+            <div className="relative flex items-center" aria-hidden="true">
+              <div className="flex-1 border-t border-[var(--color-border)]" />
+              <span className="px-3 text-xs text-[var(--color-ink-muted)]">
+                or continue with email
+              </span>
+              <div className="flex-1 border-t border-[var(--color-border)]" />
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {mode === 'register' && (

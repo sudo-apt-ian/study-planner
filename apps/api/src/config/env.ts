@@ -1,12 +1,25 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+const optionalString = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().min(1).optional(),
+);
+
+const optionalUrl = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().url().optional(),
+);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
-  DATABASE_URL: z.string().min(1).optional(),
+  DATABASE_URL: optionalString,
   JWT_SECRET: z.string().min(16).default('dev-only-secret-change-in-production'),
+  GOOGLE_CLIENT_ID: optionalString,
+  GOOGLE_CLIENT_SECRET: optionalString,
+  GOOGLE_REDIRECT_URI: optionalUrl,
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -31,4 +44,5 @@ export const env = {
   ...parsed.data,
   ALLOWED_ORIGINS: [...new Set(configuredOrigins)],
   IS_SERVERLESS: process.env.VERCEL === '1',
+  GOOGLE_OAUTH_ENABLED: Boolean(parsed.data.GOOGLE_CLIENT_ID && parsed.data.GOOGLE_CLIENT_SECRET),
 };
