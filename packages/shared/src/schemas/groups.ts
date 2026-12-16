@@ -73,8 +73,11 @@ export const createQuizSchema = z
     { message: 'Provide a deck or custom questions', path: ['deckId'] },
   )
   .refine(
-    (data) => !data.deckId || !data.customQuestions,
-    { message: 'Use either a deck or custom questions, not both', path: ['customQuestions'] },
+    (data) => !data.deckId || !data.customQuestions || data.questionCount !== undefined,
+    {
+      message: 'Mixed deck + custom quizzes need a total question count',
+      path: ['questionCount'],
+    },
   );
 
 export const createTemplateSchema = z.object({

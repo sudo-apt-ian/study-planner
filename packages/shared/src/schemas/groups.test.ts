@@ -31,12 +31,21 @@ describe('createQuizSchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects a deck and custom questions together', () => {
+  it('rejects a deck and custom questions without a total question count', () => {
     const result = createQuizSchema.safeParse({
       deckId: '123e4567-e89b-12d3-a456-426614174000',
       customQuestions: [question],
     });
     expect(result.success).toBe(false);
+  });
+
+  it('accepts a mixed deck + custom quiz with a total count', () => {
+    const result = createQuizSchema.safeParse({
+      deckId: '123e4567-e89b-12d3-a456-426614174000',
+      customQuestions: [question],
+      questionCount: 8,
+    });
+    expect(result.success).toBe(true);
   });
 
   it('normalizes defaults and clamps the timer', () => {

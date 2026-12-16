@@ -1028,14 +1028,35 @@ groupsRouter.post(
     const settings = normalizeQuizSettings(
       req.body.settings as Partial<QuizSettings> | undefined,
     );
-    const requestedCount = customQuestions?.length ?? req.body.questionCount ?? 5;
+    const hasDeck = Boolean(deckId);
+    const hasCustom = Boolean(customQuestions?.length);
+    const customCount = customQuestions?.length ?? 0;
+    const requestedCount = hasDeck
+      ? (req.body.questionCount ?? (hasCustom ? customCount : 5))
+      : (customCount || req.body.questionCount || 5);
+    const deckCount = hasDeck ? requestedCount - customCount : 0;
+
+    if (hasDeck && hasCustom && deckCount < 1) {
+      throw new AppError(
+        400,
+        'INVALID_QUIZ',
+        'Mixed quizzes need at least one deck question',
+      );
+    }
+    if (hasDeck && hasCustom && (req.body.questionCount ?? customCount) < customCount) {
+      throw new AppError(
+        400,
+        'INVALID_QUIZ',
+        'Mixed quiz total cannot be smaller than the custom question count',
+      );
+    }
 
     let questions: NewQuizQuestion[];
     let deckName: string | null = null;
-    let sessionDeckId: string | null = deckId ?? null;
+    let sessionDeckId: string | null = null;
 
-    if (customQuestions && customQuestions.length > 0) {
-      questions = customQuestions.map((question, index) => ({
+    if (hasCustom) {
+      questions = customQuestions!.map((question, index) => ({
         index,
         prompt: question.prompt,
         correctAnswer: question.options[question.correctOption]!,
@@ -1045,6 +1066,10 @@ groupsRouter.post(
         sourceType: 'custom',
       }));
     } else {
+      questions = [];
+    }
+
+    if (hasDeck) {
       if (!deckId) {
         throw new AppError(
           400,
@@ -1066,11 +1091,11 @@ groupsRouter.post(
         'SELECT id, front, back FROM cards WHERE deck_id = $1 ORDER BY random()',
         [deckId],
       );
-      if (cardRows.length < requestedCount) {
+      if (cardRows.length < deckCount) {
         throw new AppError(
           400,
           'DECK_TOO_SMALL',
-          `This deck has ${cardRows.length} cards; it needs at least ${requestedCount} for this quiz`,
+          `This deck has ${cardRows.length} cards; it needs at least ${deckCount} for this quiz`,
         );
       }
 
@@ -1091,28 +1116,42 @@ groupsRouter.post(
         );
       }
 
-      const selectedCards = shuffle(cardRows).slice(0, requestedCount);
-      questions = selectedCards.map((card, index) => {
-        const distractors = shuffle(pool.filter((back) => back !== card.back))
-          .slice(0, 3)
-          .map((back) => back);
-        const options = shuffle([card.back, ...distractors]);
-        return {
-          index,
-          prompt: card.front,
-          correctAnswer: card.back,
-          options,
-          correctOption: options.indexOf(card.back),
-          cardId: card.id,
-          sourceType: 'card' as const,
-        };
-      });
+      const selectedCards = shuffle(cardRows).slice(0, deckCount);
+      questions.push(
+        ...selectedCards.map((card, index) => {
+          const distractors = shuffle(pool.filter((back) => back !== card.back))
+            .slice(0, 3)
+            .map((back) => back);
+          const options = shuffle([card.back, ...distractors]);
+          return {
+            index,
+            prompt: card.front,
+            correctAnswer: card.back,
+            options,
+            correctOption: options.indexOf(card.back),
+            cardId: card.id,
+            sourceType: 'card' as const,
+          };
+        }),
+      );
       deckName = deck.name;
+      if (!hasCustom) sessionDeckId = deckId;
+    }
+
+    if (questions.length === 0) {
+      throw new AppError(400, 'INVALID_QUIZ', 'Provide a deck or custom questions');
     }
 
     questions = applyQuizSettings(questions, settings);
+    questions = questions.map((question, index) => ({ ...question, index }));
 
-    const title = req.body.title?.trim() || (deckId ? `${deckName} quiz` : 'Custom quiz');
+    const title =
+      req.body.title?.trim() ||
+      (hasDeck
+        ? hasCustom
+          ? `${deckName} + custom quiz`
+          : `${deckName} quiz`
+        : 'Custom quiz');
     const finalQuestionCount = questions.length;
 
     const created = await withTransaction(async (client) => {

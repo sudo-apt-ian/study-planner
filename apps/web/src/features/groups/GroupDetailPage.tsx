@@ -109,7 +109,11 @@ export function GroupDetailPage() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [questionCount, setQuestionCount] = useState(5);
   const [settings, setSettings] = useState<QuizSettings>(defaultQuizSettings);
-  const [creationMode, setCreationMode] = useState<'deck' | 'custom'>('deck');
+  const [creationMode, setCreationMode] = useState<
+    'deck' | 'custom' | 'mixed'
+  >('deck');
+  const [mixedDeckId, setMixedDeckId] = useState('');
+  const [mixedDeckCount, setMixedDeckCount] = useState(5);
   const templatesQuery = useGroupTemplates(groupId);
   const navigate = useNavigate();
   const [leaderboardScope, setLeaderboardScope] = useState<'weekly' | 'all-time'>(
@@ -131,6 +135,9 @@ export function GroupDetailPage() {
     (quiz) => quizFilter === 'all' || quiz.status === quizFilter,
   );
   const usableDecks = decks.filter((deck) => deck.totalCards >= questionCount);
+  const usableMixedDecks = decks.filter(
+    (deck) => deck.totalCards >= mixedDeckCount,
+  );
   const activeDeckId = selectedDeckId || usableDecks[0]?.id || '';
 
   if (selectedQuizId && groupId) {
@@ -269,7 +276,9 @@ export function GroupDetailPage() {
             <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
               {creationMode === 'custom'
                 ? 'Write your own questions. Everyone in the group gets the same multiple-choice questions, and points are awarded for correct answers and speed.'
-                : 'Pick one of your decks. Everyone in the group gets the same multiple-choice questions, and points are awarded for correct answers and speed.'}
+                : creationMode === 'mixed'
+                  ? 'Combine your own questions with cards from a deck. Add custom questions first, then choose how many deck cards to include.'
+                  : 'Pick one of your decks. Everyone in the group gets the same multiple-choice questions, and points are awarded for correct answers and speed.'}
             </p>
             <div className="mt-4 inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
               <button
@@ -294,6 +303,17 @@ export function GroupDetailPage() {
               >
                 Custom questions
               </button>
+              <button
+                type="button"
+                onClick={() => setCreationMode('mixed')}
+                className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
+                  creationMode === 'mixed'
+                    ? 'bg-[var(--color-surface-elevated)] text-[var(--color-ink)]'
+                    : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
+                } cursor-pointer`}
+              >
+                Deck + custom
+              </button>
             </div>
 
             <QuizSettingsForm settings={settings} onChange={setSettings} />
@@ -302,6 +322,18 @@ export function GroupDetailPage() {
               <CustomQuizBuilder
                 groupId={groupId ?? ''}
                 settings={settings}
+                onCreated={(quizId) => setSelectedQuizId(quizId)}
+              />
+            ) : creationMode === 'mixed' ? (
+              <CustomQuizBuilder
+                groupId={groupId ?? ''}
+                settings={settings}
+                mixed
+                decks={usableMixedDecks}
+                deckId={mixedDeckId}
+                deckCount={mixedDeckCount}
+                onDeckChange={setMixedDeckId}
+                onDeckCountChange={setMixedDeckCount}
                 onCreated={(quizId) => setSelectedQuizId(quizId)}
               />
             ) : (

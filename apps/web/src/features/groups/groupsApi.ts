@@ -136,15 +136,22 @@ export function useQuizResults(
   });
 }
 
+export interface CreateQuizInput {
+  deckId?: string;
+  customQuestions?: Array<{
+    prompt: string;
+    options: string[];
+    correctOption: number;
+  }>;
+  questionCount?: number;
+  title?: string;
+  settings?: QuizSettings;
+}
+
 export function useCreateQuiz(groupId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: {
-      deckId: string;
-      questionCount: number;
-      title?: string;
-      settings?: QuizSettings;
-    }) =>
+    mutationFn: (input: CreateQuizInput) =>
       apiFetch<{ quiz: GroupQuiz }>(`/groups/${groupId}/quizzes`, {
         method: 'POST',
         body: JSON.stringify(input),
@@ -168,7 +175,21 @@ export interface CustomQuizInput {
 export function useCreateCustomQuiz(groupId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: CustomQuizInput) =>
+    mutationFn: (input: CreateQuizInput) =>
+      apiFetch<{ quiz: GroupQuiz }>(`/groups/${groupId}/quizzes`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: groupKeys.quizzes(groupId) });
+    },
+  });
+}
+
+export function useCreateMixedQuiz(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateQuizInput) =>
       apiFetch<{ quiz: GroupQuiz }>(`/groups/${groupId}/quizzes`, {
         method: 'POST',
         body: JSON.stringify(input),

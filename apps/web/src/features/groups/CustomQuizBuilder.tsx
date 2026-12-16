@@ -1,8 +1,8 @@
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import type { QuizSettings } from '@study-planner/shared';
-import type { CustomQuizInput } from './groupsApi';
-import { useCreateCustomQuiz } from './groupsApi';
+import type { DeckWithCounts, QuizSettings } from '@study-planner/shared';
+import type { CreateQuizInput } from './groupsApi';
+import { useCreateCustomQuiz, useCreateMixedQuiz } from './groupsApi';
 
 interface CustomQuestion {
   prompt: string;
@@ -14,6 +14,12 @@ interface CustomQuizBuilderProps {
   groupId: string;
   settings: QuizSettings;
   onCreated: (quizId: string) => void;
+  mixed?: boolean;
+  decks?: DeckWithCounts[];
+  deckId?: string;
+  deckCount?: number;
+  onDeckChange?: (deckId: string) => void;
+  onDeckCountChange?: (count: number) => void;
 }
 
 function emptyQuestion(): CustomQuestion {
@@ -28,8 +34,16 @@ export function CustomQuizBuilder({
   groupId,
   settings,
   onCreated,
+  mixed = false,
+  decks = [],
+  deckId = '',
+  deckCount = 5,
+  onDeckChange,
+  onDeckCountChange,
 }: CustomQuizBuilderProps) {
-  const createQuiz = useCreateCustomQuiz(groupId);
+  const mixedQuiz = useCreateMixedQuiz(groupId);
+  const customQuiz = useCreateCustomQuiz(groupId);
+  const createQuiz = mixed ? mixedQuiz : customQuiz;
   const [questions, setQuestions] = useState<CustomQuestion[]>([emptyQuestion()]);
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -68,10 +82,26 @@ export function CustomQuizBuilder({
       return;
     }
 
-    const input: CustomQuizInput = {
-      customQuestions: trimmed,
-      settings,
-    };
+    if (mixed) {
+      if (!deckId || deckCount < 1) {
+        setValidationError('Choose a deck and at least one deck question.');
+        return;
+      }
+      if (trimmed.length + deckCount > 20) {
+        setValidationError('A mixed quiz can have at most 20 questions.');
+        return;
+      }
+    }
+
+    const input: CreateQuizInput =
+      mixed
+        ? {
+            deckId,
+            customQuestions: trimmed,
+            questionCount: trimmed.length + deckCount,
+            settings,
+          }
+        : { customQuestions: trimmed, settings };
     createQuiz.mutate(input, {
       onSuccess: (data) => onCreated(data.quiz.id),
     });
@@ -88,6 +118,52 @@ export function CustomQuizBuilder({
           {questions.length}/20
         </span>
       </div>
+
+      {mixed && decks.length === 0 ? (
+        <p className="text-sm text-[var(--color-danger)]">
+          Create a deck before making a mixed quiz.
+        </p>
+      ) : null}
+
+      {mixed ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_160px]">
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-[var(--color-ink)]">
+              Deck questions
+            </span>
+            <select
+              value={deckId}
+              onChange={(event) => onDeckChange?.(event.target.value)}
+              disabled={decks.length === 0}
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <option value="">Choose a deck</option>
+              {decks.map((deck) => (
+                <option key={deck.id} value={deck.id}>
+                  {deck.name} ({deck.totalCards} cards)
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-[var(--color-ink)]">
+              From deck
+            </span>
+            <select
+              value={deckCount}
+              onChange={(event) => onDeckCountChange?.(Number(event.target.value))}
+              disabled={decks.length === 0}
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {[1, 2, 3, 4, 5].map((count) => (
+                <option key={count} value={count}>
+                  {count}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : null}
 
       <div className="space-y-3">
         {questions.map((question, questionIndex) => (
@@ -187,7 +263,7 @@ export function CustomQuizBuilder({
           ) : (
             <Plus className="h-4 w-4" aria-hidden="true" />
           )}
-          Create custom quiz
+          Create {mixed ? 'mixed' : 'custom'} quiz
         </button>
       </div>
 
