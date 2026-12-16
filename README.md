@@ -342,7 +342,7 @@ Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 | P4 | Mixed deck + custom quizzes and a shared/host question bank | Implemented (API/UI) | Custom + deck mixing and a host-owned group bank with bank-only quizzes |
 | P5 | SSE/WebSockets or reduced polling | Implemented (reduced polling); SSE deferred | Polling stops when the tab is hidden; 2s/3s active/lobby cadence |
 | P6 | Email/push notifications | Planned | In-app bell only today |
-| P7 | Achievements, streaks, or weekly challenges | Implemented (weekly challenge + weekly streaks); achievement rules planned | Weekly/all-time leader card, leader badges, and consecutive-week streaks; a gap resets the streak |
+| P7 | Achievements, streaks, or weekly challenges | Implemented (weekly challenge, streaks, quiz achievements); more achievement rules planned | Weekly/all-time leader card, badges, week streaks, and perfect/winner/cleanup quiz badges |
 | P8 | Dark mode, offline-first review, goals/reminders, markdown flashcards, deck sharing | Backlog | Unrelated/small improvements |
 
 Recommended order: finish P0 first, then P6–P7 as the next feature batch.
@@ -493,7 +493,7 @@ template/question bank, instead of relying only on cards.
 
 **Verification**
 
-- `typecheck`, `build`, and 55 tests pass; the new schema tests cover
+- `typecheck`, `build`, and 58 tests pass; the new schema tests cover
   custom-only input, duplicate options, mixed deck+custom rejection without a
   total count, mixed acceptance with a count, bank-only and bank+deck rejection,
   bank-question input, and deck+custom settings.
@@ -558,7 +558,7 @@ mode.
 
 **Verification**
 
-- `typecheck`, `build`, and 55 tests pass; the new tests cover settings
+- `typecheck`, `build`, and 58 tests pass; the new tests cover settings
   defaults/null timers, the 600-second clamp, settings with custom quizzes,
   mixed deck+custom input, and team splitting/scoring.
 - Migration `005_quiz_modes.sql` adds `quiz_sessions.settings` and
@@ -609,7 +609,7 @@ presence, and updates closer to real-time.
 
 **Verification**
 
-- `typecheck`, `build`, and 55 tests pass.
+- `typecheck`, `build`, and 58 tests pass.
 - Migration `006_ready_presence.sql` adds `quiz_ready_states` and
   `group_members.last_seen_at`.
 - Live two-account ready/start/presence QA is pending against a real
@@ -652,7 +652,7 @@ required. Live two-account notification/leaderboard QA pending.
 
 **Verification**
 
-- `typecheck`, `build`, and 55 tests pass.
+- `typecheck`, `build`, and 58 tests pass.
 - Migration `007_notifications.sql` adds the `notifications` table and unread index.
 - Live two-account invite/notification/leaderboard/share QA is pending against a
   real Postgres/Supabase database; see `docs/VERIFICATION.md`.
@@ -690,7 +690,7 @@ Live two-account results/export QA pending.
 
 **Verification**
 
-- `typecheck`, `build`, and 55 tests pass; the new shared tests cover question
+- `typecheck`, `build`, and 58 tests pass; the new shared tests cover question
   aggregation/players and unanswered questions.
 - No new migration is required for the results endpoint.
 - Live two-account results/export QA is pending against a real Postgres/Supabase
@@ -736,7 +736,7 @@ results dashboard for a finished quiz.
 
 **Verification**
 
-- `typecheck`, `build`, and 55 tests pass.
+- `typecheck`, `build`, and 58 tests pass.
 - Manual QA: create/finish two quizzes, filter to **Finished**, confirm player
   count/top score/date, host sees **View results** and **Create again**, and
   **Create again** opens a lobby with the same questions/settings. Non-hosts

@@ -1,6 +1,7 @@
 import { FileJson, FileSpreadsheet } from 'lucide-react';
 import { useState } from 'react';
 import type { QuizResults } from '@study-planner/shared';
+import { getQuizAchievements } from '@study-planner/shared';
 
 interface QuizResultsDashboardProps {
   results: QuizResults;
@@ -183,17 +184,39 @@ export function QuizResultsDashboard({ results }: QuizResultsDashboardProps) {
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--color-border)]">
-            {results.players.map((player) => (
-              <tr key={player.userId}>
-                <td className="py-3 pr-3 font-medium text-[var(--color-ink)]">
-                  {player.userName}
-                </td>
+            {results.players.map((player, index) => {
+              const achievements = getQuizAchievements({
+                correctCount: player.correct,
+                totalQuestions: results.summary.questionCount,
+                answeredCount: player.answers,
+                rank: index + 1,
+                participantCount: results.summary.participantCount,
+              });
+              return (
+                <tr key={player.userId}>
+                  <td className="py-3 pr-3 font-medium text-[var(--color-ink)]">
+                    {player.userName}
+                    {achievements.length > 0 ? (
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {achievements.map((achievement) => (
+                          <span
+                            key={achievement.id}
+                            className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-accent)]"
+                            title={achievement.description}
+                          >
+                            {achievement.label}
+                          </span>
+                        ))}
+                      </span>
+                    ) : null}
+                  </td>
                 <td className="py-3 pr-3">{player.answers}</td>
                 <td className="py-3 pr-3">{player.correct}</td>
                 <td className="py-3 pr-3">{player.points}</td>
                 <td className="py-3">{player.averageResponseMs}</td>
-              </tr>
-            ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
