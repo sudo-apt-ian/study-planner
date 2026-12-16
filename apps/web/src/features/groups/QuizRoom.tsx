@@ -177,7 +177,6 @@ export function QuizRoom({
   const readyCount = state.members.filter((member) => member.ready).length;
   const allMembersReady =
     state.members.length > 0 && state.members.every((member) => member.ready);
-  const waitingForReady = Math.max(0, state.members.length - readyCount);
   const teams = state.quiz.settings.teamsEnabled
     ? buildQuizTeams(
         state.members,
@@ -294,8 +293,7 @@ export function QuizRoom({
               </h2>
               <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
                 {readyCount} of {state.members.length} member
-                {state.members.length === 1 ? '' : 's'} ready. The host can start
-                when everyone is ready.
+                {state.members.length === 1 ? '' : 's'} ready. The host can start anytime.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -303,15 +301,17 @@ export function QuizRoom({
                 <button
                   type="button"
                   onClick={handleStart}
-                  disabled={startQuiz.isPending || !allMembersReady}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                  disabled={startQuiz.isPending}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                 >
                   {startQuiz.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : (
                     <Play className="h-4 w-4" aria-hidden="true" />
                   )}
-                  {allMembersReady ? 'Start quiz' : `Waiting for ${waitingForReady} ready`}
+                  {allMembersReady
+                    ? 'Start quiz'
+                    : `Start quiz (${readyCount}/${state.members.length} ready)`}
                 </button>
               ) : (
                 <span className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm text-[var(--color-ink-muted)]">
@@ -396,15 +396,22 @@ export function QuizRoom({
 
             <div className="mt-5 grid gap-3">
               {question.options.map((option, optionIndex) => {
-                const isCorrectOption =
-                  showReveal && state.correctAnswer === option;
                 const isSelected = myAnswer?.selectedOption === optionIndex;
+                const isCorrectOption =
+                  (showReveal && state.correctAnswer === option) ||
+                  (isSelected && myAnswer?.isCorrect === true);
+                const isWrongSelected =
+                  isSelected &&
+                  ((showReveal && state.correctAnswer !== option) || myAnswer?.isCorrect === false);
                 let classes =
                   'flex w-full items-center gap-3 rounded-xl border p-4 text-left text-sm font-medium transition cursor-pointer disabled:cursor-not-allowed';
                 if (isCorrectOption) {
                   classes += ' border-emerald-400 bg-emerald-50 text-emerald-900';
-                } else if (isSelected) {
+                } else if (isWrongSelected) {
                   classes += ' border-red-300 bg-red-50 text-red-900';
+                } else if (isSelected) {
+                  classes +=
+                    ' border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-ink)]';
                 } else {
                   classes +=
                     ' border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-accent)]';
@@ -427,7 +434,7 @@ export function QuizRoom({
                     {isCorrectOption ? (
                       <Check className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
                     ) : null}
-                    {isSelected && !isCorrectOption ? (
+                    {isWrongSelected ? (
                       <X className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
                     ) : null}
                   </button>

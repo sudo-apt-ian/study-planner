@@ -11,18 +11,93 @@
   --color-accent-hover: #14533f;
   --color-accent-soft: #e6f3ee;
   --color-focus-amber: #c97a1a;
+  --color-focus-amber-soft: #fdf3e4;
+  --color-focus-amber-border: #f1d3a8;
   --color-danger: #c43d32;
+  --color-danger-soft: #fdf0ee;
+  --color-danger-border: #f4c8c3;
+  --color-info: #1d4ed8;
+  --color-info-soft: #eff6ff;
+  --color-info-border: #bfdbfe;
+
+  --heat-0: #f2f0ea;
+  --heat-1: #cfe5da;
+  --heat-2: #9cc7b3;
+  --heat-3: #5fa186;
+  --heat-4: #1b6b52;
 
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --color-surface: #141513;
+  --color-surface-elevated: #1c1e1b;
+  --color-surface-subtle: #252824;
+  --color-border: #30342f;
+  --color-ink: #f3f2ed;
+  --color-ink-muted: #a3a69e;
+  --color-accent: #34a882;
+  --color-accent-hover: #2a8f6e;
+  --color-accent-soft: #17332a;
+  --color-focus-amber: #e59a3c;
+  --color-focus-amber-soft: #332514;
+  --color-focus-amber-border: #593e1e;
+  --color-danger: #eb6c63;
+  --color-danger-soft: #351b1a;
+  --color-danger-border: #5c2c29;
+  --color-info: #60a5fa;
+  --color-info-soft: #17253d;
+  --color-info-border: #26416b;
+
+  --heat-0: #252824;
+  --heat-1: #1c3d32;
+  --heat-2: #225c49;
+  --heat-3: #2a8165;
+  --heat-4: #34a882;
+
+  color-scheme: dark;
 }
 
 body {
   font-family: var(--font-sans);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  caret-color: var(--color-accent);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+::selection {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.font-serif-display {
+  font-family: var(--font-serif);
+  letter-spacing: -0.015em;
 }
 
 .font-mono-tabular {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* Tactile index-card flip transition with reduced-motion fallback */
+.card-flip-inner {
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-flip-inner {
+    transition: none;
+  }
+}
+
+/* Subtle custom scrollbars for horizontal containers */
+.scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
 }

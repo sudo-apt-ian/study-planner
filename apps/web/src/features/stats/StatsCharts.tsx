@@ -1,15 +1,16 @@
 import type { DailyActivity, HeatmapDay } from '@study-planner/shared';
+import { useState } from 'react';
 
 const CHART_WIDTH = 720;
 const CHART_HEIGHT = 240;
-const PADDING = { top: 16, right: 12, bottom: 34, left: 42 };
+const PADDING = { top: 18, right: 16, bottom: 38, left: 44 };
 
-const HEATMAP_LEVELS = [
-  'bg-[var(--color-surface-subtle)]',
-  'bg-[#cfe5da]',
-  'bg-[#9cc7b3]',
-  'bg-[#5fa186]',
-  'bg-[var(--color-accent)]',
+const HEATMAP_LEVEL_VARS = [
+  'var(--heat-0)',
+  'var(--heat-1)',
+  'var(--heat-2)',
+  'var(--heat-3)',
+  'var(--heat-4)',
 ];
 
 export function formatDateLabel(dateString: string, options: { year?: boolean } = {}): string {
@@ -22,24 +23,44 @@ export function formatDateLabel(dateString: string, options: { year?: boolean } 
   }).format(date);
 }
 
+function getUniqueTicks(max: number): number[] {
+  const raw = [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(max * t));
+  return [...new Set(raw)];
+}
+
 export function ReviewsBarChart({ data }: { data: DailyActivity[] }) {
+  const [activeDay, setActiveDay] = useState<DailyActivity | null>(null);
   const plotWidth = CHART_WIDTH - PADDING.left - PADDING.right;
   const plotHeight = CHART_HEIGHT - PADDING.top - PADDING.bottom;
   const chartBottom = PADDING.top + plotHeight;
   const max = Math.max(...data.map((day) => day.reviews), 1);
+  const ticks = getUniqueTicks(max);
   const band = plotWidth / data.length;
-  const barWidth = Math.max(6, Math.min(20, band * 0.55));
+  const barWidth = Math.max(8, Math.min(22, band * 0.58));
 
   return (
     <div>
-      <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-[var(--color-ink-muted)]">
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-[var(--color-accent)]" aria-hidden="true" />
-          Good/Easy
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-[#e5e2d9]" aria-hidden="true" />
-          Other reviews
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-ink-muted)]">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="flex items-center gap-1.5">
+            <span
+              className="h-2.5 w-2.5 rounded-[2px] bg-[var(--color-accent)]"
+              aria-hidden="true"
+            />
+            Good/Easy
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span
+              className="h-2.5 w-2.5 rounded-[2px] bg-[var(--color-border)]"
+              aria-hidden="true"
+            />
+            Hard/Again
+          </span>
+        </div>
+        <span className="font-mono-tabular text-[11px] text-[var(--color-ink)]">
+          {activeDay
+            ? `${formatDateLabel(activeDay.date)}: ${activeDay.reviews} reviews (${activeDay.goodEasy} Good/Easy)`
+            : 'Tap or hover a bar for details'}
         </span>
       </div>
 
@@ -48,12 +69,12 @@ export function ReviewsBarChart({ data }: { data: DailyActivity[] }) {
         role="img"
         aria-label={`Reviews per day for the last ${data.length} days`}
         className="h-auto w-full"
+        onMouseLeave={() => setActiveDay(null)}
       >
-        {[0, 0.25, 0.5, 0.75, 1].map((tick) => {
-          const value = Math.round(max * tick);
+        {ticks.map((value) => {
           const y = chartBottom - (value / max) * plotHeight;
           return (
-            <g key={tick}>
+            <g key={value}>
               <line
                 x1={PADDING.left}
                 x2={CHART_WIDTH - PADDING.right}
@@ -64,9 +85,9 @@ export function ReviewsBarChart({ data }: { data: DailyActivity[] }) {
               />
               <text
                 x={PADDING.left - 8}
-                y={y + 3}
+                y={y + 4}
                 textAnchor="end"
-                fontSize={10}
+                fontSize={12}
                 fill="var(--color-ink-muted)"
               >
                 {value}
@@ -89,18 +110,29 @@ export function ReviewsBarChart({ data }: { data: DailyActivity[] }) {
           const totalHeight = (day.reviews / max) * plotHeight;
           const goodHeight = (day.goodEasy / max) * plotHeight;
           const restHeight = Math.max(0, totalHeight - goodHeight);
+          const isSelected = activeDay?.date === day.date;
 
           return (
-            <g key={day.date}>
-              <title>
-                {`${formatDateLabel(day.date, { year: true })}: ${day.reviews} reviews, ${day.goodEasy} Good/Easy, ${day.focusMinutes} min focused`}
-              </title>
+            <g
+              key={day.date}
+              onMouseEnter={() => setActiveDay(day)}
+              onClick={() => setActiveDay(day)}
+              className="cursor-pointer"
+            >
+              <rect
+                x={PADDING.left + index * band}
+                y={PADDING.top}
+                width={band}
+                height={plotHeight}
+                fill={isSelected ? 'var(--color-surface-subtle)' : 'transparent'}
+                opacity={isSelected ? 0.5 : 0}
+              />
               <rect
                 x={x}
                 y={chartBottom - totalHeight}
                 width={barWidth}
                 height={restHeight}
-                fill="#e5e2d9"
+                fill="var(--color-border)"
                 rx={2}
               />
               <rect
@@ -115,18 +147,22 @@ export function ReviewsBarChart({ data }: { data: DailyActivity[] }) {
           );
         })}
 
-        {data.map((day, index) => (
-          <text
-            key={`label-${day.date}`}
-            x={PADDING.left + index * band + band / 2}
-            y={CHART_HEIGHT - 10}
-            textAnchor="middle"
-            fontSize={10}
-            fill="var(--color-ink-muted)"
-          >
-            {formatDateLabel(day.date)}
-          </text>
-        ))}
+        {data.map((day, index) => {
+          const showLabel = index % 2 === 0 || index === data.length - 1;
+          if (!showLabel) return null;
+          return (
+            <text
+              key={`label-${day.date}`}
+              x={PADDING.left + index * band + band / 2}
+              y={CHART_HEIGHT - 10}
+              textAnchor="middle"
+              fontSize={12}
+              fill="var(--color-ink-muted)"
+            >
+              {formatDateLabel(day.date)}
+            </text>
+          );
+        })}
       </svg>
     </div>
   );
@@ -139,6 +175,7 @@ export function AccuracyChart({
   data: DailyActivity[];
   overallAccuracy: number;
 }) {
+  const [activePoint, setActivePoint] = useState<{ date: string; accuracy: number } | null>(null);
   const plotWidth = CHART_WIDTH - PADDING.left - PADDING.right;
   const plotHeight = CHART_HEIGHT - PADDING.top - PADDING.bottom;
   const chartBottom = PADDING.top + plotHeight;
@@ -157,13 +194,15 @@ export function AccuracyChart({
 
   if (points.length === 0) {
     return (
-      <div className="flex h-60 items-center justify-center rounded-xl border border-dashed border-[var(--color-border)] text-sm text-[var(--color-ink-muted)]">
+      <div className="flex h-52 items-center justify-center rounded-xl border border-dashed border-[var(--color-border)] text-sm text-[var(--color-ink-muted)]">
         No reviews in the last 14 days yet.
       </div>
     );
   }
 
-  const linePath = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ');
+  const linePath = points
+    .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`)
+    .join(' ');
   const areaPath =
     points.length > 1
       ? `${linePath} L ${points[points.length - 1]!.x} ${chartBottom} L ${points[0]!.x} ${chartBottom} Z`
@@ -171,11 +210,27 @@ export function AccuracyChart({
 
   return (
     <div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-ink-muted)]">
+        <span className="flex items-center gap-1.5">
+          <span
+            className="inline-block w-4 border-t-2 border-dashed border-[var(--color-focus-amber)]"
+            aria-hidden="true"
+          />
+          Overall avg ({overallAccuracy}%)
+        </span>
+        <span className="font-mono-tabular text-[11px] text-[var(--color-ink)]">
+          {activePoint
+            ? `${formatDateLabel(activePoint.date)}: ${activePoint.accuracy.toFixed(0)}% Good/Easy`
+            : 'Tap or hover a point for details'}
+        </span>
+      </div>
+
       <svg
         viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
         role="img"
         aria-label={`Accuracy trend over the last ${data.length} days, overall ${overallAccuracy}%`}
         className="h-auto w-full"
+        onMouseLeave={() => setActivePoint(null)}
       >
         <defs>
           <linearGradient id="accuracy-area" x1="0" x2="0" y1="0" y2="1">
@@ -198,9 +253,9 @@ export function AccuracyChart({
               />
               <text
                 x={PADDING.left - 8}
-                y={y + 3}
+                y={y + 4}
                 textAnchor="end"
-                fontSize={10}
+                fontSize={12}
                 fill="var(--color-ink-muted)"
               >
                 {value}%
@@ -224,19 +279,10 @@ export function AccuracyChart({
           d={linePath}
           fill="none"
           stroke="var(--color-accent)"
-          strokeWidth={2}
+          strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-
-        {points.map((point) => (
-          <g key={point.date}>
-            <circle cx={point.x} cy={point.y} r={3} fill="var(--color-surface-elevated)" stroke="var(--color-accent)" strokeWidth={2} />
-            <title>
-              {`${formatDateLabel(point.date, { year: true })}: ${point.accuracy.toFixed(1)}% Good/Easy`}
-            </title>
-          </g>
-        ))}
 
         <line
           x1={PADDING.left}
@@ -244,28 +290,53 @@ export function AccuracyChart({
           y1={chartBottom - (overallAccuracy / 100) * plotHeight}
           y2={chartBottom - (overallAccuracy / 100) * plotHeight}
           stroke="var(--color-focus-amber)"
-          strokeWidth={1}
-          strokeDasharray="4 4"
+          strokeWidth={1.5}
+          strokeDasharray="5 4"
         />
 
-        {data.map((day, index) => (
-          <text
-            key={`label-${day.date}`}
-            x={PADDING.left + ((index + 0.5) / data.length) * plotWidth}
-            y={CHART_HEIGHT - 10}
-            textAnchor="middle"
-            fontSize={10}
-            fill="var(--color-ink-muted)"
+        {points.map((point) => (
+          <g
+            key={point.date}
+            onMouseEnter={() => setActivePoint({ date: point.date, accuracy: point.accuracy })}
+            onClick={() => setActivePoint({ date: point.date, accuracy: point.accuracy })}
+            className="cursor-pointer"
           >
-            {formatDateLabel(day.date)}
-          </text>
+            <circle cx={point.x} cy={point.y} r={12} fill="transparent" />
+            <circle
+              cx={point.x}
+              cy={point.y}
+              r={activePoint?.date === point.date ? 5 : 3.5}
+              fill="var(--color-surface-elevated)"
+              stroke="var(--color-accent)"
+              strokeWidth={2}
+            />
+          </g>
         ))}
+
+        {data.map((day, index) => {
+          const showLabel = index % 2 === 0 || index === data.length - 1;
+          if (!showLabel) return null;
+          return (
+            <text
+              key={`label-${day.date}`}
+              x={PADDING.left + ((index + 0.5) / data.length) * plotWidth}
+              y={CHART_HEIGHT - 10}
+              textAnchor="middle"
+              fontSize={12}
+              fill="var(--color-ink-muted)"
+            >
+              {formatDateLabel(day.date)}
+            </text>
+          );
+        })}
       </svg>
     </div>
   );
 }
 
 export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
+  const [selectedDay, setSelectedDay] = useState<HeatmapDay | null>(null);
+
   if (data.length === 0) {
     return (
       <p className="py-10 text-center text-sm text-[var(--color-ink-muted)]">
@@ -292,11 +363,11 @@ export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
 
   return (
     <div>
-      <div className="overflow-x-auto pb-1">
+      <div className="scrollbar-subtle overflow-x-auto pb-2">
         <div
           role="img"
           aria-label="Activity heatmap for the last 365 days"
-          className="flex min-w-[620px] gap-[3px]"
+          className="flex min-w-[680px] gap-[3px]"
         >
           {weeks.map((week, weekIndex) => (
             <div key={weekIndex} className="flex flex-col gap-[3px]">
@@ -305,19 +376,26 @@ export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
                   return (
                     <span
                       key={`empty-${weekIndex}-${rowIndex}`}
-                      className="h-[11px] w-[11px] rounded-[2px] bg-[var(--color-surface-subtle)]"
+                      className="h-[11px] w-[11px] rounded-[2px]"
+                      style={{ backgroundColor: 'var(--heat-0)' }}
                     />
                   );
                 }
 
                 const score = day.reviews * 2 + Math.floor(day.focusMinutes / 10);
-                const level = score === 0 ? 0 : score <= 2 ? 1 : score <= 4 ? 2 : score <= 7 ? 3 : 4;
+                const level =
+                  score === 0 ? 0 : score <= 2 ? 1 : score <= 4 ? 2 : score <= 7 ? 3 : 4;
 
                 return (
-                  <span
+                  <button
                     key={day.date}
+                    type="button"
+                    onClick={() => setSelectedDay(day)}
+                    onMouseEnter={() => setSelectedDay(day)}
                     title={`${formatDateLabel(day.date, { year: true })}: ${day.reviews} reviews, ${day.focusMinutes} min focused`}
-                    className={`h-[11px] w-[11px] rounded-[2px] ${HEATMAP_LEVELS[level] ?? HEATMAP_LEVELS[0]}`}
+                    aria-label={`${formatDateLabel(day.date, { year: true })}: ${day.reviews} reviews, ${day.focusMinutes} minutes focused`}
+                    className="h-[11px] w-[11px] rounded-[2px] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-ink)]"
+                    style={{ backgroundColor: HEATMAP_LEVEL_VARS[level] ?? 'var(--heat-0)' }}
                   />
                 );
               })}
@@ -326,12 +404,23 @@ export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
         </div>
       </div>
 
-      <div className="mt-3 flex items-center justify-end gap-1.5 text-xs text-[var(--color-ink-muted)]">
-        <span>Less</span>
-        {HEATMAP_LEVELS.map((levelClass, level) => (
-          <span key={level} className={`h-2.5 w-2.5 rounded-[2px] ${levelClass}`} />
-        ))}
-        <span>More</span>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-ink-muted)]">
+        <span className="font-mono-tabular">
+          {selectedDay
+            ? `${formatDateLabel(selectedDay.date, { year: true })}: ${selectedDay.reviews} reviews · ${selectedDay.focusMinutes}m focused`
+            : 'Select a square to inspect daily activity'}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <span>Less</span>
+          {HEATMAP_LEVEL_VARS.map((colorVar, level) => (
+            <span
+              key={level}
+              className="h-2.5 w-2.5 rounded-[2px]"
+              style={{ backgroundColor: colorVar }}
+            />
+          ))}
+          <span>More</span>
+        </div>
       </div>
     </div>
   );

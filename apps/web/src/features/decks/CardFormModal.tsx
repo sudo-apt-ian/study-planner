@@ -1,13 +1,18 @@
 import type { Card } from '@study-planner/shared';
-import { X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Modal } from '@/components/Modal';
 import { ApiClientError } from '@/lib/api';
 
 interface CardFormModalProps {
   deckId: string;
   initial?: Card | null;
   onClose: () => void;
-  onSubmit: (data: { deckId: string; front: string; back: string; tags: string[] }) => Promise<unknown>;
+  onSubmit: (data: {
+    deckId: string;
+    front: string;
+    back: string;
+    tags: string[];
+  }) => Promise<unknown>;
 }
 
 export function CardFormModal({ deckId, initial, onClose, onSubmit }: CardFormModalProps) {
@@ -16,6 +21,7 @@ export function CardFormModal({ deckId, initial, onClose, onSubmit }: CardFormMo
   const [tagsText, setTagsText] = useState(initial?.tags.join(', ') ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const frontInputRef = useRef<HTMLTextAreaElement>(null);
 
   const parsedTags = [
     ...new Set(
@@ -26,10 +32,9 @@ export function CardFormModal({ deckId, initial, onClose, onSubmit }: CardFormMo
     ),
   ];
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function saveCard(keepOpen: boolean) {
     if (!front.trim() || !back.trim()) {
-      setError('Both front and back are required');
+      setError('Both front and back are required.');
       return;
     }
     setSaving(true);
@@ -41,117 +46,132 @@ export function CardFormModal({ deckId, initial, onClose, onSubmit }: CardFormMo
         back: back.trim(),
         tags: parsedTags,
       });
-      onClose();
+      if (keepOpen && !initial) {
+        setFront('');
+        setBack('');
+        frontInputRef.current?.focus();
+      } else {
+        onClose();
+      }
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Failed to save card');
+      setError(err instanceof ApiClientError ? err.message : 'Failed to save card.');
     } finally {
       setSaving(false);
     }
   }
 
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    void saveCard(false);
+  }
+
+  function handleKeyDown(e: KeyboardEvent<HTMLFormElement>) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      void saveCard(false);
+    }
+  }
+
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="card-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+    <Modal
+      title={initial ? 'Edit flashcard' : 'New flashcard'}
+      subtitle="Tip: Press Ctrl+Enter (Cmd+Enter) to save quickly."
+      titleId="card-modal-title"
+      maxWidthClass="max-w-lg"
+      onClose={onClose}
     >
-      <div className="w-full max-w-lg rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6 shadow-xl space-y-5">
-        <div className="flex items-center justify-between">
-          <h2 id="card-modal-title" className="text-lg font-semibold text-[var(--color-ink)]">
-            {initial ? 'Edit flashcard' : 'New flashcard'}
-          </h2>
+      <form onSubmit={handleSubmit} onKeyDown={handleKeyDown} className="space-y-4">
+        <div className="space-y-1.5">
+          <label htmlFor="card-front" className="block text-sm font-medium text-[var(--color-ink)]">
+            Front (Prompt / Question)
+          </label>
+          <textarea
+            ref={frontInputRef}
+            id="card-front"
+            required
+            rows={3}
+            value={front}
+            onChange={(e) => setFront(e.target.value)}
+            placeholder="What is the time complexity of binary search?"
+            className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2.5 text-sm text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="card-back" className="block text-sm font-medium text-[var(--color-ink)]">
+            Back (Answer)
+          </label>
+          <textarea
+            id="card-back"
+            required
+            rows={3}
+            value={back}
+            onChange={(e) => setBack(e.target.value)}
+            placeholder="O(log n) — halves the search space each iteration."
+            className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2.5 text-sm text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="card-tags" className="block text-sm font-medium text-[var(--color-ink)]">
+            Tags{' '}
+            <span className="font-normal text-[var(--color-ink-muted)]">(comma-separated)</span>
+          </label>
+          <input
+            id="card-tags"
+            type="text"
+            value={tagsText}
+            onChange={(e) => setTagsText(e.target.value)}
+            placeholder="algorithms, big-o, interview"
+            className="min-h-[44px] w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-sm text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+          />
+          {parsedTags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {parsedTags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-md bg-[var(--color-surface-subtle)] px-2 py-0.5 text-xs text-[var(--color-ink-muted)]"
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {error && (
+          <p role="alert" className="text-sm text-[var(--color-danger)]">
+            {error}
+          </p>
+        )}
+
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
-            className="rounded-lg p-1.5 text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
+            className="min-h-[44px] rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-medium text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            Cancel
           </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="card-front" className="block text-sm font-medium text-[var(--color-ink)]">
-              Front (Prompt / Question)
-            </label>
-            <textarea
-              id="card-front"
-              required
-              rows={3}
-              value={front}
-              onChange={(e) => setFront(e.target.value)}
-              placeholder="What is the time complexity of binary search?"
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="card-back" className="block text-sm font-medium text-[var(--color-ink)]">
-              Back (Answer)
-            </label>
-            <textarea
-              id="card-back"
-              required
-              rows={3}
-              value={back}
-              onChange={(e) => setBack(e.target.value)}
-              placeholder="O(log n) — halves the search space each iteration."
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="card-tags" className="block text-sm font-medium text-[var(--color-ink)]">
-              Tags <span className="text-[var(--color-ink-muted)] font-normal">(comma-separated)</span>
-            </label>
-            <input
-              id="card-tags"
-              type="text"
-              value={tagsText}
-              onChange={(e) => setTagsText(e.target.value)}
-              placeholder="algorithms, big-o, interview"
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
-            />
-            {parsedTags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {parsedTags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-md bg-[var(--color-surface-subtle)] px-2 py-0.5 text-xs text-[var(--color-ink-muted)]"
-                  >
-                    #{tag}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {error && (
-            <p role="alert" className="text-sm text-[var(--color-danger)]">
-              {error}
-            </p>
-          )}
-
-          <div className="flex justify-end gap-2 pt-2">
+          {!initial && (
             <button
               type="button"
-              onClick={onClose}
-              className="rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-medium text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
               disabled={saving}
-              className="rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-60 cursor-pointer"
+              onClick={() => void saveCard(true)}
+              className="min-h-[44px] rounded-lg border border-[var(--color-accent)]/30 bg-[var(--color-accent-soft)] px-4 py-2 text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent)] hover:text-white disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
             >
-              {saving ? 'Saving...' : initial ? 'Save changes' : 'Add card'}
+              Save &amp; add another
             </button>
-          </div>
-        </form>
-      </div>
-    </div>
+          )}
+          <button
+            type="submit"
+            disabled={saving}
+            className="min-h-[44px] rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+          >
+            {saving ? 'Saving...' : initial ? 'Save changes' : 'Add card'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

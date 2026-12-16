@@ -1,4 +1,6 @@
+import type { DueForecastDay, StatsOverview } from '@study-planner/shared';
 import {
+  ArrowRight,
   BookOpen,
   CalendarDays,
   Clock,
@@ -6,14 +8,14 @@ import {
   Layers,
   type LucideIcon,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useStatsOverview } from './statsApi';
 import {
-  ActivityHeatmap,
   AccuracyChart,
+  ActivityHeatmap,
   ReviewsBarChart,
   formatDateLabel,
 } from './StatsCharts';
-import type { DueForecastDay, StatsOverview } from '@study-planner/shared';
 
 function formatNumber(value: number): string {
   return new Intl.NumberFormat('en-US').format(value);
@@ -33,20 +35,44 @@ function SummaryCard({
   label,
   value,
   detail,
+  to,
 }: {
   icon: LucideIcon;
   label: string;
   value: string;
   detail: string;
+  to?: string;
 }) {
-  return (
-    <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--color-ink-muted)]">
-        <Icon className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
-        {label}
+  const content = (
+    <>
+      <div className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--color-ink-muted)]">
+        <span className="flex items-center gap-1.5 min-w-0">
+          <Icon className="h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
+          <span className="truncate">{label}</span>
+        </span>
+        {to && <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--color-accent)]" aria-hidden="true" />}
       </div>
-      <p className="mt-3 text-2xl font-semibold tracking-tight text-[var(--color-ink)]">{value}</p>
+      <p className="mt-3 font-mono-tabular text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
+        {value}
+      </p>
       <p className="mt-1 text-xs text-[var(--color-ink-muted)]">{detail}</p>
+    </>
+  );
+
+  if (to) {
+    return (
+      <Link
+        to={to}
+        className="block rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 sm:p-5 transition-colors hover:border-[var(--color-accent)]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+      >
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 sm:p-5">
+      {content}
     </div>
   );
 }
@@ -54,9 +80,9 @@ function SummaryCard({
 function RatingBreakdown({ reviews }: { reviews: StatsOverview['totals']['reviews'] }) {
   const total = reviews.total || 1;
   const items = [
-    { label: 'Good/Easy', count: reviews.goodEasy, className: 'bg-[var(--color-accent)]' },
-    { label: 'Hard', count: reviews.hard, className: 'bg-[#c97a1a]' },
-    { label: 'Again', count: reviews.again, className: 'bg-[var(--color-danger)]' },
+    { label: 'Good/Easy', count: reviews.goodEasy, colorVar: 'var(--color-accent)' },
+    { label: 'Hard', count: reviews.hard, colorVar: 'var(--color-focus-amber)' },
+    { label: 'Again', count: reviews.again, colorVar: 'var(--color-danger)' },
   ];
 
   return (
@@ -71,8 +97,11 @@ function RatingBreakdown({ reviews }: { reviews: StatsOverview['totals']['review
           </div>
           <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--color-surface-subtle)]">
             <div
-              className={`h-full rounded-full ${item.className}`}
-              style={{ width: `${(item.count / total) * 100}%` }}
+              className="h-full rounded-full"
+              style={{
+                width: `${(item.count / total) * 100}%`,
+                backgroundColor: item.colorVar,
+              }}
             />
           </div>
         </div>
@@ -129,7 +158,7 @@ function ForecastList({ forecast }: { forecast: DueForecastDay[] }) {
 function StatsSkeleton() {
   return (
     <div className="space-y-4" aria-hidden="true">
-      <div className="h-20 w-72 animate-pulse rounded-lg bg-[var(--color-surface-subtle)]" />
+      <div className="h-16 w-64 animate-pulse rounded-lg bg-[var(--color-surface-subtle)]" />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[1, 2, 3, 4].map((item) => (
           <div
@@ -147,16 +176,16 @@ function StatsError({ message, onRetry }: { message: string; onRetry: () => void
   return (
     <div
       role="alert"
-      className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center space-y-3"
+      className="rounded-2xl border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-8 text-center space-y-3"
     >
       <h2 className="text-lg font-semibold text-[var(--color-danger)]">Could not load stats</h2>
-      <p className="text-sm text-red-800/80">
-        {message || 'Check that the API and database are running.'}
+      <p className="text-sm text-[var(--color-ink-muted)]">
+        {message || 'Please check your connection and try again.'}
       </p>
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-lg bg-[var(--color-danger)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 cursor-pointer"
+        className="min-h-[44px] rounded-lg bg-[var(--color-danger)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 cursor-pointer"
       >
         Try again
       </button>
@@ -187,165 +216,192 @@ export function StatsPage() {
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-          Progress
-        </p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--color-ink)]">Stats</h1>
+        <h1 className="font-serif-display text-4xl text-[var(--color-ink)]">Progress &amp; Stats</h1>
         <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
           Review accuracy, focus time, streaks, and upcoming due cards. Updated{' '}
-          {new Date(stats.generatedAt).toLocaleString()}.
+          {new Date(stats.generatedAt).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+          .
         </p>
       </header>
 
-      {!hasAnyActivity && !hasCards && (
-        <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-5 py-6 text-sm text-[var(--color-ink-muted)]">
-          No activity yet. Create a deck and add cards, then review or study them and this page
-          will fill in.
-        </div>
-      )}
-
-      <section aria-label="Summary" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <SummaryCard
-          icon={BookOpen}
-          label="Reviews"
-          value={formatNumber(stats.totals.reviews.total)}
-          detail={`${stats.totals.reviews.accuracy}% Good/Easy`}
-        />
-        <SummaryCard
-          icon={Flame}
-          label="Current streak"
-          value={`${stats.streak.current}d`}
-          detail={`Longest ${stats.streak.longest}d`}
-        />
-        <SummaryCard
-          icon={Clock}
-          label="Focus time"
-          value={formatMinutes(stats.totals.focus.minutes)}
-          detail={`${stats.totals.focus.sessions} focus sessions`}
-        />
-        <SummaryCard
-          icon={Layers}
-          label="Due now"
-          value={String(stats.totals.cards.due)}
-          detail={`${stats.totals.cards.new} new · ${stats.totals.cards.learning} learning`}
-        />
-      </section>
-
-      <section
-        aria-label="Review charts"
-        className="grid grid-cols-1 gap-4 xl:grid-cols-2"
-      >
-        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-[var(--color-ink)]">Reviews per day</h2>
-              <p className="text-xs text-[var(--color-ink-muted)]">Last 14 days</p>
-            </div>
-            <span className="font-mono-tabular text-xs text-[var(--color-ink-muted)]">
-              {formatNumber(stats.totals.reviews.total)} total
-            </span>
-          </div>
-          <div className="mt-3">
-            <ReviewsBarChart data={stats.daily} />
+      {!hasAnyActivity && !hasCards ? (
+        <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-10 text-center space-y-4">
+          <h2 className="font-serif-display text-2xl text-[var(--color-ink)]">
+            Your study analytics will appear here
+          </h2>
+          <p className="mx-auto max-w-md text-sm text-[var(--color-ink-muted)]">
+            Create your first deck, review a few flashcards, or finish a Pomodoro session to unlock
+            daily charts, accuracy trends, streaks, and your 7-day forecast.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2.5">
+            <Link
+              to="/decks"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)]"
+            >
+              Go to Decks
+            </Link>
+            <Link
+              to="/pomodoro"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)]"
+            >
+              Start a Pomodoro
+            </Link>
           </div>
         </div>
-
-        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-[var(--color-ink)]">Accuracy trend</h2>
-              <p className="text-xs text-[var(--color-ink-muted)]">Good/Easy share of daily reviews</p>
-            </div>
-            <span className="rounded-full bg-[var(--color-accent-soft)] px-2 py-1 text-xs font-medium text-[var(--color-accent)]">
-              {stats.totals.reviews.accuracy}% overall
-            </span>
-          </div>
-          <div className="mt-3">
-            <AccuracyChart
-              data={stats.daily}
-              overallAccuracy={stats.totals.reviews.accuracy}
+      ) : (
+        <>
+          <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <SummaryCard
+              icon={BookOpen}
+              label="Reviews"
+              value={formatNumber(stats.totals.reviews.total)}
+              detail={`${stats.totals.reviews.accuracy}% Good/Easy`}
             />
-          </div>
-        </div>
-      </section>
+            <SummaryCard
+              icon={Flame}
+              label="Streak"
+              value={`${stats.streak.current}d`}
+              detail={`Longest ${stats.streak.longest}d`}
+            />
+            <SummaryCard
+              icon={Clock}
+              label="Focus time"
+              value={formatMinutes(stats.totals.focus.minutes)}
+              detail={`${stats.totals.focus.sessions} focus sessions`}
+            />
+            <SummaryCard
+              icon={Layers}
+              label="Due now"
+              value={String(stats.totals.cards.due)}
+              detail={`${stats.totals.cards.new} new · ${stats.totals.cards.learning} learning`}
+              to="/review"
+            />
+          </section>
 
-      <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-[var(--color-ink)]">Activity</h2>
-            <p className="text-xs text-[var(--color-ink-muted)]">
-              Last 365 days · reviews and focus time
-            </p>
-          </div>
-          <CalendarDays
-            className="hidden h-5 w-5 text-[var(--color-ink-muted)] sm:block"
-            aria-hidden="true"
-          />
-        </div>
-        <div className="mt-3">
-          <ActivityHeatmap data={stats.heatmap} />
-        </div>
-      </section>
+          <section aria-label="Review charts" className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold text-[var(--color-ink)]">
+                    Reviews per day
+                  </h2>
+                  <p className="text-xs text-[var(--color-ink-muted)]">Last 14 days</p>
+                </div>
+                <span className="whitespace-nowrap font-mono-tabular text-xs text-[var(--color-ink-muted)]">
+                  {formatNumber(stats.totals.reviews.total)} total
+                </span>
+              </div>
+              <div className="mt-3">
+                <ReviewsBarChart data={stats.daily} />
+              </div>
+            </div>
 
-      <section
-        aria-label="Forecast and review breakdown"
-        className="grid grid-cols-1 gap-4 xl:grid-cols-5"
-      >
-        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 xl:col-span-3">
-          <h2 className="text-base font-semibold text-[var(--color-ink)]">7-day due forecast</h2>
-          <p className="text-xs text-[var(--color-ink-muted)]">Cards becoming due</p>
-          <div className="mt-4">
-            <ForecastList forecast={stats.forecast} />
-          </div>
-        </div>
+            <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold text-[var(--color-ink)]">
+                    Accuracy trend
+                  </h2>
+                  <p className="text-xs text-[var(--color-ink-muted)]">
+                    Good/Easy share of daily reviews
+                  </p>
+                </div>
+                <span className="whitespace-nowrap shrink-0 rounded-full bg-[var(--color-accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--color-accent)]">
+                  {stats.totals.reviews.accuracy}% overall
+                </span>
+              </div>
+              <div className="mt-3">
+                <AccuracyChart
+                  data={stats.daily}
+                  overallAccuracy={stats.totals.reviews.accuracy}
+                />
+              </div>
+            </div>
+          </section>
 
-        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 xl:col-span-2">
-          <h2 className="text-base font-semibold text-[var(--color-ink)]">Review breakdown</h2>
-          <p className="text-xs text-[var(--color-ink-muted)]">All-time ratings</p>
-          <div className="mt-4">
-            <RatingBreakdown reviews={stats.totals.reviews} />
-          </div>
-        </div>
-      </section>
+          <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[var(--color-ink)]">Activity</h2>
+                <p className="text-xs text-[var(--color-ink-muted)]">
+                  Last 365 days · reviews and focus time
+                </p>
+              </div>
+              <CalendarDays
+                className="hidden h-5 w-5 text-[var(--color-ink-muted)] sm:block"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="mt-3">
+              <ActivityHeatmap data={stats.heatmap} />
+            </div>
+          </section>
 
-      <details className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
-        <summary className="cursor-pointer text-sm font-semibold text-[var(--color-ink)]">
-          Daily data (last 14 days)
-        </summary>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="text-left text-xs uppercase tracking-wider text-[var(--color-ink-muted)]">
-                <th className="py-2 pr-4 font-medium">Date</th>
-                <th className="py-2 pr-4 text-right font-medium">Reviews</th>
-                <th className="py-2 pr-4 text-right font-medium">Good/Easy</th>
-                <th className="py-2 text-right font-medium">Focus</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stats.daily.map((day) => (
-                <tr
-                  key={day.date}
-                  className="border-t border-[var(--color-border)]"
-                >
-                  <td className="py-2 pr-4 text-[var(--color-ink)]">
-                    {formatDateLabel(day.date, { year: true })}
-                  </td>
-                  <td className="py-2 pr-4 text-right font-mono-tabular text-[var(--color-ink-muted)]">
-                    {day.reviews}
-                  </td>
-                  <td className="py-2 pr-4 text-right font-mono-tabular text-[var(--color-ink-muted)]">
-                    {day.goodEasy}
-                  </td>
-                  <td className="py-2 text-right font-mono-tabular text-[var(--color-ink-muted)]">
-                    {day.focusMinutes}m
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
+          <section
+            aria-label="Forecast and review breakdown"
+            className="grid grid-cols-1 gap-4 xl:grid-cols-5"
+          >
+            <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 xl:col-span-3">
+              <h2 className="text-base font-semibold text-[var(--color-ink)]">
+                7-day due forecast
+              </h2>
+              <p className="text-xs text-[var(--color-ink-muted)]">Cards becoming due</p>
+              <div className="mt-4">
+                <ForecastList forecast={stats.forecast} />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 xl:col-span-2">
+              <h2 className="text-base font-semibold text-[var(--color-ink)]">
+                Review breakdown
+              </h2>
+              <p className="text-xs text-[var(--color-ink-muted)]">All-time ratings</p>
+              <div className="mt-4">
+                <RatingBreakdown reviews={stats.totals.reviews} />
+              </div>
+            </div>
+          </section>
+
+          <details className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+            <summary className="cursor-pointer text-sm font-semibold text-[var(--color-ink)]">
+              Daily data (last 14 days)
+            </summary>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="text-left text-xs uppercase tracking-wider text-[var(--color-ink-muted)]">
+                    <th className="py-2 pr-4 font-medium">Date</th>
+                    <th className="py-2 pr-4 text-right font-medium">Reviews</th>
+                    <th className="py-2 pr-4 text-right font-medium">Good/Easy</th>
+                    <th className="py-2 text-right font-medium">Focus</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stats.daily.map((day) => (
+                    <tr key={day.date} className="border-t border-[var(--color-border)]">
+                      <td className="whitespace-nowrap py-2 pr-4 text-[var(--color-ink)]">
+                        {formatDateLabel(day.date, { year: true })}
+                      </td>
+                      <td className="py-2 pr-4 text-right font-mono-tabular text-[var(--color-ink-muted)]">
+                        {day.reviews}
+                      </td>
+                      <td className="py-2 pr-4 text-right font-mono-tabular text-[var(--color-ink-muted)]">
+                        {day.goodEasy}
+                      </td>
+                      <td className="py-2 text-right font-mono-tabular text-[var(--color-ink-muted)]">
+                        {day.focusMinutes}m
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </>
+      )}
     </div>
   );
 }

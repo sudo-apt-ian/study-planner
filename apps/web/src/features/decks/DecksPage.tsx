@@ -4,12 +4,15 @@ import {
   Download,
   Edit3,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { useToast } from '@/components/ToastProvider';
 import { exportCardsToCsv } from '@/lib/csv';
 import { CardFormModal } from './CardFormModal';
 import { CsvImportModal } from './CsvImportModal';
@@ -26,7 +29,29 @@ import {
   useUpdateDeck,
 } from './decksApi';
 
+function formatCardSchedule(card: Card): { label: string; toneClass: string } {
+  if (card.repetitions === 0 && card.interval === 0) {
+    return {
+      label: 'New',
+      toneClass: 'bg-[var(--color-info-soft)] text-[var(--color-info)]',
+    };
+  }
+  const dueMs = new Date(card.dueDate).getTime();
+  const diffDays = Math.ceil((dueMs - Date.now()) / (1000 * 60 * 60 * 24));
+  if (diffDays <= 0) {
+    return {
+      label: 'Due now',
+      toneClass: 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]',
+    };
+  }
+  return {
+    label: `In ${diffDays}d`,
+    toneClass: 'bg-[var(--color-surface-subtle)] text-[var(--color-ink-muted)]',
+  };
+}
+
 export function DecksPage() {
+  const { toast } = useToast();
   const decksQuery = useDecks();
   const createDeck = useCreateDeck();
   const updateDeck = useUpdateDeck();
@@ -40,6 +65,7 @@ export function DecksPage() {
     open: false,
     deck: null,
   });
+  const [deckToDelete, setDeckToDelete] = useState<DeckWithCounts | null>(null);
   const [cardModal, setCardModal] = useState<{ open: boolean; card: Card | null }>({
     open: false,
     card: null,
@@ -52,6 +78,8 @@ export function DecksPage() {
     [decks, selectedDeckId],
   );
 
+  // Unfiltered deck cards keep all tag filter pills visible when a tag is active.
+  const allDeckCardsQuery = useCards({ deckId: activeDeck?.id });
   const cardsQuery = useCards({
     deckId: activeDeck?.id,
     tag: selectedTag ?? undefined,
@@ -63,15 +91,16 @@ export function DecksPage() {
   const bulkImport = useBulkImportCards();
 
   const cards = cardsQuery.data ?? [];
+  const tagSourceCards = allDeckCardsQuery.data ?? cards;
 
   const availableTags = useMemo(() => {
     const set = new Set<string>();
-    for (const c of cards) {
+    for (const c of tagSourceCards) {
       for (const t of c.tags) set.add(t);
     }
     if (selectedTag) set.add(selectedTag);
     return [...set].sort();
-  }, [cards, selectedTag]);
+  }, [tagSourceCards, selectedTag]);
 
   function handleExportCsv() {
     if (!activeDeck || cards.length === 0) return;
@@ -83,25 +112,55 @@ export function DecksPage() {
     a.download = `${activeDeck.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-cards.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    toast({ message: `Exported ${cards.length} card${cards.length === 1 ? '' : 's'} to CSV.` });
+  }
+
+  function handleDeleteCard(card: Card) {
+    deleteCard.mutate(card.id, {
+      onSuccess: () => {
+        toast({
+          message: 'Flashcard deleted.',
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              createCard.mutate(
+                {
+                  deckId: card.deckId,
+                  front: card.front,
+                  back: card.back,
+                  tags: card.tags,
+                },
+                {
+                  onSuccess: () => toast({ message: 'Flashcard restored.' }),
+                },
+              );
+            },
+          },
+        });
+      },
+      onError: () => {
+        toast({ tone: 'error', message: 'Could not delete card. Please try again.' });
+      },
+    });
   }
 
   return (
     <div className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-            Library
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
-            Decks & Flashcards
+          <h1 className="font-serif-display text-4xl text-[var(--color-ink)]">
+            Decks &amp; Flashcards
           </h1>
+          <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
+            Organize subjects, add cards, and launch spaced-repetition sessions.
+          </p>
         </div>
         <button
           type="button"
           onClick={() => setDeckModal({ open: true, deck: null })}
-          className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
         >
-          <Plus className="w-4 h-4" aria-hidden="true" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           New deck
         </button>
       </header>
@@ -116,104 +175,120 @@ export function DecksPage() {
           ))}
         </div>
       ) : decksQuery.isError ? (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-[var(--color-danger)]">
-          Failed to load decks. Verify the API and PostgreSQL connection are running.
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-4 text-sm text-[var(--color-danger)]"
+        >
+          <span>Could not load your decks right now. Please check your connection.</span>
+          <button
+            type="button"
+            onClick={() => void decksQuery.refetch()}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--color-danger)] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Retry
+          </button>
         </div>
       ) : decks.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-10 text-center space-y-3">
-          <h2 className="text-lg font-semibold text-[var(--color-ink)]">No study decks yet</h2>
+          <h2 className="font-serif-display text-2xl text-[var(--color-ink)]">
+            No study decks yet
+          </h2>
           <p className="text-sm text-[var(--color-ink-muted)] max-w-md mx-auto">
-            Create your first deck to start organizing flashcards and scheduling SM-2 spaced repetition reviews.
+            Create your first deck to start organizing flashcards and scheduling daily spaced
+            repetition reviews.
           </p>
           <button
             type="button"
             onClick={() => setDeckModal({ open: true, deck: null })}
-            className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Create your first deck
           </button>
         </div>
       ) : (
         <>
-          <section aria-label="Study decks" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <section
+            aria-label="Study decks"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+          >
             {decks.map((deck) => {
               const isSelected = activeDeck?.id === deck.id;
               return (
                 <article
                   key={deck.id}
-                  onClick={() => {
-                    setSelectedDeckId(deck.id);
-                    setSelectedTag(null);
-                  }}
-                  className={`group rounded-xl border bg-[var(--color-surface-elevated)] p-5 transition-all cursor-pointer ${
+                  className={`group flex flex-col justify-between rounded-xl border bg-[var(--color-surface-elevated)] p-5 transition-all ${
                     isSelected
                       ? 'border-[var(--color-accent)] ring-1 ring-[var(--color-accent)] shadow-sm'
                       : 'border-[var(--color-border)] hover:border-[var(--color-ink-muted)]/40'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="w-3 h-3 rounded-full shrink-0"
-                        style={{ backgroundColor: deck.color }}
-                        aria-hidden="true"
-                      />
-                      <h2 className="font-semibold text-[var(--color-ink)] truncate">{deck.name}</h2>
+                  <div>
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDeckId(deck.id);
+                          setSelectedTag(null);
+                        }}
+                        className="flex min-h-[40px] flex-1 items-center gap-2.5 min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] rounded-md cursor-pointer"
+                      >
+                        <span
+                          className="h-3 w-3 rounded-full shrink-0"
+                          style={{ backgroundColor: deck.color }}
+                          aria-hidden="true"
+                        />
+                        <span className="font-semibold text-[var(--color-ink)] truncate">
+                          {deck.name}
+                        </span>
+                      </button>
+
+                      <div className="flex items-center gap-1 opacity-100 md:opacity-70 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity shrink-0">
+                        <button
+                          type="button"
+                          aria-label={`Edit ${deck.name}`}
+                          onClick={() => setDeckModal({ open: true, deck })}
+                          className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                        >
+                          <Edit3 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${deck.name}`}
+                          onClick={() => setDeckToDelete(deck)}
+                          className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-danger)] cursor-pointer"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
 
-                    <div
-                      className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        aria-label={`Edit ${deck.name}`}
-                        onClick={() => setDeckModal({ open: true, deck })}
-                        className="rounded-md p-1.5 text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${deck.name}`}
-                        onClick={() => {
-                          if (window.confirm(`Delete "${deck.name}" and all its cards?`)) {
-                            deleteDeck.mutate(deck.id);
-                          }
-                        }}
-                        className="rounded-md p-1.5 text-[var(--color-ink-muted)] hover:text-[var(--color-danger)] hover:bg-red-50 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    {deck.description && (
+                      <p className="text-xs text-[var(--color-ink-muted)] line-clamp-2 mb-4">
+                        {deck.description}
+                      </p>
+                    )}
                   </div>
 
-                  {deck.description && (
-                    <p className="text-xs text-[var(--color-ink-muted)] line-clamp-2 mb-4">
-                      {deck.description}
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--color-border)]">
-                    <div className="flex items-center gap-2 text-xs font-mono-tabular">
-                      <span className="rounded-md bg-blue-50 text-blue-700 px-2 py-0.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--color-border)]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono-tabular">
+                      <span className="whitespace-nowrap rounded-md bg-[var(--color-info-soft)] text-[var(--color-info)] px-2 py-0.5">
                         {deck.newCount} new
                       </span>
-                      <span className="rounded-md bg-amber-50 text-amber-800 px-2 py-0.5">
+                      <span className="whitespace-nowrap rounded-md bg-[var(--color-focus-amber-soft)] text-[var(--color-focus-amber)] px-2 py-0.5">
                         {deck.learningCount} learning
                       </span>
-                      <span className="rounded-md bg-[var(--color-accent-soft)] text-[var(--color-accent)] px-2 py-0.5 font-semibold">
+                      <span className="whitespace-nowrap rounded-md bg-[var(--color-accent-soft)] text-[var(--color-accent)] px-2 py-0.5 font-semibold">
                         {deck.dueCount} due
                       </span>
                     </div>
 
                     <Link
                       to={`/review?deckId=${deck.id}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-accent)] hover:underline"
+                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                     >
-                      <BookOpen className="w-3.5 h-3.5" />
+                      <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                       Study
                     </Link>
                   </div>
@@ -225,7 +300,7 @@ export function DecksPage() {
           {activeDeck && (
             <section
               aria-label={`Cards in ${activeDeck.name}`}
-              className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6 space-y-5"
+              className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 sm:p-6 space-y-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -241,26 +316,26 @@ export function DecksPage() {
                   <button
                     type="button"
                     onClick={() => setCsvModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3.5 py-2 text-xs font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
                   >
-                    <Upload className="w-3.5 h-3.5" />
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                     Import CSV
                   </button>
                   <button
                     type="button"
                     disabled={cards.length === 0}
                     onClick={handleExportCsv}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3.5 py-2 text-xs font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     Export CSV
                   </button>
                   <button
                     type="button"
                     onClick={() => setCardModal({ open: true, card: null })}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-accent)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--color-accent)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--color-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     Add card
                   </button>
                 </div>
@@ -269,7 +344,7 @@ export function DecksPage() {
               <div className="flex flex-wrap items-center gap-3">
                 <div className="relative flex-1 min-w-[220px]">
                   <Search
-                    className="w-4 h-4 text-[var(--color-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2"
+                    className="h-4 w-4 text-[var(--color-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2"
                     aria-hidden="true"
                   />
                   <input
@@ -278,18 +353,22 @@ export function DecksPage() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search front or back text..."
                     aria-label="Search cards"
-                    className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+                    className="min-h-[44px] w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] pl-9 pr-3 py-2 text-sm text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                   />
                 </div>
 
                 {availableTags.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by tag">
+                  <div
+                    className="flex flex-wrap items-center gap-1.5"
+                    role="group"
+                    aria-label="Filter by tag"
+                  >
                     <button
                       type="button"
                       onClick={() => setSelectedTag(null)}
-                      className={`rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer ${
+                      className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
                         selectedTag === null
-                          ? 'bg-[var(--color-ink)] text-white'
+                          ? 'bg-[var(--color-ink)] text-[var(--color-surface)]'
                           : 'bg-[var(--color-surface-subtle)] text-[var(--color-ink-muted)]'
                       }`}
                     >
@@ -300,7 +379,7 @@ export function DecksPage() {
                         key={tag}
                         type="button"
                         onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
-                        className={`rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer ${
+                        className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
                           selectedTag === tag
                             ? 'bg-[var(--color-accent)] text-white'
                             : 'bg-[var(--color-surface-subtle)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
@@ -315,33 +394,54 @@ export function DecksPage() {
 
               {cardsQuery.isLoading ? (
                 <p className="text-sm text-[var(--color-ink-muted)]">Loading cards...</p>
+              ) : cardsQuery.isError ? (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-4 text-sm text-[var(--color-danger)]"
+                >
+                  <span>Could not load cards for this deck.</span>
+                  <button
+                    type="button"
+                    onClick={() => void cardsQuery.refetch()}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--color-danger)] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Retry
+                  </button>
+                </div>
               ) : cards.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-[var(--color-border)] p-8 text-center text-sm text-[var(--color-ink-muted)]">
                   No cards match your filters. Add a card or import a CSV to get started.
                 </div>
               ) : (
                 <ul className="divide-y divide-[var(--color-border)]">
-                  {cards.map((card) => (
-                    <li key={card.id} className="py-4 flex items-start justify-between gap-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 min-w-0">
-                        <div>
-                          <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-ink-muted)] mb-0.5">
-                            Front
-                          </p>
-                          <p className="text-sm text-[var(--color-ink)] whitespace-pre-wrap break-words">
-                            {card.front}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-ink-muted)] mb-0.5">
-                            Back
-                          </p>
-                          <p className="text-sm text-[var(--color-ink-muted)] whitespace-pre-wrap break-words">
-                            {card.back}
-                          </p>
-                        </div>
-                        {card.tags.length > 0 && (
-                          <div className="md:col-span-2 flex flex-wrap gap-1.5">
+                  {cards.map((card) => {
+                    const schedule = formatCardSchedule(card);
+                    return (
+                      <li key={card.id} className="py-4 flex items-start justify-between gap-3">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 min-w-0">
+                          <div>
+                            <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-ink-muted)] mb-0.5">
+                              Front
+                            </p>
+                            <p className="text-sm text-[var(--color-ink)] whitespace-pre-wrap break-words">
+                              {card.front}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-ink-muted)] mb-0.5">
+                              Back
+                            </p>
+                            <p className="text-sm text-[var(--color-ink-muted)] whitespace-pre-wrap break-words">
+                              {card.back}
+                            </p>
+                          </div>
+                          <div className="md:col-span-2 flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`rounded-md px-2 py-0.5 font-mono-tabular text-[11px] font-medium ${schedule.toneClass}`}
+                            >
+                              {schedule.label}
+                            </span>
                             {card.tags.map((tag) => (
                               <span
                                 key={tag}
@@ -351,29 +451,29 @@ export function DecksPage() {
                               </span>
                             ))}
                           </div>
-                        )}
-                      </div>
+                        </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          aria-label="Edit card"
-                          onClick={() => setCardModal({ open: true, card })}
-                          className="rounded-md p-1.5 text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Delete card"
-                          onClick={() => deleteCard.mutate(card.id)}
-                          className="rounded-md p-1.5 text-[var(--color-ink-muted)] hover:text-[var(--color-danger)] hover:bg-red-50 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </li>
-                  ))}
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            aria-label="Edit card"
+                            onClick={() => setCardModal({ open: true, card })}
+                            className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                          >
+                            <Edit3 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Delete card"
+                            onClick={() => handleDeleteCard(card)}
+                            className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-danger)] cursor-pointer"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>
@@ -385,11 +485,38 @@ export function DecksPage() {
         <DeckFormModal
           initial={deckModal.deck}
           onClose={() => setDeckModal({ open: false, deck: null })}
-          onSubmit={(data) =>
-            deckModal.deck
-              ? updateDeck.mutateAsync({ id: deckModal.deck.id, data })
-              : createDeck.mutateAsync(data)
-          }
+          onSubmit={async (data) => {
+            if (deckModal.deck) {
+              await updateDeck.mutateAsync({ id: deckModal.deck.id, data });
+              toast({ message: `Updated "${data.name}".` });
+            } else {
+              await createDeck.mutateAsync(data);
+              toast({ message: `Created deck "${data.name}".` });
+            }
+          }}
+        />
+      )}
+
+      {deckToDelete && (
+        <ConfirmDialog
+          title={`Delete "${deckToDelete.name}"?`}
+          description="This permanently deletes the deck and all of its flashcards. Your past Pomodoro focus time will be preserved."
+          confirmLabel="Delete deck"
+          pending={deleteDeck.isPending}
+          onCancel={() => setDeckToDelete(null)}
+          onConfirm={() => {
+            const name = deckToDelete.name;
+            deleteDeck.mutate(deckToDelete.id, {
+              onSuccess: () => {
+                setDeckToDelete(null);
+                toast({ message: `Deleted "${name}".` });
+              },
+              onError: () => {
+                setDeckToDelete(null);
+                toast({ tone: 'error', message: 'Could not delete deck. Please try again.' });
+              },
+            });
+          }}
         />
       )}
 
@@ -398,11 +525,15 @@ export function DecksPage() {
           deckId={activeDeck.id}
           initial={cardModal.card}
           onClose={() => setCardModal({ open: false, card: null })}
-          onSubmit={(data) =>
-            cardModal.card
-              ? updateCard.mutateAsync({ id: cardModal.card.id, data })
-              : createCard.mutateAsync(data)
-          }
+          onSubmit={async (data) => {
+            if (cardModal.card) {
+              await updateCard.mutateAsync({ id: cardModal.card.id, data });
+              toast({ message: 'Flashcard updated.' });
+            } else {
+              await createCard.mutateAsync(data);
+              toast({ message: 'Flashcard added.' });
+            }
+          }}
         />
       )}
 
@@ -410,9 +541,15 @@ export function DecksPage() {
         <CsvImportModal
           deckName={activeDeck.name}
           onClose={() => setCsvModalOpen(false)}
-          onImport={(importedCards) =>
-            bulkImport.mutateAsync({ deckId: activeDeck.id, cards: importedCards })
-          }
+          onImport={async (importedCards) => {
+            const res = await bulkImport.mutateAsync({
+              deckId: activeDeck.id,
+              cards: importedCards,
+            });
+            toast({
+              message: `Imported ${res.importedCount} card${res.importedCount === 1 ? '' : 's'}.`,
+            });
+          }}
         />
       )}
     </div>

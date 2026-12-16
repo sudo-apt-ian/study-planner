@@ -32,8 +32,6 @@ export function useSubmitReview() {
         body: JSON.stringify(input),
       }),
     onSuccess: (_result, variables) => {
-      // Remove the reviewed card so the session advances without a refetch.
-      // The server moves the card to its next due date, so it will not reappear.
       queryClient.setQueriesData<ReviewQueueResponse>(
         { queryKey: ['review-queue'] },
         (current) => {
@@ -44,6 +42,8 @@ export function useSubmitReview() {
           };
         },
       );
+      void queryClient.invalidateQueries({ queryKey: ['decks'] });
+      void queryClient.invalidateQueries({ queryKey: ['stats'] });
     },
   });
 }

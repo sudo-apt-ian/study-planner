@@ -48,23 +48,17 @@ export function GroupsPage() {
     <div className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-            Study together
+          <h1 className="font-serif-display text-4xl text-[var(--color-ink)]">Groups</h1>
+          <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
+            Invite study partners and run live timed quizzes together.
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
-            Groups
-          </h1>
-        </div>
-        <div className="flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-4 py-2 text-sm text-[var(--color-ink-muted)]">
-          <Users className="h-4 w-4" aria-hidden="true" />
-          Invite a friend, then start a group quiz.
         </div>
       </header>
 
       {mutationError ? (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-[var(--color-danger)]"
+          className="rounded-xl border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-4 text-sm text-[var(--color-danger)]"
         >
           {errorMessage(mutationError, 'Could not create or join a group')}
         </div>
@@ -98,13 +92,13 @@ export function GroupsPage() {
               onChange={(event) => setGroupName(event.target.value)}
               maxLength={120}
               placeholder="e.g. Thursday CS Study"
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+              className="min-h-[44px] w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-sm text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
               required
             />
             <button
               type="submit"
               disabled={createGroup.isPending || groupName.trim().length === 0}
-              className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
             >
               {createGroup.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -147,13 +141,13 @@ export function GroupsPage() {
               }
               placeholder="ABCD1234"
               maxLength={8}
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 font-mono text-sm tracking-widest text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+              className="min-h-[44px] w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 font-mono text-sm tracking-widest text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
               required
             />
             <button
               type="submit"
               disabled={joinGroup.isPending || inviteCode.trim().length === 0}
-              className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
             >
               {joinGroup.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -191,9 +185,9 @@ export function GroupsPage() {
         ) : groupsQuery.isError ? (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-[var(--color-danger)]"
+            className="rounded-xl border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-4 text-sm text-[var(--color-danger)]"
           >
-            Could not load your groups. Check that the API and database are running.
+            Could not load your groups. Please check your connection and try again.
           </div>
         ) : groups.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-10 text-center">

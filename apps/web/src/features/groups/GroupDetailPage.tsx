@@ -720,36 +720,39 @@ export function GroupDetailPage() {
                       ) : null}
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedQuizId(quiz.id)}
-                        className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] cursor-pointer"
-                      >
-                        {quiz.status === 'lobby' ? 'Open lobby' : 'Open quiz'}
-                      </button>
-                      {quiz.status === 'finished' && quiz.createdBy === group?.you ? (
+                      {quiz.status === 'finished' ? (
                         <>
                           <button
                             type="button"
                             onClick={() => setSelectedQuizId(quiz.id)}
-                            className="rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
+                            className="min-h-[40px] rounded-lg bg-[var(--color-accent)] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
                           >
                             View results
                           </button>
-                          <button
-                            type="button"
-                            disabled={replayQuiz.isPending}
-                            onClick={() =>
-                              replayQuiz.mutate(quiz.id, {
-                                onSuccess: (data) => setSelectedQuizId(data.quiz.id),
-                              })
-                            }
-                            className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-                          >
-                            {replayQuiz.isPending ? 'Creating…' : 'Create again'}
-                          </button>
+                          {quiz.createdBy === group?.you ? (
+                            <button
+                              type="button"
+                              disabled={replayQuiz.isPending}
+                              onClick={() =>
+                                replayQuiz.mutate(quiz.id, {
+                                  onSuccess: (data) => setSelectedQuizId(data.quiz.id),
+                                })
+                              }
+                              className="min-h-[40px] rounded-lg border border-[var(--color-border)] px-3.5 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                            >
+                              {replayQuiz.isPending ? 'Creating…' : 'Create again'}
+                            </button>
+                          ) : null}
                         </>
-                      ) : null}
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedQuizId(quiz.id)}
+                          className="min-h-[40px] rounded-lg border border-[var(--color-border)] px-3.5 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] cursor-pointer"
+                        >
+                          {quiz.status === 'lobby' ? 'Open lobby' : 'Open quiz'}
+                        </button>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -812,26 +815,28 @@ export function GroupDetailPage() {
             <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
               Share this code with friends. They can join from the Groups page.
             </p>
-            <div className="mt-3 flex items-center gap-2">
-              <code className="flex-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 font-mono text-lg tracking-[0.18em] text-[var(--color-ink)]">
+            <div className="mt-3 space-y-2">
+              <code className="block w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-center font-mono text-lg tracking-[0.18em] text-[var(--color-ink)]">
                 {group.group.inviteCode}
               </code>
-              <button
-                type="button"
-                onClick={handleCopyCode}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] cursor-pointer"
-              >
-                <Copy className="h-4 w-4" aria-hidden="true" />
-                {copied ? 'Copied' : 'Copy'}
-              </button>
-              <button
-                type="button"
-                onClick={handleCopyLink}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] cursor-pointer"
-              >
-                <Link2 className="h-4 w-4" aria-hidden="true" />
-                {copiedLink ? 'Copied link' : 'Copy link'}
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyCode}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] cursor-pointer"
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  {copied ? 'Copied' : 'Copy code'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] cursor-pointer"
+                >
+                  <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {copiedLink ? 'Copied link' : 'Copy link'}
+                </button>
+              </div>
             </div>
           </section>
 
