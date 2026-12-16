@@ -62,6 +62,15 @@ export interface QuizTemplate {
   settings: QuizSettings;
 }
 
+export interface GroupQuestionBankItem {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctOption: number;
+  createdBy: string;
+  createdAt: string;
+}
+
 export interface GroupQuiz {
   id: string;
   title: string;

@@ -4,6 +4,7 @@ import {
   answerQuizSchema,
   calculateQuizPoints,
   createGroupSchema,
+  createQuestionBankSchema,
   createQuizSchema,
   createTemplateSchema,
   joinGroupSchema,
@@ -1013,6 +1014,91 @@ groupsRouter.get('/:groupId/quizzes', async (req, res) => {
   res.json({ quizzes: rows.map(mapQuiz) });
 });
 
+interface GroupQuestionBankRow {
+  id: string;
+  prompt: string;
+  options: string[];
+  correct_option: number;
+  created_by: string;
+  created_at: Date;
+}
+
+groupsRouter.get(
+  '/:groupId/question-bank',
+  async (req, res) => {
+    const groupId = requireUuid(req.params.groupId, 'group id');
+    await assertGroupMember(groupId, req.user!.id);
+    const { rows } = await query<GroupQuestionBankRow>(
+      `SELECT id, prompt, options, correct_option, created_by, created_at
+       FROM group_question_bank
+       WHERE group_id = $1
+       ORDER BY created_at DESC`,
+      [groupId],
+    );
+    res.json({
+      questions: rows.map((row) => ({
+        id: row.id,
+        prompt: row.prompt,
+        options: row.options,
+        correctOption: row.correct_option,
+        createdBy: row.created_by,
+        createdAt: row.created_at.toISOString(),
+      })),
+    });
+  },
+);
+
+groupsRouter.post(
+  '/:groupId/question-bank',
+  validateBody(createQuestionBankSchema),
+  async (req, res) => {
+    const groupId = requireUuid(req.params.groupId, 'group id');
+    const userId = req.user!.id;
+    const group = await assertGroupMember(groupId, userId);
+    if (group.created_by !== userId) {
+      throw new AppError(403, 'HOST_ONLY', 'Only the group owner can add bank questions');
+    }
+    const { rows } = await query<GroupQuestionBankRow>(
+      `INSERT INTO group_question_bank
+         (group_id, created_by, prompt, options, correct_option)
+       VALUES ($1, $2, $3, $4::jsonb, $5)
+       RETURNING id, prompt, options, correct_option, created_by, created_at`,
+      [groupId, userId, req.body.prompt, JSON.stringify(req.body.options), req.body.correctOption],
+    );
+    const row = rows[0];
+    if (!row) throw new AppError(500, 'BANK_INSERT_FAILED', 'Could not add bank question');
+    res.status(201).json({
+      question: {
+        id: row.id,
+        prompt: row.prompt,
+        options: row.options,
+        correctOption: row.correct_option,
+        createdBy: row.created_by,
+        createdAt: row.created_at.toISOString(),
+      },
+    });
+  },
+);
+
+groupsRouter.delete(
+  '/:groupId/question-bank/:itemId',
+  async (req, res) => {
+    const groupId = requireUuid(req.params.groupId, 'group id');
+    const itemId = requireUuid(req.params.itemId, 'question bank item id');
+    const userId = req.user!.id;
+    const group = await assertGroupMember(groupId, userId);
+    if (group.created_by !== userId) {
+      throw new AppError(403, 'HOST_ONLY', 'Only the group owner can delete bank questions');
+    }
+    const { rowCount } = await query(
+      'DELETE FROM group_question_bank WHERE id = $1 AND group_id = $2',
+      [itemId, groupId],
+    );
+    if (!rowCount) throw new AppError(404, 'BANK_QUESTION_NOT_FOUND', 'Bank question not found');
+    res.status(204).send();
+  },
+);
+
 groupsRouter.post(
   '/:groupId/quizzes',
   validateBody(createQuizSchema),
@@ -1025,16 +1111,28 @@ groupsRouter.post(
     const customQuestions = req.body.customQuestions as
       | Array<{ prompt: string; options: string[]; correctOption: number }>
       | undefined;
+    const bankQuestionIds = req.body.bankQuestionIds as string[] | undefined;
     const settings = normalizeQuizSettings(
       req.body.settings as Partial<QuizSettings> | undefined,
     );
     const hasDeck = Boolean(deckId);
     const hasCustom = Boolean(customQuestions?.length);
+    const hasBank = Boolean(bankQuestionIds?.length);
     const customCount = customQuestions?.length ?? 0;
-    const requestedCount = hasDeck
-      ? (req.body.questionCount ?? (hasCustom ? customCount : 5))
-      : (customCount || req.body.questionCount || 5);
+    const requestedCount = hasBank
+      ? bankQuestionIds!.length
+      : hasDeck
+        ? (req.body.questionCount ?? (hasCustom ? customCount : 5))
+        : (customCount || req.body.questionCount || 5);
     const deckCount = hasDeck ? requestedCount - customCount : 0;
+
+    if (hasBank && (hasDeck || hasCustom)) {
+      throw new AppError(
+        400,
+        'INVALID_QUIZ',
+        'Bank questions cannot be combined with a deck or custom questions',
+      );
+    }
 
     if (hasDeck && hasCustom && deckCount < 1) {
       throw new AppError(
@@ -1055,7 +1153,30 @@ groupsRouter.post(
     let deckName: string | null = null;
     let sessionDeckId: string | null = null;
 
-    if (hasCustom) {
+    if (hasBank) {
+      const { rows: bankRows } = await query<GroupQuestionBankRow>(
+        `SELECT id, prompt, options, correct_option
+         FROM group_question_bank
+         WHERE group_id = $1 AND id = ANY($2::uuid[])`,
+        [groupId, bankQuestionIds!],
+      );
+      if (bankRows.length !== bankQuestionIds!.length) {
+        throw new AppError(
+          404,
+          'BANK_QUESTION_NOT_FOUND',
+          'One or more question bank items were not found',
+        );
+      }
+      questions = bankRows.map((row, index) => ({
+        index,
+        prompt: row.prompt,
+        correctAnswer: row.options[row.correct_option]!,
+        options: row.options,
+        correctOption: row.correct_option,
+        cardId: null,
+        sourceType: 'custom',
+      }));
+    } else if (hasCustom) {
       questions = customQuestions!.map((question, index) => ({
         index,
         prompt: question.prompt,
@@ -1069,7 +1190,7 @@ groupsRouter.post(
       questions = [];
     }
 
-    if (hasDeck) {
+    if (hasDeck && !hasBank) {
       if (!deckId) {
         throw new AppError(
           400,

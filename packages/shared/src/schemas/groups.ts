@@ -20,6 +20,8 @@ export const customQuizQuestionSchema = z.object({
   { message: 'Options must be unique' },
 );
 
+export const createQuestionBankSchema = customQuizQuestionSchema;
+
 export const quizSettingsSchema = z.object({
   timerSeconds: z.number().int().min(0).max(600).nullable().optional(),
   shuffleQuestions: z.boolean().optional(),
@@ -64,13 +66,26 @@ export const createQuizSchema = z
   .object({
     deckId: z.string().uuid('Valid deckId is required').optional(),
     customQuestions: z.array(customQuizQuestionSchema).min(1).max(20).optional(),
+    bankQuestionIds: z.array(z.string().uuid()).min(1).max(20).optional(),
     title: z.string().trim().min(1).max(120).optional(),
     questionCount: z.number().int().min(1).max(20).optional(),
     settings: quizSettingsSchema.optional(),
   })
   .refine(
-    (data) => Boolean(data.deckId) || (data.customQuestions?.length ?? 0) > 0,
-    { message: 'Provide a deck or custom questions', path: ['deckId'] },
+    (data) =>
+      Boolean(data.deckId) ||
+      (data.customQuestions?.length ?? 0) > 0 ||
+      (data.bankQuestionIds?.length ?? 0) > 0,
+    { message: 'Provide a deck, custom questions, or bank questions', path: ['deckId'] },
+  )
+  .refine(
+    (data) =>
+      !data.bankQuestionIds ||
+      (!data.deckId && !data.customQuestions),
+    {
+      message: 'Bank questions cannot be combined with a deck or custom questions',
+      path: ['bankQuestionIds'],
+    },
   )
   .refine(
     (data) => !data.deckId || !data.customQuestions || data.questionCount !== undefined,

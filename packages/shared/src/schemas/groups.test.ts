@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createQuestionBankSchema,
   createQuizSchema,
   defaultQuizSettings,
   normalizeQuizSettings,
@@ -46,6 +47,23 @@ describe('createQuizSchema', () => {
       questionCount: 8,
     });
     expect(result.success).toBe(true);
+  });
+
+  it('accepts a bank-only quiz and rejects bank + deck', () => {
+    const bankIds = ['123e4567-e89b-12d3-a456-426614174000'];
+    expect(
+      createQuizSchema.safeParse({ bankQuestionIds: bankIds }).success,
+    ).toBe(true);
+    expect(
+      createQuizSchema.safeParse({
+        bankQuestionIds: bankIds,
+        deckId: '123e4567-e89b-12d3-a456-426614174001',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('accepts a group bank question', () => {
+    expect(createQuestionBankSchema.safeParse(question).success).toBe(true);
   });
 
   it('normalizes defaults and clamps the timer', () => {

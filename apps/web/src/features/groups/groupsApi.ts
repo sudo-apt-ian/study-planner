@@ -5,6 +5,7 @@ import {
 } from '@tanstack/react-query';
 import type {
   GroupDetail,
+  GroupQuestionBankItem,
   GroupQuiz,
   GroupSummary,
   QuizAnswer,
@@ -25,6 +26,7 @@ export const groupKeys = {
   quiz: (groupId: string, quizId: string) =>
     [...groupKeys.all, 'quiz', groupId, quizId] as const,
   templates: (groupId: string) => [...groupKeys.all, 'templates', groupId] as const,
+  questionBank: (groupId: string) => [...groupKeys.all, 'question-bank', groupId] as const,
 };
 
 export function useGroups() {
@@ -145,6 +147,7 @@ export interface CreateQuizInput {
     options: string[];
     correctOption: number;
   }>;
+  bankQuestionIds?: string[];
   questionCount?: number;
   title?: string;
   settings?: QuizSettings;
@@ -198,6 +201,55 @@ export function useCreateMixedQuiz(groupId: string) {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: groupKeys.quizzes(groupId) });
+    },
+  });
+}
+
+export function useGroupQuestionBank(groupId: string | undefined) {
+  return useQuery({
+    queryKey: groupKeys.questionBank(groupId ?? 'none'),
+    queryFn: async () => {
+      const res = await apiFetch<{ questions: GroupQuestionBankItem[] }>(
+        `/groups/${groupId}/question-bank`,
+      );
+      return res.questions;
+    },
+    enabled: Boolean(groupId),
+  });
+}
+
+export interface CreateQuestionBankInput {
+  prompt: string;
+  options: string[];
+  correctOption: number;
+}
+
+export function useAddGroupQuestionBankItem(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateQuestionBankInput) =>
+      apiFetch<{ question: GroupQuestionBankItem }>(
+        `/groups/${groupId}/question-bank`,
+        {
+          method: 'POST',
+          body: JSON.stringify(input),
+        },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: groupKeys.questionBank(groupId) });
+    },
+  });
+}
+
+export function useDeleteGroupQuestionBankItem(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (itemId: string) =>
+      apiFetch<void>(`/groups/${groupId}/question-bank/${itemId}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: groupKeys.questionBank(groupId) });
     },
   });
 }

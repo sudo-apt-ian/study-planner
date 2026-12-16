@@ -6,14 +6,18 @@ import {
   LogOut,
   Play,
   Plus,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { QuizStatus } from '@study-planner/shared';
 import {
+  useAddGroupQuestionBankItem,
   useCreateQuiz,
+  useDeleteGroupQuestionBankItem,
   useGroup,
+  useGroupQuestionBank,
   useGroupQuizzes,
   useGroupTemplates,
   useLeaveGroup,
@@ -99,6 +103,13 @@ export function GroupDetailPage() {
   const { groupId } = useParams<{ groupId: string }>();
   const groupQuery = useGroup(groupId);
   const quizzesQuery = useGroupQuizzes(groupId);
+  const bankQuery = useGroupQuestionBank(groupId);
+  const addBankItem = useAddGroupQuestionBankItem(groupId ?? '');
+  const deleteBankItem = useDeleteGroupQuestionBankItem(groupId ?? '');
+  const [bankPrompt, setBankPrompt] = useState('');
+  const [bankOptions, setBankOptions] = useState(['', '', '', '']);
+  const [bankCorrect, setBankCorrect] = useState(0);
+  const [bankError, setBankError] = useState<string | null>(null);
   const decksQuery = useDecks();
   const createQuiz = useCreateQuiz(groupId ?? '');
   const replayQuiz = useReplayQuiz(groupId ?? '');
@@ -218,6 +229,49 @@ export function GroupDetailPage() {
     if (!activeDeckId) return;
     createQuiz.mutate(
       { deckId: activeDeckId, questionCount, settings },
+      {
+        onSuccess: (data) => setSelectedQuizId(data.quiz.id),
+      },
+    );
+  }
+
+  function handleAddBankItem(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const prompt = bankPrompt.trim();
+    const options = bankOptions.map((option) => option.trim());
+    if (
+      !prompt ||
+      options.some((option) => option.length === 0) ||
+      new Set(options.map((option) => option.toLowerCase())).size !== 4
+    ) {
+      setBankError(
+        'Enter a prompt and four unique, non-empty options.',
+      );
+      return;
+    }
+    setBankError(null);
+    addBankItem.mutate(
+      { prompt, options, correctOption: bankCorrect },
+      {
+        onSuccess: () => {
+          setBankPrompt('');
+          setBankOptions(['', '', '', '']);
+          setBankCorrect(0);
+        },
+      },
+    );
+  }
+
+  function handleDeleteBankItem(itemId: string) {
+    if (!window.confirm('Delete this question from the bank?')) return;
+    deleteBankItem.mutate(itemId);
+  }
+
+  function handleCreateFromBank() {
+    const ids = (bankQuery.data ?? []).slice(0, 20).map((item) => item.id);
+    if (ids.length === 0) return;
+    createQuiz.mutate(
+      { bankQuestionIds: ids, settings },
       {
         onSuccess: (data) => setSelectedQuizId(data.quiz.id),
       },
@@ -404,6 +458,173 @@ export function GroupDetailPage() {
                 ) : null}
               </>
             )}
+          </section>
+
+          <section
+            aria-labelledby="bank-heading"
+            className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6"
+          >
+            <h2
+              id="bank-heading"
+              className="flex items-center gap-2 text-xl font-semibold text-[var(--color-ink)]"
+            >
+              <Plus className="h-5 w-5 text-[var(--color-accent)]" aria-hidden="true" />
+              Group question bank
+            </h2>
+            <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
+              Host-authored questions for this group. Build a quiz directly from
+              the bank, or add questions here for later quizzes.
+            </p>
+
+            {group.group.createdBy === group.you ? (
+              <form onSubmit={handleAddBankItem} className="mt-4 space-y-3">
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium text-[var(--color-ink)]">
+                    Prompt
+                  </span>
+                  <input
+                    value={bankPrompt}
+                    onChange={(event) => setBankPrompt(event.target.value)}
+                    maxLength={500}
+                    placeholder="What should the group memorize?"
+                    className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                  />
+                </label>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {bankOptions.map((option, optionIndex) => (
+                    <label
+                      key={optionIndex}
+                      className="flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2"
+                    >
+                      <input
+                        type="radio"
+                        name="bank-correct"
+                        checked={bankCorrect === optionIndex}
+                        onChange={() => setBankCorrect(optionIndex)}
+                        className="h-4 w-4 accent-[var(--color-accent)]"
+                        aria-label={`Mark option ${optionIndex + 1} correct`}
+                      />
+                      <input
+                        value={option}
+                        onChange={(event) => {
+                          const next = [...bankOptions];
+                          next[optionIndex] = event.target.value;
+                          setBankOptions(next);
+                        }}
+                        maxLength={200}
+                        className="min-w-0 flex-1 bg-transparent text-sm text-[var(--color-ink)] outline-none"
+                        placeholder={`Option ${optionIndex + 1}`}
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={addBankItem.isPending}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                >
+                  {addBankItem.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  Add to bank
+                </button>
+              </form>
+            ) : (
+              <p className="mt-4 text-sm text-[var(--color-ink-muted)]">
+                Only the group owner can add or delete bank questions.
+              </p>
+            )}
+
+            {bankError ? (
+              <p role="alert" className="mt-3 text-sm text-[var(--color-danger)]">
+                {bankError}
+              </p>
+            ) : null}
+            {addBankItem.error ? (
+              <p role="alert" className="mt-3 text-sm text-[var(--color-danger)]">
+                {addBankItem.error.message}
+              </p>
+            ) : null}
+
+            {bankQuery.isLoading ? (
+              <p className="mt-4 text-sm text-[var(--color-ink-muted)]">
+                Loading bank…
+              </p>
+            ) : null}
+            {bankQuery.error ? (
+              <p role="alert" className="mt-4 text-sm text-[var(--color-danger)]">
+                {bankQuery.error.message}
+              </p>
+            ) : null}
+
+            {bankQuery.data && bankQuery.data.length === 0 ? (
+              <p className="mt-4 text-sm text-[var(--color-ink-muted)]">
+                The bank is empty. Add a question to get started.
+              </p>
+            ) : null}
+
+            {bankQuery.data && bankQuery.data.length > 0 ? (
+              <>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-[var(--color-ink-muted)]">
+                    {bankQuery.data.length}{' '}
+                    {bankQuery.data.length === 1 ? 'question' : 'questions'} in the
+                    bank
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleCreateFromBank}
+                    disabled={createQuiz.isPending || bankQuery.data.length === 0}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                  >
+                    {createQuiz.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Play className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    Create quiz from bank
+                  </button>
+                </div>
+                {bankQuery.data.length > 20 ? (
+                  <p className="mt-2 text-xs text-[var(--color-ink-muted)]">
+                    Using the 20 most recent bank questions for this quiz.
+                  </p>
+                ) : null}
+                <ul className="mt-3 space-y-2">
+                  {bankQuery.data.slice(0, 20).map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex items-start justify-between gap-3 rounded-lg border border-[var(--color-border)] px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[var(--color-ink)]">
+                          {item.prompt}
+                        </p>
+                        <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+                          {item.options.join(' · ')}
+                        </p>
+                      </div>
+                      {group.group.createdBy === group.you ? (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBankItem(item.id)}
+                          disabled={deleteBankItem.isPending}
+                          aria-label={`Delete bank question: ${item.prompt}`}
+                          className="inline-flex items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-1 text-xs font-medium text-[var(--color-ink-muted)] hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Delete
+                        </button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
           </section>
 
           <section aria-labelledby="quizzes-heading">
