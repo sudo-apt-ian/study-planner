@@ -105,6 +105,7 @@ With the API and web running (and a real database for full coverage):
 20. As owner, add bank questions, confirm members can see the list, and confirm a non-owner cannot add/delete (403). Create a bank-only quiz, confirm its question count/source, play it through, and verify results. Delete a bank question and confirm the list updates.
 21. Open the group page and confirm the weekly challenge card shows the weekly leader, points, quiz count, and all-time leader; switch to All time and confirm the leader badge moves. Finish another quiz and confirm the weekly leader updates. If finished quizzes fall in consecutive weeks, confirm the leaderboard shows a week streak; a week with no finished quizzes should reset it to 1.
 22. Finish a quiz and open the host results dashboard. Confirm achievement badges appear for a perfect/winner/cleanup player and that no badge appears for a low-scoring solo result.
+23. Open the notifications bell, click **Enable alerts**, grant browser permission, and confirm **Desktop alerts on**. Allow a second account to start a quiz or invite you; with the tab visible, confirm a desktop notification arrives for the new unread notification. Deny permission and confirm the bell still lists notifications and shows **Alerts blocked**.
 
 ## Headless end-to-end result
 

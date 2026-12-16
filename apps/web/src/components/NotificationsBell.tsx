@@ -21,6 +21,39 @@ export function NotificationsBell({
   const markRead = useMarkNotificationRead();
   const markAll = useMarkAllNotificationsRead();
   const unreadCount = notificationsQuery.data?.unreadCount ?? 0;
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
+    () =>
+      typeof window !== 'undefined' && 'Notification' in window
+        ? Notification.permission
+        : 'unsupported',
+  );
+  const seenIds = useRef(new Set<string>());
+  const initialized = useRef(false);
+
+  useEffect(() => {
+    const items = notificationsQuery.data?.notifications ?? [];
+    if (!initialized.current) {
+      for (const item of items) seenIds.current.add(item.id);
+      initialized.current = true;
+      return;
+    }
+    if (permission !== 'granted' || document.visibilityState !== 'visible') return;
+
+    for (const item of items) {
+      if (seenIds.current.has(item.id) || item.readAt) continue;
+      seenIds.current.add(item.id);
+      try {
+        new Notification(item.title, { body: item.body });
+      } catch {
+        // Notification creation can fail in embedded contexts; the bell still works.
+      }
+    }
+  }, [notificationsQuery.data, permission]);
+
+  function enableNotifications(): void {
+    if (!('Notification' in window)) return;
+    Notification.requestPermission().then((next) => setPermission(next));
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -97,6 +130,25 @@ export function NotificationsBell({
               <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Mark all read
             </button>
+            {permission === 'granted' ? (
+              <span className="text-[10px] font-medium text-[var(--color-ink-muted)]">
+                Desktop alerts on
+              </span>
+            ) : permission === 'denied' ? (
+              <span className="text-[10px] font-medium text-[var(--color-danger)]">
+                Alerts blocked
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={enableNotifications}
+                className="rounded-md px-2 text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] cursor-pointer"
+              >
+                {permission === 'unsupported'
+                  ? 'Alerts unavailable'
+                  : 'Enable alerts'}
+              </button>
+            )}
           </div>
 
           <div className="max-h-96 overflow-y-auto">

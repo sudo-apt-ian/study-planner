@@ -341,7 +341,7 @@ Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 | P3 | Sudden-death and reveal-delay modes | Implemented (reveal delay); sudden death planned | Reveal delay uses `quiz_answers.created_at`; sudden death remains |
 | P4 | Mixed deck + custom quizzes and a shared/host question bank | Implemented (API/UI) | Custom + deck mixing and a host-owned group bank with bank-only quizzes |
 | P5 | SSE/WebSockets or reduced polling | Implemented (reduced polling); SSE deferred | Polling stops when the tab is hidden; 2s/3s active/lobby cadence |
-| P6 | Email/push notifications | Planned | In-app bell only today |
+| P6 | Email/push notifications | Implemented (browser notifications); email/push server planned | Desktop alerts for new unread notifications when permission is granted and the tab is visible |
 | P7 | Achievements, streaks, or weekly challenges | Implemented (weekly challenge, streaks, quiz achievements); more achievement rules planned | Weekly/all-time leader card, badges, week streaks, and perfect/winner/cleanup quiz badges |
 | P8 | Dark mode, offline-first review, goals/reminders, markdown flashcards, deck sharing | Backlog | Unrelated/small improvements |
 
