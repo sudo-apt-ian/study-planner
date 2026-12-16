@@ -13,6 +13,7 @@ import type {
   QuizState,
   QuizTemplate,
   QuizSettings,
+  QuizResults,
 } from '@study-planner/shared';
 import { apiFetch } from '@/lib/api';
 
@@ -98,6 +99,24 @@ export function useQuizState(groupId: string, quizId: string, enabled = true) {
       if (status === 'lobby') return 3_000;
       return false;
     },
+  });
+}
+
+export function useQuizResults(
+  groupId: string,
+  quizId: string,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [...groupKeys.all, 'results', groupId, quizId] as const,
+    queryFn: async () => {
+      const res = await apiFetch<QuizResults>(
+        `/groups/${groupId}/quizzes/${quizId}/results`,
+      );
+      return res;
+    },
+    enabled: enabled && Boolean(groupId && quizId),
+    staleTime: 30_000,
   });
 }
 

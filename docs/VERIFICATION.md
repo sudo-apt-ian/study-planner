@@ -14,11 +14,12 @@ Latest result: **all pass**.
 
 - `typecheck`: shared, API, and web TypeScript projects exit 0.
 - `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
-- `test`: **42 tests**
+- `test`: **44 tests**
   - 15 SM-2 scheduler edge-case tests (`packages/shared/src/sm2/index.test.ts`)
   - 13 stats helper tests (`packages/shared/src/stats/overview.test.ts`): date ranges, streaks, accuracy, and zero-fill behavior
   - 3 quiz scoring tests (`packages/shared/src/quiz/scoring.test.ts`): wrong answers, speed bonuses, and the 50-point floor
   - 5 create-quiz schema/settings tests (`packages/shared/src/schemas/groups.test.ts`): custom-only input, duplicate options, deck+custom rejection, settings defaults/clamping, and settings with custom quizzes
+  - 2 quiz results aggregation tests (`packages/shared/src/quiz/results.test.ts`): question/player aggregation and unanswered questions
   - 3 API auth tests (`apps/api/src/lib/auth.test.ts`)
   - 3 web CSV parser tests (`apps/web/src/lib/csv.test.ts`)
 
@@ -40,6 +41,7 @@ Run the built API and exercise it with a signed test token (no real database con
 - `POST /api/groups/:groupId/quizzes/:quizId/ready` without a session → `401 UNAUTHORIZED`
 - `DELETE /api/groups/:groupId/quizzes/:quizId/ready` without a session → `401 UNAUTHORIZED`
 - `POST /api/groups/:groupId/quizzes/:quizId/start` without a session → `401 UNAUTHORIZED`
+- `GET /api/groups/:groupId/quizzes/:quizId/results` without a session → `401 UNAUTHORIZED`
 - `GET /api/notifications` without a session → `401 UNAUTHORIZED`
 - `POST /api/notifications/read-all` without a session → `401 UNAUTHORIZED`
 - `POST /api/notifications/:id/read` without a session → `401 UNAUTHORIZED`
@@ -93,6 +95,7 @@ With the API and web running (and a real database for full coverage):
 11. After finishing, confirm the review shows the wrong question with the correct answer and both players’ choices; add missed cards and confirm a “Quiz Misses” deck is created and `/review` contains the card; add missed again and confirm 0 added/no duplicate. Then leave the group and confirm membership/ownership behavior (or test host leave with an active quiz and confirm the host transfers).
 12. Create a custom quiz with at least two questions, start/answer it, and confirm the review and scoring. Finish it, save it as a template, use that template in the group, and confirm the new lobby has the same questions and a working start/answer flow. Miss a custom question, add missed cards, and confirm the prompt/correct-answer card appears in “Quiz Misses” and `/review`.
 13. Copy the group invite link, open it in a second account, and confirm the join code is prefilled. Join and confirm existing members receive a notification in the app bell. Start a quiz with everyone ready, confirm other members receive a “Quiz started” notification, mark one read and mark all read. After finishing, confirm the share-results text and the group page “This week” leaderboard include the completed quiz points.
+14. As host, finish a quiz and open the results dashboard. Confirm per-question counts/distribution/most-missed and per-player points/correct/timing; download Questions CSV, Players CSV, and JSON; confirm non-hosts do not see the dashboard. Confirm the endpoint returns 409 before completion and 401 without a session.
 
 ## Headless end-to-end result
 
@@ -108,7 +111,7 @@ This is a local verification with a mocked backend, not a CI browser pipeline.
 
 - Database transaction behavior and multi-row aggregates are verified by code review and unit/integration-adjacent tests, not by a live Postgres instance in this environment. This includes the new group/quiz migration, routes, the finished-quiz `review` payload, and the missed-card copy/insert path.
 - The add-missed endpoint is verified only for its unauthenticated 401; its idempotent insert/dedupe logic and the review payload are not runtime-tested against a real database.
-- Custom-question creation, template save/use, custom missed-card copying, quiz settings/timer behavior, ready state, presence timestamps, notifications, and the weekly group leaderboard are not runtime-tested against a real database; migration `007_notifications.sql` has not been applied in this environment.
+- Custom-question creation, template save/use, custom missed-card copying, quiz settings/timer behavior, ready state, presence timestamps, notifications, the weekly group leaderboard, and the host results dashboard/export flow are not runtime-tested against a real database; migration `007_notifications.sql` has not been applied in this environment.
 - Group/quiz end-to-end behavior has not been driven in a browser here; the manual checklist above is the verification path against a real Supabase database.
 - Group rooms poll every 2 seconds while active and every 3 seconds while in the lobby, rather than using WebSockets; a client opened while offline will catch up on the next poll, but there is no sub-second live push.
 - The end-to-end checks above are local and use a mocked API; they are not wired into a CI browser runner yet.

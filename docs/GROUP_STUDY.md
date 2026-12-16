@@ -75,6 +75,7 @@ point the state includes `correctAnswer` and the current round's answers.
 | GET / DELETE | `/api/groups/:id` | Detail/members / leave |
 | GET / POST | `/api/groups/:id/quizzes` | List / create deck or custom quiz with settings (lobby) |
 | GET | `/api/groups/:id/quizzes/:quizId` | Pollable state |
+| GET | `/api/groups/:id/quizzes/:quizId/results` | Finished-quiz per-question/per-player results (group members) |
 | POST | `/api/groups/:id/quizzes/:quizId/template` | Save a quiz snapshot as a template |
 | GET | `/api/groups/:id/templates` | List my templates |
 | POST | `/api/groups/:id/templates/:templateId/use` | Create a lobby quiz from a template |

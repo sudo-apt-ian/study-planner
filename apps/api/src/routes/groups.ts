@@ -8,6 +8,7 @@ import {
   createTemplateSchema,
   joinGroupSchema,
   normalizeQuizSettings,
+  buildQuizResults,
   type Group,
   type GroupDetail,
   type GroupMember,
@@ -118,6 +119,24 @@ interface WeeklyLeaderboardRow {
   user_name: string;
   points: number;
   quizzes_completed: number;
+}
+
+interface QuizResultsQuestionRow {
+  id: string;
+  question_index: number;
+  prompt: string;
+  options: string[];
+  correct_option: number;
+}
+
+interface QuizResultsAnswerRow {
+  question_id: string;
+  user_id: string;
+  user_name: string;
+  selected_option: number;
+  is_correct: boolean;
+  points: number;
+  response_time_ms: number;
 }
 
 interface GroupQuizRow {
@@ -1387,6 +1406,62 @@ groupsRouter.get('/:groupId/quizzes/:quizId', async (req, res) => {
   const quizId = requireUuid(req.params.quizId, 'quiz id');
   res.json(await getQuizState(groupId, quizId, req.user!.id));
 });
+
+groupsRouter.get(
+  '/:groupId/quizzes/:quizId/results',
+  requireAuth,
+  async (req, res) => {
+    const groupId = requireUuid(req.params.groupId, 'group id');
+    const quizId = requireUuid(req.params.quizId, 'quiz id');
+    const userId = req.user!.id;
+    await assertGroupMember(groupId, userId);
+
+    const quiz = await getQuizRow(groupId, quizId);
+    if (quiz.status !== 'finished') {
+      throw new AppError(409, 'QUIZ_NOT_FINISHED', 'Results are available after the quiz finishes');
+    }
+
+    const { rows: questionRows } = await query<QuizResultsQuestionRow>(
+      `SELECT id, question_index, prompt, options, correct_option
+       FROM quiz_questions
+       WHERE quiz_session_id = $1
+       ORDER BY question_index ASC`,
+      [quizId],
+    );
+    const { rows: answerRows } = await query<QuizResultsAnswerRow>(
+      `SELECT a.question_id, a.user_id, u.name AS user_name,
+              a.selected_option, a.is_correct, a.points, a.response_time_ms
+       FROM quiz_answers a
+       JOIN quiz_questions qq ON qq.id = a.question_id
+       JOIN users u ON u.id = a.user_id
+       WHERE qq.quiz_session_id = $1`,
+      [quizId],
+    );
+
+    res.json(
+      buildQuizResults({
+        title: quiz.title,
+        isHost: quiz.created_by === userId,
+        questions: questionRows.map((row) => ({
+          id: row.id,
+          index: row.question_index,
+          prompt: row.prompt,
+          options: row.options,
+          correctOption: row.correct_option,
+        })),
+        answers: answerRows.map((row) => ({
+          questionId: row.question_id,
+          userId: row.user_id,
+          userName: row.user_name,
+          selectedOption: row.selected_option,
+          isCorrect: row.is_correct,
+          points: row.points,
+          responseTimeMs: row.response_time_ms,
+        })),
+      }),
+    );
+  },
+);
 
 groupsRouter.post(
   '/:groupId/quizzes/:quizId/answer',

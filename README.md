@@ -223,6 +223,7 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `GET` / `DELETE` | `/api/groups/:id` | Group detail + members / leave (ownership transfers if the host leaves) |
 | `GET` / `POST` | `/api/groups/:id/quizzes` | List quizzes / create a deck or custom quiz with quiz settings (lobby) |
 | `GET` | `/api/groups/:id/quizzes/:quizId` | Quiz state: current question, my answer, results, leaderboard |
+| `GET` | `/api/groups/:id/quizzes/:quizId/results` | Finished-quiz per-question/per-player results (group members) |
 | `POST` | `/api/groups/:id/quizzes/:quizId/template` | Save a quiz snapshot as a template |
 | `GET` | `/api/groups/:id/templates` | List my templates |
 | `POST` | `/api/groups/:id/templates/:templateId/use` | Create a lobby quiz from a template |
@@ -325,8 +326,7 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide, including Supabase pooler
 
 ## Planned Feature Plans
 
-Group study and quiz battles are implemented. Ideas 1–5 are implemented;
-Idea 6 remains planned.
+Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 
 ### Idea 1 — Post-quiz review + “Study what I missed”
 
@@ -473,7 +473,7 @@ template/question bank, instead of relying only on cards.
 
 **Verification**
 
-- `typecheck`, `build`, and 42 tests pass; the new schema tests cover
+- `typecheck`, `build`, and 44 tests pass; the new schema tests cover
   custom-only input, duplicate options, and deck+custom rejection.
 - The built API returns 401 for custom-quiz creation, template save/list/use
   without a session.
@@ -522,7 +522,7 @@ mode.
 
 **Verification**
 
-- `typecheck`, `build`, and 42 tests pass; the new tests cover settings
+- `typecheck`, `build`, and 44 tests pass; the new tests cover settings
   defaults/null timers, the 600-second clamp, and settings with custom quizzes.
 - Migration `005_quiz_modes.sql` adds `quiz_sessions.settings` and
   `quiz_templates.settings`.
@@ -569,7 +569,7 @@ presence, and updates closer to real-time.
 
 **Verification**
 
-- `typecheck`, `build`, and 42 tests pass.
+- `typecheck`, `build`, and 44 tests pass.
 - Migration `006_ready_presence.sql` adds `quiz_ready_states` and
   `group_members.last_seen_at`.
 - Live two-account ready/start/presence QA is pending against a real
@@ -611,14 +611,15 @@ required. Live two-account notification/leaderboard QA pending.
 
 **Verification**
 
-- `typecheck`, `build`, and 42 tests pass.
+- `typecheck`, `build`, and 44 tests pass.
 - Migration `007_notifications.sql` adds the `notifications` table and unread index.
 - Live two-account invite/notification/leaderboard/share QA is pending against a
   real Postgres/Supabase database; see `docs/VERIFICATION.md`.
 
 ### Idea 6 — Host results dashboard
 
-**Status:** Planned.
+**Status:** Implemented (backend + UI); no new migration required.
+Live two-account results/export QA pending.
 
 **Goal:** Give the host (and ideally everyone) insight into how the quiz went.
 
@@ -629,12 +630,30 @@ required. Live two-account notification/leaderboard QA pending.
 - Common wrong answers and a per-player breakdown.
 - CSV/JSON export of results.
 
+**Implemented scope**
+
+- Added a group-member-only `GET /api/groups/:id/quizzes/:quizId/results`
+  endpoint, available only after the quiz finishes. It reuses
+  `quiz_questions`/`quiz_answers` and returns per-question counts, option
+  distribution, percent correct, average response time, and most-missed option,
+  plus a per-player points/correctness/timing breakdown.
+- The host sees a **Results dashboard** on the finished quiz screen with both
+  tables and **Questions CSV**, **Players CSV**, and **JSON** download buttons.
+- Shared aggregation logic is unit-tested, including unanswered questions.
+
 **Notes**
 
-- Much of this can reuse the Idea 1 review payload.
-- Add an aggregate endpoint or build it from finished quiz data; keep permissions
-  group-member-only.
-- Export should be explicit and rate-limited if exposed publicly.
+- The results API is group-member-only; the dashboard UI is host-only.
+- Export is client-side download, not a public URL; no new migration is needed.
+- Per-question timing is response time, not time spent on the question.
+
+**Verification**
+
+- `typecheck`, `build`, and 44 tests pass; the new shared tests cover question
+  aggregation/players and unanswered questions.
+- No new migration is required for the results endpoint.
+- Live two-account results/export QA is pending against a real Postgres/Supabase
+  database; see `docs/VERIFICATION.md`.
 
 ---
 

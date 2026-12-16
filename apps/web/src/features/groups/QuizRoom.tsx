@@ -21,7 +21,9 @@ import {
   useSetQuizReady,
   useStartQuiz,
   useAnswerQuiz,
+  useQuizResults,
 } from './groupsApi';
+import { QuizResultsDashboard } from './QuizResultsDashboard';
 import { QuizReview } from './QuizReview';
 
 interface QuizRoomProps {
@@ -61,6 +63,11 @@ export function QuizRoom({
   onQuizCreated,
 }: QuizRoomProps) {
   const stateQuery = useQuizState(groupId, quizId);
+  const resultsQuery = useQuizResults(
+    groupId,
+    quizId,
+    stateQuery.data?.quiz.status === 'finished',
+  );
   const timerEndsAt = stateQuery.data?.timerEndsAt ?? null;
   const quizStatus = stateQuery.data?.quiz.status;
   const [now, setNow] = useState(() => Date.now());
@@ -634,6 +641,15 @@ export function QuizRoom({
               </li>
             ))}
           </ol>
+          {state.quiz.isHost ? (
+            resultsQuery.isLoading ? (
+              <p className="mt-4 text-sm text-[var(--color-ink-muted)]">
+                Loading results…
+              </p>
+            ) : resultsQuery.data ? (
+              <QuizResultsDashboard results={resultsQuery.data} />
+            ) : null
+          ) : null}
           <div className="mt-6 flex flex-wrap gap-3">
             {state.quiz.deckId ? (
               <button
