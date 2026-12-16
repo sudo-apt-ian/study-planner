@@ -14,7 +14,7 @@ Latest result: **all pass**.
 
 - `typecheck`: shared, API, and web TypeScript projects exit 0.
 - `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
-- `test`: **49 tests**
+- `test`: **55 tests**
   - 15 SM-2 scheduler edge-case tests (`packages/shared/src/sm2/index.test.ts`)
   - 13 stats helper tests (`packages/shared/src/stats/overview.test.ts`): date ranges, streaks, accuracy, and zero-fill behavior
   - 3 quiz scoring tests (`packages/shared/src/quiz/scoring.test.ts`): wrong answers, speed bonuses, and the 50-point floor
@@ -103,7 +103,7 @@ With the API and web running (and a real database for full coverage):
 18. Create a mixed quiz with 2 custom questions and 3 deck questions, confirm the lobby shows 5 questions and both source types, play through, and confirm the results reflect all 5. If available, confirm “Create again” behavior for mixed sessions; recreate mixed quizzes from their parts if the deck ID is not stored.
 19. Keep a quiz room open in one tab and switch to another tab, then return. Confirm polling resumes only while the room is visible and the room does not issue active/lobby refreshes while hidden; reopening the tab shows current state within the normal 2s/3s cadence.
 20. As owner, add bank questions, confirm members can see the list, and confirm a non-owner cannot add/delete (403). Create a bank-only quiz, confirm its question count/source, play it through, and verify results. Delete a bank question and confirm the list updates.
-21. Open the group page and confirm the weekly challenge card shows the weekly leader, points, quiz count, and all-time leader; switch to All time and confirm the leader badge moves. Finish another quiz and confirm the weekly leader updates.
+21. Open the group page and confirm the weekly challenge card shows the weekly leader, points, quiz count, and all-time leader; switch to All time and confirm the leader badge moves. Finish another quiz and confirm the weekly leader updates. If finished quizzes fall in consecutive weeks, confirm the leaderboard shows a week streak; a week with no finished quizzes should reset it to 1.
 
 ## Headless end-to-end result
 

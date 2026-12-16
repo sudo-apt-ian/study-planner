@@ -10,6 +10,7 @@ import {
   joinGroupSchema,
   normalizeQuizSettings,
   buildQuizResults,
+  calculateWeeklyStreak,
   type Group,
   type GroupDetail,
   type GroupMember,
@@ -120,6 +121,11 @@ interface WeeklyLeaderboardRow {
   user_name: string;
   points: number;
   quizzes_completed: number;
+}
+
+interface MemberWeekRow {
+  user_id: string;
+  week_start: string;
 }
 
 interface QuizResultsQuestionRow {
@@ -459,6 +465,29 @@ async function getGroupDetail(groupId: string, userId: string): Promise<GroupDet
     [groupId],
   );
 
+  const { rows: memberWeekRows } = await query<MemberWeekRow>(
+    `SELECT qa.user_id,
+            DATE_TRUNC('week', qs.finished_at)::date::text AS week_start
+     FROM quiz_answers qa
+     JOIN quiz_questions qq ON qq.id = qa.question_id
+     JOIN quiz_sessions qs ON qs.id = qq.quiz_session_id
+     JOIN group_members gm ON gm.group_id = qs.group_id AND gm.user_id = qa.user_id
+     WHERE qs.group_id = $1
+       AND qs.status = 'finished'
+       AND qs.finished_at IS NOT NULL
+     GROUP BY qa.user_id, week_start`,
+    [groupId],
+  );
+
+  const weeksByUser = new Map<string, string[]>();
+  for (const row of memberWeekRows) {
+    const weeks = weeksByUser.get(row.user_id) ?? [];
+    weeks.push(row.week_start);
+    weeksByUser.set(row.user_id, weeks);
+  }
+  const streakFor = (userId: string) =>
+    calculateWeeklyStreak(weeksByUser.get(userId) ?? []);
+
   return {
     group: mapGroup(group),
     you: userId,
@@ -468,12 +497,14 @@ async function getGroupDetail(groupId: string, userId: string): Promise<GroupDet
       userName: row.user_name,
       points: row.points,
       quizzesCompleted: row.quizzes_completed,
+      streak: streakFor(row.user_id),
     })),
     allTimeLeaderboard: allTimeRows.map((row) => ({
       userId: row.user_id,
       userName: row.user_name,
       points: row.points,
       quizzesCompleted: row.quizzes_completed,
+      streak: streakFor(row.user_id),
     })),
   };
 }

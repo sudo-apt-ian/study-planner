@@ -913,6 +913,10 @@ export function GroupDetailPage() {
                     {weeklyLeader
                       ? `${weeklyLeader.userName} leads with ${weeklyLeader.points} pts from ${weeklyLeader.quizzesCompleted} quiz${
                           weeklyLeader.quizzesCompleted === 1 ? '' : 'es'
+                        }${
+                          weeklyLeader.streak > 1
+                            ? ` · ${weeklyLeader.streak}-week streak`
+                            : ''
                         }.`
                       : 'Finish a quiz to set the weekly pace.'}
                   </p>
@@ -964,6 +968,9 @@ export function GroupDetailPage() {
                       <span className="shrink-0 text-xs text-[var(--color-ink-muted)]">
                         {entry.points} pts · {entry.quizzesCompleted} quiz
                         {entry.quizzesCompleted === 1 ? '' : 'es'}
+                        {entry.streak > 1
+                          ? ` · ${entry.streak}-week streak`
+                          : ''}
                       </span>
                     </li>
                   );

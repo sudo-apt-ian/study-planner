@@ -190,6 +190,7 @@ export interface WeeklyLeaderboardEntry {
   userName: string;
   points: number;
   quizzesCompleted: number;
+  streak: number;
 }
 
 export interface QuizState {
