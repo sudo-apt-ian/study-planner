@@ -27,6 +27,7 @@ export const quizSettingsSchema = z.object({
   hideLeaderboard: z.boolean().optional(),
   teamsEnabled: z.boolean().optional(),
   teamSize: z.number().int().min(1).max(10).optional(),
+  revealDelaySeconds: z.number().int().min(0).max(60).nullable().optional(),
 });
 
 export const defaultQuizSettings: QuizSettings = {
@@ -36,6 +37,7 @@ export const defaultQuizSettings: QuizSettings = {
   hideLeaderboard: false,
   teamsEnabled: false,
   teamSize: 2,
+  revealDelaySeconds: null,
 };
 
 export function normalizeQuizSettings(
@@ -51,6 +53,10 @@ export function normalizeQuizSettings(
     hideLeaderboard: input?.hideLeaderboard ?? false,
     teamsEnabled: input?.teamsEnabled ?? false,
     teamSize: input?.teamSize && input.teamSize > 0 ? input.teamSize : 2,
+    revealDelaySeconds:
+      input?.revealDelaySeconds && input.revealDelaySeconds > 0
+        ? Math.min(60, input.revealDelaySeconds)
+        : null,
   };
 }
 

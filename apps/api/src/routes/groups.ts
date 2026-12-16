@@ -730,6 +730,7 @@ async function getQuizState(
     })),
     leaderboard: leaderboardVisible ? leaderboard : [],
     leaderboardVisible,
+    revealAt: null,
   };
 
   const review = quiz.status === 'finished'
@@ -746,6 +747,7 @@ async function getQuizState(
       myAnswer: null,
       currentAnswers: [],
       timerEndsAt: null,
+      revealAt: null,
     };
   }
 
@@ -761,28 +763,42 @@ async function getQuizState(
     throw new AppError(409, 'QUIZ_NOT_ACTIVE', 'This quiz is no longer accepting answers');
   }
 
-  const [{ rows: answerRows }, { rows: myAnswerRows }] = await Promise.all([
-    query<QuizAnswerRow>(
-      `SELECT a.question_id, a.user_id, u.name AS user_name, a.selected_option,
-              a.is_correct, a.points, a.response_time_ms
-       FROM quiz_answers a
-       JOIN users u ON u.id = a.user_id
-       WHERE a.quiz_session_id = $1 AND a.question_id = $2
-       ORDER BY u.name ASC`,
-      [quizId, current.id],
-    ),
-    query<QuizAnswerRow>(
-      `SELECT a.question_id, a.user_id, u.name AS user_name, a.selected_option,
-              a.is_correct, a.points, a.response_time_ms
-       FROM quiz_answers a
-       JOIN users u ON u.id = a.user_id
-       WHERE a.quiz_session_id = $1 AND a.question_id = $2 AND a.user_id = $3`,
-      [quizId, current.id, userId],
-    ),
-  ]);
+  const [{ rows: answerRows }, { rows: myAnswerRows }, { rows: lastAnswerRows }] =
+    await Promise.all([
+      query<QuizAnswerRow>(
+        `SELECT a.question_id, a.user_id, u.name AS user_name, a.selected_option,
+                a.is_correct, a.points, a.response_time_ms
+         FROM quiz_answers a
+         JOIN users u ON u.id = a.user_id
+         WHERE a.quiz_session_id = $1 AND a.question_id = $2
+         ORDER BY u.name ASC`,
+        [quizId, current.id],
+      ),
+      query<QuizAnswerRow>(
+        `SELECT a.question_id, a.user_id, u.name AS user_name, a.selected_option,
+                a.is_correct, a.points, a.response_time_ms
+         FROM quiz_answers a
+         JOIN users u ON u.id = a.user_id
+         WHERE a.quiz_session_id = $1 AND a.question_id = $2 AND a.user_id = $3`,
+        [quizId, current.id, userId],
+      ),
+      query<{ last_answer_at: Date | null }>(
+        `SELECT MAX(created_at) AS last_answer_at
+         FROM quiz_answers
+         WHERE quiz_session_id = $1 AND question_id = $2`,
+        [quizId, current.id],
+      ),
+    ]);
 
   const myAnswerRowData = myAnswerRows[0];
   const allAnswered = answerRows.length >= memberRows.length;
+  const lastAnswerAt = lastAnswerRows[0]?.last_answer_at ?? null;
+  const revealAt =
+    allAnswered && settings.revealDelaySeconds && lastAnswerAt
+      ? new Date(
+          lastAnswerAt.getTime() + settings.revealDelaySeconds * 1000,
+        ).toISOString()
+      : null;
 
   return {
     ...base,
@@ -805,6 +821,7 @@ async function getQuizState(
             current.opens_at.getTime() + settings.timerSeconds * 1000,
           ).toISOString()
         : null,
+    revealAt,
   };
 }
 

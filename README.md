@@ -161,7 +161,8 @@ Study Planner/
     │   │   │       ├── 004_quiz_templates.sql
     │   │   │       ├── 005_quiz_modes.sql
     │   │   │       ├── 006_ready_presence.sql
-    │   │   │       └── 007_notifications.sql
+    │   │   │       ├── 007_notifications.sql
+    │   │   │       └── 008_reveal_delay.sql
     │   │   ├── lib/auth.ts               # scrypt hashing + HS256 JWT + tests
     │   │   ├── middleware/               # requireAuth, validateBody, errorHandler
     │   │   └── routes/                   # health, auth, decks, cards, groups, sessions
@@ -310,7 +311,7 @@ npm test
 
 ## Deployment Plan
 
-1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`), templates/custom questions (`004_quiz_templates.sql`), quiz modes/settings (`005_quiz_modes.sql`), and ready/presence (`006_ready_presence.sql`), and notifications (`007_notifications.sql`).
+1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`), templates/custom questions (`004_quiz_templates.sql`), quiz modes/settings (`005_quiz_modes.sql`), and ready/presence (`006_ready_presence.sql`), and notifications (`007_notifications.sql`), and answer timestamps for reveal delays (`008_reveal_delay.sql`).
 2. **Vercel (web + serverless API)**: Import the repository with **Root Directory = repo root**, Framework Preset **Other**, Build Command `npm run build`, and Output Directory `apps/web/dist`. Add `DATABASE_URL`, `JWT_SECRET`, and `NODE_ENV=production` (plus optional `CORS_ORIGIN`). The committed `vercel.json` routes `/api/*` to `api/index.mjs`; do **not** set `VITE_API_URL` for this setup. Vercel does not run migrations, so run them against Supabase before first use.
 3. **Check the deploy**: `/api/health` → 200, `/api/health/db` → 200, sign up, create a group and a quiz, and confirm the live room/leaderboard. A 503 from `/api/health/db` means the DB URI or Supabase connection is wrong; a missing `users` table means the migration did not run.
 
@@ -336,14 +337,14 @@ Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 | P0 | Runtime QA for migrations `003`–`007` and the two-account group checklist | Next | Blocks trust in ready/presence, notifications, leaderboards, and results/export against real Postgres |
 | P1 | Group quiz history & replay | Implemented (UI/API); live QA pending | Reuses existing quiz list/results; filter by status and show finished-quiz summary/host actions |
 | P2 | Team quiz mode | Implemented (settings/UI); live QA pending | Team size 2–4, derived teams, and team leaderboards |
-| P3 | Sudden-death and reveal-delay modes | Planned | Extend quiz settings and lobby/question flow |
+| P3 | Sudden-death and reveal-delay modes | Implemented (reveal delay); sudden death planned | Reveal delay uses `quiz_answers.created_at`; sudden death remains |
 | P4 | Mixed deck + custom quizzes and a shared/host question bank | Planned | Current v1 is deck-only or custom-only |
 | P5 | SSE/WebSockets or reduced polling for live rooms | Planned | Vercel-safe polling remains the fallback |
 | P6 | Email/push notifications | Planned | In-app bell only today |
 | P7 | Achievements, streaks, or weekly challenges | Planned | Extend group engagement beyond leaderboards |
 | P8 | Dark mode, offline-first review, goals/reminders, markdown flashcards, deck sharing | Backlog | Unrelated/small improvements |
 
-Recommended order: finish P0 first, then P3–P4 as the next feature batch.
+Recommended order: finish P0 first, then P4–P5 as the next feature batch.
 
 ### Idea 1 — Post-quiz review + “Study what I missed”
 
@@ -500,8 +501,8 @@ template/question bank, instead of relying only on cards.
 
 ### Idea 3 — More quiz modes, including teams
 
-**Status:** Implemented (backend + UI); migration `005_quiz_modes.sql` is
-required. Live two-account database QA pending.
+**Status:** Implemented (backend + UI); migrations `005_quiz_modes.sql` and
+`008_reveal_delay.sql` are required. Live two-account database QA pending.
 
 **Goal:** Add host-configurable quiz modes: per-question timer, shuffle
 questions/options, hide the leaderboard until the end, sudden death, and team
@@ -531,7 +532,11 @@ mode.
   form exposes them; the room derives teams from the current member order and
   sums individual scores into team totals. Active/final sidebars and the final
   leaderboard switch to a **Team leaderboard** when team mode is on.
-- Sudden death and reveal delay remain planned.
+- Reveal delay: settings accept 0–60 seconds. The API records the last answer's
+  `created_at`, returns a `revealAt` timestamp when the question is fully
+  answered, and the UI hides the correct answer/round results until that time,
+  showing a live countdown.
+- Sudden death remains planned.
 
 **Notes**
 
@@ -551,7 +556,9 @@ mode.
 - Migration `005_quiz_modes.sql` adds `quiz_sessions.settings` and
   `quiz_templates.settings`; team settings live in that JSONB, so no new
   migration is required.
-- Live two-account/template/settings/team QA is pending against a real
+- Migration `008_reveal_delay.sql` adds `quiz_answers.created_at` and an index
+  for reveal timing.
+- Live two-account/template/settings/team/reveal QA is pending against a real
   Postgres/Supabase database; see `docs/VERIFICATION.md`.
 
 ### Idea 4 — Better live feel: ready state, presence, and lighter updates

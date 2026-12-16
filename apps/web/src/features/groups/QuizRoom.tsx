@@ -72,15 +72,17 @@ export function QuizRoom({
     stateQuery.data?.quiz.status === 'finished',
   );
   const timerEndsAt = stateQuery.data?.timerEndsAt ?? null;
+  const revealAt = stateQuery.data?.revealAt ?? null;
   const quizStatus = stateQuery.data?.quiz.status;
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (!timerEndsAt || quizStatus !== 'active') return;
+    if (quizStatus !== 'active') return;
+    if (!timerEndsAt && !revealAt) return;
     setNow(Date.now());
-    const interval = window.setInterval(() => setNow(Date.now()), 1_000);
+    const interval = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(interval);
-  }, [timerEndsAt, quizStatus]);
+  }, [timerEndsAt, revealAt, quizStatus]);
   const startQuiz = useStartQuiz(groupId, quizId);
   const answerQuiz = useAnswerQuiz(groupId, quizId);
   const nextQuiz = useNextQuiz(groupId, quizId);
@@ -151,6 +153,11 @@ export function QuizRoom({
   }
 
   const state = stateQuery.data;
+  const revealAtTime = state.revealAt ? new Date(state.revealAt).getTime() : null;
+  const revealReady = revealAtTime === null || now >= revealAtTime;
+  const revealRemaining =
+    revealAtTime === null ? 0 : Math.max(0, Math.ceil((revealAtTime - now) / 1_000));
+  const showReveal = state.allAnswered && revealReady;
   const question = state.question;
   const myAnswer = state.myAnswer;
   const timerRemaining =
@@ -378,7 +385,7 @@ export function QuizRoom({
                 </span>
               ) : state.allAnswered ? (
                 <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
-                  All answered
+                  {revealReady ? 'All answered' : `Revealing in ${revealRemaining}s`}
                 </span>
               ) : (
                 <span className="text-sm text-[var(--color-ink-muted)]">
@@ -390,7 +397,7 @@ export function QuizRoom({
             <div className="mt-5 grid gap-3">
               {question.options.map((option, optionIndex) => {
                 const isCorrectOption =
-                  state.allAnswered && state.correctAnswer === option;
+                  showReveal && state.correctAnswer === option;
                 const isSelected = myAnswer?.selectedOption === optionIndex;
                 let classes =
                   'flex w-full items-center gap-3 rounded-xl border p-4 text-left text-sm font-medium transition cursor-pointer disabled:cursor-not-allowed';
@@ -438,9 +445,9 @@ export function QuizRoom({
               >
                 {myAnswer.isCorrect
                   ? `Correct! +${myAnswer.points} points`
-                  : state.allAnswered
+                  : showReveal
                     ? `Not quite. The correct answer was “${state.correctAnswer}”.`
-                    : 'Not quite. Waiting for the rest of the group to see the answer.'}
+                    : `Answer recorded. Revealing in ${revealRemaining}s…`}
               </div>
             ) : (
               <p className="mt-4 text-sm text-[var(--color-ink-muted)]">
@@ -452,7 +459,7 @@ export function QuizRoom({
               </p>
             )}
 
-            {state.allAnswered ? (
+            {showReveal ? (
               <div className="mt-6 rounded-xl border border-[var(--color-border)] p-4">
                 <h3 className="text-sm font-semibold text-[var(--color-ink)]">
                   This round
@@ -510,7 +517,9 @@ export function QuizRoom({
               ) : (
                 <span className="text-sm text-[var(--color-ink-muted)]">
                   {state.allAnswered
-                    ? 'Waiting for the host to continue…'
+                    ? revealReady
+                      ? 'Waiting for the host to continue…'
+                      : `Revealing in ${revealRemaining}s…`
                     : `Waiting for ${waitingFor} more ${
                         waitingFor === 1 ? 'person' : 'people'
                       }…`}

@@ -49,6 +49,31 @@ export function QuizSettingsForm({
         </select>
       </label>
 
+      <label className="mt-3 block">
+        <span className="mb-1 block text-sm font-medium text-[var(--color-ink)]">
+          Reveal delay
+        </span>
+        <select
+          value={settings.revealDelaySeconds ?? ''}
+          onChange={(event) =>
+            onChange({
+              ...settings,
+              revealDelaySeconds: event.target.value
+                ? Number(event.target.value)
+                : null,
+            })
+          }
+          className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+        >
+          <option value="">No delay</option>
+          <option value="3">3 seconds</option>
+          <option value="5">5 seconds</option>
+          <option value="10">10 seconds</option>
+          <option value="20">20 seconds</option>
+          <option value="30">30 seconds</option>
+        </select>
+      </label>
+
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <label className="flex items-center gap-2 text-sm text-[var(--color-ink)]">
           <input

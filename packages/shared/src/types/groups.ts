@@ -42,6 +42,7 @@ export interface QuizSettings {
   hideLeaderboard: boolean;
   teamsEnabled: boolean;
   teamSize: number;
+  revealDelaySeconds: number | null;
 }
 
 export interface QuizTemplateQuestion {
@@ -190,6 +191,7 @@ export interface QuizState {
   review: QuizReview | null;
   members: QuizMember[];
   allAnswered: boolean;
+  revealAt: string | null;
   myAnswer: {
     questionId: string;
     selectedOption: number;
