@@ -115,6 +115,7 @@ With the API and web running (and a real database for full coverage):
 30. Start a quiz with a reveal delay, let everyone answer, wait past the reveal time, then attempt a late answer from a client. Confirm the API rejects it as revealed and the score/leaderboard does not change.
 31. Finish a group quiz as host. Confirm the other members receive an unread **Quiz finished** notification in the bell, and that the host does not receive a duplicate self-notification.
 32. Build the web app and confirm lazy route chunks are emitted for GroupDetailPage, GroupsPage, ReviewPage, PomodoroPage, and StatsPage, with a Suspense loading fallback. Confirm the initial main bundle stays below 500 kB and the build does not emit the large-chunk warning.
+33. With a real `DATABASE_URL`, run the API test suite and confirm the migration/RLS integration test passes: migrations complete, `011_enable_rls_quiz_teams.sql` is recorded, and `quiz_teams.relrowsecurity` is true. Without a database, confirm this test skips rather than passing silently.
 
 ## Headless end-to-end result
 
