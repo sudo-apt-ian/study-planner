@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useToast } from '@/components/ToastProvider';
+import { ambientAudio, type AmbientSoundId } from './ambientAudio';
 import {
   notifyCompletion,
   playCompletionChime,
@@ -122,14 +123,19 @@ interface PomodoroContextValue {
   completedRounds: number;
   rounds: number;
   saveError: string | null;
+  ambientSound: AmbientSoundId;
+  ambientVolume: number;
   start: () => void;
   pause: () => void;
   toggleStartPause: () => void;
+  startFocusForDeck: (deckId: string) => void;
   reset: () => void;
   skip: () => void;
   selectMode: (mode: FocusMode) => void;
   setDeckId: (deckId: string | null) => void;
   updateSettings: (nextSettings: PomodoroSettings) => void;
+  setAmbientSound: (sound: AmbientSoundId) => void;
+  setAmbientVolume: (volume: number) => void;
 }
 
 const PomodoroContext = createContext<PomodoroContextValue | null>(null);
@@ -152,6 +158,27 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
     initial.current.sessionStartedAt,
   );
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [ambientSound, setAmbientSoundState] = useState<AmbientSoundId>('off');
+  const [ambientVolume, setAmbientVolumeState] = useState(0.3);
+
+  useEffect(() => {
+    return () => {
+      ambientAudio.stop();
+    };
+  }, []);
+
+  const setAmbientSound = useCallback(
+    (sound: AmbientSoundId) => {
+      setAmbientSoundState(sound);
+      ambientAudio.play(sound, ambientVolume);
+    },
+    [ambientVolume],
+  );
+
+  const setAmbientVolume = useCallback((volume: number) => {
+    setAmbientVolumeState(volume);
+    ambientAudio.setVolume(volume);
+  }, []);
 
   const endTimeRef = useRef<number | null>(initial.current.endTime);
   const completedRef = useRef(false);
@@ -334,6 +361,24 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
     }
   }, [isRunning, pause, start]);
 
+  const startFocusForDeck = useCallback(
+    (targetDeckId: string) => {
+      unlockAudio();
+      void requestNotificationPermission();
+      setDeckId(targetDeckId);
+      deckIdRef.current = targetDeckId;
+
+      const duration = durationFor(settingsRef.current, 'focus');
+      completedRef.current = false;
+      setMode('focus');
+      setRemainingMs(duration);
+      endTimeRef.current = Date.now() + duration;
+      setSessionStartedAt(Date.now());
+      setIsRunning(true);
+    },
+    [setDeckId],
+  );
+
   const reset = useCallback(() => {
     setIsRunning(false);
     endTimeRef.current = null;
@@ -399,14 +444,19 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
         completedRounds,
         rounds: prefs.settings.rounds,
         saveError,
+        ambientSound,
+        ambientVolume,
         start,
         pause,
         toggleStartPause,
+        startFocusForDeck,
         reset,
         skip,
         selectMode,
         setDeckId,
         updateSettings,
+        setAmbientSound,
+        setAmbientVolume,
       }}
     >
       {children}

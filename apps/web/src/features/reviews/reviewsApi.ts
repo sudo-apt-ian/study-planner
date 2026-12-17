@@ -1,4 +1,5 @@
 import type {
+  ReviewCard,
   ReviewQueueResponse,
   ReviewResult,
   SubmitReviewInput,
@@ -39,6 +40,32 @@ export function useSubmitReview() {
           return {
             cards: current.cards.filter((card) => card.id !== variables.cardId),
             dueCount: Math.max(0, current.dueCount - 1),
+          };
+        },
+      );
+      void queryClient.invalidateQueries({ queryKey: ['decks'] });
+      void queryClient.invalidateQueries({ queryKey: ['stats'] });
+    },
+  });
+}
+
+export function useUndoReview() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (reviewId: string) =>
+      apiFetch<{ card: ReviewCard }>(`/reviews/${reviewId}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: ({ card }) => {
+      queryClient.setQueriesData<ReviewQueueResponse>(
+        { queryKey: ['review-queue'] },
+        (current) => {
+          if (!current) return current;
+          const withoutDup = current.cards.filter((c) => c.id !== card.id);
+          return {
+            cards: [card, ...withoutDup],
+            dueCount: current.dueCount + 1,
           };
         },
       );

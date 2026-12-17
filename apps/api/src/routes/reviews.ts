@@ -184,3 +184,63 @@ reviewsRouter.post('/', validateBody(submitReviewSchema), async (req, res) => {
 
   res.json(result);
 });
+
+reviewsRouter.delete('/:id', async (req, res) => {
+  const reviewId = req.params.id;
+  if (!reviewId || z.string().uuid().safeParse(reviewId).success === false) {
+    throw new AppError(400, 'INVALID_REVIEW_ID', 'Valid review ID is required');
+  }
+
+  const restored = await withTransaction(async (client): Promise<ReviewCard> => {
+    const existing = await client.query<ReviewRow>(
+      `SELECT id, card_id, rating, previous_interval, new_interval, previous_ease, new_ease, reviewed_at
+       FROM reviews
+       WHERE id = $1 AND user_id = $2
+       FOR UPDATE`,
+      [reviewId, req.user!.id],
+    );
+
+    const review = existing.rows[0];
+    if (!review) {
+      throw new AppError(404, 'REVIEW_NOT_FOUND', 'Review not found');
+    }
+
+    const updated = await client.query<CardRow>(
+      `UPDATE cards
+       SET interval_days = $1,
+           ease_factor = $2,
+           repetitions = CASE
+             WHEN $1 = 0 THEN 0
+             WHEN $3 = 1 THEN GREATEST(1, repetitions)
+             ELSE GREATEST(0, repetitions - 1)
+           END,
+           due_date = NOW()
+       WHERE id = $4
+       RETURNING ${CARD_COLUMNS}`,
+      [review.previous_interval, review.previous_ease, review.rating, review.card_id],
+    );
+
+    const cardRow = updated.rows[0];
+    if (!cardRow) {
+      throw new AppError(404, 'CARD_NOT_FOUND', 'Card not found');
+    }
+
+    await client.query('DELETE FROM reviews WHERE id = $1 AND user_id = $2', [
+      reviewId,
+      req.user!.id,
+    ]);
+
+    const deckResult = await client.query<{ name: string; color: string }>(
+      'SELECT name, color FROM decks WHERE id = $1',
+      [cardRow.deck_id],
+    );
+
+    return {
+      ...mapCard(cardRow),
+      deckName: deckResult.rows[0]?.name ?? 'Deck',
+      deckColor: deckResult.rows[0]?.color ?? '#1B6B52',
+    };
+  });
+
+  res.json({ card: restored });
+});

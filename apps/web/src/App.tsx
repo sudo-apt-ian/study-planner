@@ -35,6 +35,7 @@ function AppRoutes() {
           <Route path="/decks" element={<DecksPage />} />
           <Route path="/groups" element={<GroupsPage />} />
           <Route path="/groups/:groupId" element={<GroupDetailPage />} />
+          <Route path="/groups/:groupId/quizzes/:quizId" element={<GroupDetailPage />} />
           <Route path="/review" element={<ReviewPage />} />
           <Route path="/pomodoro" element={<PomodoroPage />} />
           <Route path="/stats" element={<StatsPage />} />

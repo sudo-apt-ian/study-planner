@@ -1,7 +1,20 @@
-import { BookOpen, Pause, Play, RotateCcw, Settings2, SkipForward } from 'lucide-react';
+import {
+  BookOpen,
+  CloudRain,
+  Coffee,
+  Pause,
+  Play,
+  RotateCcw,
+  Settings2,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  Waves,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDecks } from '@/features/decks/decksApi';
+import type { AmbientSoundId } from './ambientAudio';
 import { useStudySessions } from './pomodoroApi';
 import { formatTimerClock, usePomodoro } from './PomodoroProvider';
 import { PomodoroSettingsModal } from './PomodoroSettingsModal';
@@ -282,6 +295,66 @@ export function PomodoroPage() {
                   ? 'Could not load decks right now.'
                   : 'Finished focus sessions are saved to this deck.'}
             </p>
+          </div>
+
+          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[var(--color-ink)]">Ambient sound</h2>
+              {timer.ambientSound !== 'off' && (
+                <button
+                  type="button"
+                  onClick={() => timer.setAmbientSound('off')}
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] cursor-pointer"
+                >
+                  <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+                  Mute
+                </button>
+              )}
+            </div>
+
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: 'rain', label: 'Rain', icon: CloudRain },
+                  { id: 'brown', label: 'Brown', icon: Waves },
+                  { id: 'cafe', label: 'Cafe', icon: Coffee },
+                ] as Array<{ id: AmbientSoundId; label: string; icon: typeof CloudRain }>
+              ).map(({ id, label, icon: Icon }) => {
+                const active = timer.ambientSound === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => timer.setAmbientSound(active ? 'off' : id)}
+                    className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
+                      active
+                        ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)] font-semibold'
+                        : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {timer.ambientSound !== 'off' && (
+              <label className="mt-3 flex items-center gap-2.5 text-xs text-[var(--color-ink-muted)]">
+                <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <input
+                  type="range"
+                  min={0.05}
+                  max={1}
+                  step={0.05}
+                  value={timer.ambientVolume}
+                  onChange={(e) => timer.setAmbientVolume(Number(e.target.value))}
+                  aria-label="Ambient sound volume"
+                  className="w-full accent-[var(--color-accent)] cursor-pointer"
+                />
+              </label>
+            )}
           </div>
 
           <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">

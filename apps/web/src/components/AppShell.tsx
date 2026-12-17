@@ -3,19 +3,25 @@ import {
   BarChart3,
   BookOpen,
   Clock,
+  HelpCircle,
   Layers,
   LogOut,
   Moon,
   Pause,
   Play,
+  Search,
   Sun,
   Users,
+  Volume2,
   WifiOff,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
+import { CommandPalette } from '@/components/CommandPalette';
+import { DailyGoalWidget } from '@/components/DailyGoalWidget';
 import { KwadernoLogo } from '@/components/KwadernoLogo';
 import { NotificationsBell } from '@/components/NotificationsBell';
+import { ShortcutsModal } from '@/components/ShortcutsModal';
 import { useTheme } from '@/components/ThemeProvider';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { formatTimerClock, usePomodoro } from '@/features/pomodoro/PomodoroProvider';
@@ -48,6 +54,8 @@ export function AppShell() {
   const { theme, toggleTheme } = useTheme();
   const timer = usePomodoro();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   const healthQuery = useQuery({
@@ -56,6 +64,34 @@ export function AppShell() {
     retry: 1,
     staleTime: 30_000,
   });
+
+  useEffect(() => {
+    function onGlobalKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setShortcutsOpen(false);
+        setPaletteOpen((prev) => !prev);
+        return;
+      }
+      if (event.key === '?' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        const target = event.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+        ) {
+          return;
+        }
+        event.preventDefault();
+        setPaletteOpen(false);
+        setShortcutsOpen((prev) => !prev);
+      }
+    }
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, []);
 
   useEffect(() => {
     if (!accountMenuOpen) return;
@@ -107,6 +143,15 @@ export function AppShell() {
             </Link>
           )}
 
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Quick search and commands"
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+          </button>
+
           <NotificationsBell compact align="right" />
 
           <button
@@ -155,6 +200,17 @@ export function AppShell() {
                     type="button"
                     onClick={() => {
                       setAccountMenuOpen(false);
+                      setShortcutsOpen(true);
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
+                  >
+                    <HelpCircle className="h-4 w-4 text-[var(--color-ink-muted)]" aria-hidden="true" />
+                    Shortcuts &amp; SM-2 guide
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
                       void logout();
                     }}
                     className="flex min-h-[44px] w-full items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] cursor-pointer"
@@ -172,39 +228,75 @@ export function AppShell() {
       {/* Desktop sticky sidebar */}
       <aside
         aria-label="Primary navigation"
-        className="hidden md:sticky md:top-0 md:z-20 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:justify-between border-r border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-5 py-6"
+        className="hidden md:sticky md:top-0 md:z-20 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:justify-between border-r border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-5 py-5"
       >
-        <div className="space-y-6">
-          <div className="flex items-center justify-between gap-2">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-1.5">
             <Link to="/decks" className="flex items-center gap-2.5 min-w-0">
               <KwadernoLogo className="h-8 w-8 shrink-0" />
               <span className="font-serif-display text-2xl leading-none text-[var(--color-ink)]">
                 Kwaderno
               </span>
             </Link>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={theme === 'dark' ? 'Light mode' : 'Dark study mode'}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
+            <div className="flex items-center gap-0.5 shrink-0">
+              {timer.ambientSound !== 'off' && (
+                <button
+                  type="button"
+                  onClick={() => timer.setAmbientSound('off')}
+                  aria-label={`Mute ${timer.ambientSound} ambient sound`}
+                  title={`Playing ${timer.ambientSound} — click to mute`}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--color-accent-soft)] text-[var(--color-accent)] hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                >
+                  <Volume2 className="h-4 w-4" aria-hidden="true" />
+                </button>
               )}
-            </button>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(true)}
+                aria-label="Keyboard shortcuts and SM-2 guide"
+                title="Shortcuts & SM-2 guide (?)"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+              >
+                <HelpCircle className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={theme === 'dark' ? 'Light mode' : 'Dark study mode'}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Moon className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
 
-          <nav className="flex flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-ink-muted)] hover:border-[var(--color-ink-muted)]/40 hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Quick jump...
+            </span>
+            <kbd className="rounded bg-[var(--color-surface-subtle)] px-1.5 py-0.5 font-mono text-[10px] font-medium">
+              Ctrl K
+            </kbd>
+          </button>
+
+          <nav className="flex flex-col gap-0.5">
             {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
                 className={({ isActive }) =>
                   [
-                    'flex min-h-[44px] items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
+                    'flex min-h-[40px] items-center gap-3 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
                     isActive
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] font-semibold'
                       : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)]',
@@ -216,10 +308,12 @@ export function AppShell() {
               </NavLink>
             ))}
 
-            <div className="mt-2 pt-2 border-t border-[var(--color-border)]">
+            <div className="mt-1.5 pt-1.5 border-t border-[var(--color-border)]">
               <NotificationsBell />
             </div>
           </nav>
+
+          <DailyGoalWidget />
 
           {timer.isActiveSession && (
             <div
@@ -350,6 +444,13 @@ export function AppShell() {
           </NavLink>
         ))}
       </nav>
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+      />
+
+      {shortcutsOpen && <ShortcutsModal onClose={() => setShortcutsOpen(false)} />}
     </div>
   );
 }

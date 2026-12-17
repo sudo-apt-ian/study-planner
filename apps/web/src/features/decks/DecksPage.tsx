@@ -3,20 +3,26 @@ import {
   BookOpen,
   Download,
   Edit3,
+  Loader2,
   Plus,
   RefreshCw,
   Search,
+  Sparkles,
+  Timer,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/ToastProvider';
+import { usePomodoro } from '@/features/pomodoro/PomodoroProvider';
+import { RichCardText } from '@/lib/cardText';
 import { exportCardsToCsv } from '@/lib/csv';
 import { CardFormModal } from './CardFormModal';
 import { CsvImportModal } from './CsvImportModal';
 import { DeckFormModal } from './DeckFormModal';
+import { STARTER_DECKS, type StarterDeckTemplate } from './starterDecks';
 import {
   useBulkImportCards,
   useCards,
@@ -52,6 +58,8 @@ function formatCardSchedule(card: Card): { label: string; toneClass: string } {
 
 export function DecksPage() {
   const { toast } = useToast();
+  const navigate = useNavigate();
+  const timer = usePomodoro();
   const decksQuery = useDecks();
   const createDeck = useCreateDeck();
   const updateDeck = useUpdateDeck();
@@ -60,6 +68,7 @@ export function DecksPage() {
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [loadingStarterId, setLoadingStarterId] = useState<string | null>(null);
 
   const [deckModal, setDeckModal] = useState<{ open: boolean; deck: DeckWithCounts | null }>({
     open: false,
@@ -101,6 +110,40 @@ export function DecksPage() {
     if (selectedTag) set.add(selectedTag);
     return [...set].sort();
   }, [tagSourceCards, selectedTag]);
+
+  async function handleLoadStarterDeck(template: StarterDeckTemplate) {
+    if (loadingStarterId) return;
+    setLoadingStarterId(template.id);
+    try {
+      const { deck: created } = await createDeck.mutateAsync({
+        name: template.name,
+        description: template.description,
+        color: template.color,
+      });
+      await bulkImport.mutateAsync({
+        deckId: created.id,
+        cards: template.cards,
+      });
+      setSelectedDeckId(created.id);
+      setSelectedTag(null);
+      toast({
+        message: `Loaded "${template.name}" with ${template.cards.length} flashcards.`,
+      });
+    } catch {
+      toast({
+        tone: 'error',
+        message: 'Could not load starter deck. Please try again.',
+      });
+    } finally {
+      setLoadingStarterId(null);
+    }
+  }
+
+  function handleStartFocusReview(deck: DeckWithCounts) {
+    timer.startFocusForDeck(deck.id);
+    toast({ message: `Started 25m focus session for "${deck.name}".` });
+    navigate(`/review?deckId=${deck.id}`);
+  }
 
   function handleExportCsv() {
     if (!activeDeck || cards.length === 0) return;
@@ -190,22 +233,77 @@ export function DecksPage() {
           </button>
         </div>
       ) : decks.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-10 text-center space-y-3">
-          <h2 className="font-serif-display text-2xl text-[var(--color-ink)]">
-            No study decks yet
-          </h2>
-          <p className="text-sm text-[var(--color-ink-muted)] max-w-md mx-auto">
-            Create your first deck to start organizing flashcards and scheduling daily spaced
-            repetition reviews.
-          </p>
-          <button
-            type="button"
-            onClick={() => setDeckModal({ open: true, deck: null })}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Create your first deck
-          </button>
+        <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6 sm:p-10 space-y-8">
+          <div className="text-center space-y-3">
+            <h2 className="font-serif-display text-2xl sm:text-3xl text-[var(--color-ink)]">
+              No study decks yet
+            </h2>
+            <p className="text-sm text-[var(--color-ink-muted)] max-w-md mx-auto">
+              Create your own deck from scratch, or load a ready-made starter pack with Markdown
+              and fill-in-the-blank cloze flashcards.
+            </p>
+            <button
+              type="button"
+              onClick={() => setDeckModal({ open: true, deck: null })}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--color-accent)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Create your first deck
+            </button>
+          </div>
+
+          <div className="border-t border-[var(--color-border)] pt-6 space-y-3">
+            <p className="flex items-center justify-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--color-ink-muted)]">
+              <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" aria-hidden="true" />
+              Or try a starter deck in one click
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl mx-auto text-left">
+              {STARTER_DECKS.map((template) => {
+                const isLoadingThis = loadingStarterId === template.id;
+                return (
+                  <div
+                    key={template.id}
+                    className="flex flex-col justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-2 font-semibold text-sm text-[var(--color-ink)]">
+                          <span
+                            className="h-3 w-3 rounded-full shrink-0"
+                            style={{ backgroundColor: template.color }}
+                            aria-hidden="true"
+                          />
+                          {template.name}
+                        </span>
+                        <span className="shrink-0 rounded-md bg-[var(--color-surface-subtle)] px-2 py-0.5 font-mono-tabular text-[11px] text-[var(--color-ink-muted)]">
+                          {template.cards.length} cards
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--color-ink-muted)]">{template.description}</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={loadingStarterId !== null}
+                      onClick={() => void handleLoadStarterDeck(template)}
+                      className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2 text-xs font-semibold text-[var(--color-ink)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                    >
+                      {isLoadingThis ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          Loading deck...
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          Load sample deck
+                        </>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       ) : (
         <>
@@ -284,13 +382,24 @@ export function DecksPage() {
                       </span>
                     </div>
 
-                    <Link
-                      to={`/review?deckId=${deck.id}`}
-                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-                    >
-                      <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                      Study
-                    </Link>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleStartFocusReview(deck)}
+                        title="Start a linked Pomodoro timer and review this deck"
+                        className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--color-focus-amber)] hover:bg-[var(--color-focus-amber-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-amber)] cursor-pointer"
+                      >
+                        <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+                        Focus
+                      </button>
+                      <Link
+                        to={`/review?deckId=${deck.id}`}
+                        className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                        Study
+                      </Link>
+                    </div>
                   </div>
                 </article>
               );
@@ -424,17 +533,21 @@ export function DecksPage() {
                             <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-ink-muted)] mb-0.5">
                               Front
                             </p>
-                            <p className="text-sm text-[var(--color-ink)] whitespace-pre-wrap break-words">
-                              {card.front}
-                            </p>
+                            <RichCardText
+                              text={card.front}
+                              revealCloze
+                              className="text-sm text-[var(--color-ink)]"
+                            />
                           </div>
                           <div>
                             <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-ink-muted)] mb-0.5">
                               Back
                             </p>
-                            <p className="text-sm text-[var(--color-ink-muted)] whitespace-pre-wrap break-words">
-                              {card.back}
-                            </p>
+                            <RichCardText
+                              text={card.back}
+                              revealCloze
+                              className="text-sm text-[var(--color-ink-muted)]"
+                            />
                           </div>
                           <div className="md:col-span-2 flex flex-wrap items-center gap-1.5">
                             <span

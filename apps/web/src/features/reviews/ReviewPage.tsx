@@ -1,9 +1,35 @@
 import { evaluateReview, type ReviewCard, type ReviewRating } from '@study-planner/shared';
-import { ArrowLeft, BarChart3, Check, RefreshCw, RotateCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  BarChart3,
+  Check,
+  Edit3,
+  Keyboard,
+  RefreshCw,
+  RotateCw,
+  Sparkles,
+  Undo2,
+} from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useDecks } from '@/features/decks/decksApi';
-import { useReviewQueue, useSubmitReview } from './reviewsApi';
+import { useToast } from '@/components/ToastProvider';
+import { CardFormModal } from '@/features/decks/CardFormModal';
+import { useDecks, useUpdateCard } from '@/features/decks/decksApi';
+import {
+  RichCardText,
+  compareTypedAnswer,
+  hasClozeSyntax,
+  type TypedAnswerResult,
+} from '@/lib/cardText';
+import { useReviewQueue, useSubmitReview, useUndoReview } from './reviewsApi';
 
 interface RatingOption {
   rating: ReviewRating;
@@ -53,13 +79,34 @@ function ReviewSession({
   deckId: string | null;
   onSelectDeck: (nextDeckId: string | null) => void;
 }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   const decksQuery = useDecks();
   const queue = useReviewQueue(deckId);
   const submitReview = useSubmitReview();
+  const undoReview = useUndoReview();
+  const updateCard = useUpdateCard();
+
   const [flipped, setFlipped] = useState(false);
   const [reviewedCount, setReviewedCount] = useState(0);
   const [goodEasyCount, setGoodEasyCount] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [lastReview, setLastReview] = useState<{
+    reviewId: string;
+    wasGoodEasy: boolean;
+  } | null>(null);
+
+  // Interactive modes
+  const [typeMode, setTypeMode] = useState(false);
+  const [typedAnswer, setTypedAnswer] = useState('');
+  const [typedResult, setTypedResult] = useState<TypedAnswerResult | null>(null);
+  const [editingCard, setEditingCard] = useState<ReviewCard | null>(null);
+
+  // Swipe-to-rate pointer state
+  const dragStartRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
+  const didDragRef = useRef(false);
+  const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
 
   const decks = decksQuery.data ?? [];
   const cards = queue.data?.cards ?? [];
@@ -69,6 +116,10 @@ function ReviewSession({
   useEffect(() => {
     setFlipped(false);
     setActionError(null);
+    setTypedAnswer('');
+    setTypedResult(null);
+    setDragOffset({ x: 0, y: 0 });
+    setIsDragging(false);
   }, [card?.id]);
 
   const rate = useCallback(
@@ -77,12 +128,14 @@ function ReviewSession({
 
       setActionError(null);
       try {
-        await submitReview.mutateAsync({ cardId: card.id, rating });
+        const result = await submitReview.mutateAsync({ cardId: card.id, rating });
+        const wasGoodEasy = rating === 3 || rating === 4;
         setFlipped(false);
         setReviewedCount((count) => count + 1);
-        if (rating === 3 || rating === 4) {
+        if (wasGoodEasy) {
           setGoodEasyCount((count) => count + 1);
         }
+        setLastReview({ reviewId: result.review.id, wasGoodEasy });
       } catch (error) {
         setActionError(
           error instanceof Error ? error.message : 'Could not save your review. Please try again.',
@@ -92,12 +145,42 @@ function ReviewSession({
     [card, flipped, submitReview],
   );
 
+  const handleUndo = useCallback(async () => {
+    if (!lastReview || undoReview.isPending) return;
+    setActionError(null);
+    try {
+      await undoReview.mutateAsync(lastReview.reviewId);
+      setReviewedCount((count) => Math.max(0, count - 1));
+      if (lastReview.wasGoodEasy) {
+        setGoodEasyCount((count) => Math.max(0, count - 1));
+      }
+      setLastReview(null);
+      toast({ tone: 'info', message: 'Last rating undone — card restored.' });
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not undo last rating.');
+    }
+  }, [lastReview, undoReview, toast]);
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (editingCard) return;
+
       const target = event.target as HTMLElement | null;
       const tagName = target?.tagName;
 
       if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') {
+        return;
+      }
+
+      if ((event.key.toLowerCase() === 'z' && !event.altKey) && lastReview) {
+        event.preventDefault();
+        void handleUndo();
+        return;
+      }
+
+      if (event.key.toLowerCase() === 'e' && !event.metaKey && !event.ctrlKey && card) {
+        event.preventDefault();
+        setEditingCard(card);
         return;
       }
 
@@ -124,7 +207,65 @@ function ReviewSession({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [card, flipped, rate]);
+  }, [card, editingCard, flipped, handleUndo, lastReview, rate]);
+
+  function handleTypeSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!card) return;
+    const expected = hasClozeSyntax(card.front) ? card.front : card.back;
+    setTypedResult(compareTypedAnswer(typedAnswer, expected));
+    setFlipped(true);
+  }
+
+  function handlePointerDown(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!flipped || submitReview.isPending) return;
+    dragStartRef.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+    didDragRef.current = false;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function handlePointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!dragStartRef.current || dragStartRef.current.pointerId !== e.pointerId) return;
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+      didDragRef.current = true;
+      setIsDragging(true);
+    }
+    if (didDragRef.current) {
+      setDragOffset({ x: dx, y: Math.min(20, dy) });
+    }
+  }
+
+  function handlePointerUp(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!dragStartRef.current || dragStartRef.current.pointerId !== e.pointerId) return;
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    dragStartRef.current = null;
+    setIsDragging(false);
+    setDragOffset({ x: 0, y: 0 });
+
+    if (!didDragRef.current) return;
+
+    if (dx > 95) {
+      void rate(3); // Good
+    } else if (dx < -95) {
+      void rate(1); // Again
+    } else if (dy < -85) {
+      void rate(4); // Easy
+    }
+  }
+
+  const swipeHint =
+    !isDragging
+      ? null
+      : dragOffset.x > 45
+        ? { label: 'Good', className: 'bg-[var(--color-accent)] text-white' }
+        : dragOffset.x < -45
+          ? { label: 'Again', className: 'bg-[var(--color-danger)] text-white' }
+          : dragOffset.y < -45
+            ? { label: 'Easy', className: 'bg-[var(--color-info)] text-white' }
+            : null;
 
   if (queue.isLoading) {
     return (
@@ -168,12 +309,16 @@ function ReviewSession({
       const accuracy = Math.round((goodEasyCount / reviewedCount) * 100);
       return (
         <div className="mx-auto max-w-xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-8 sm:p-12 text-center space-y-5">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-            <Check className="h-6 w-6" aria-hidden="true" />
-          </span>
+          <div className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+            <Check className="h-7 w-7" aria-hidden="true" />
+            <Sparkles
+              className="absolute -right-1 -top-1 h-5 w-5 text-[var(--color-focus-amber)]"
+              aria-hidden="true"
+            />
+          </div>
           <div className="space-y-1.5">
             <h2 className="font-serif-display text-3xl text-[var(--color-ink)]">
-              Session complete
+              Session complete!
             </h2>
             <p className="text-sm text-[var(--color-ink-muted)]">
               You reviewed <strong className="text-[var(--color-ink)]">{reviewedCount}</strong>{' '}
@@ -182,6 +327,17 @@ function ReviewSession({
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            {lastReview && (
+              <button
+                type="button"
+                disabled={undoReview.isPending}
+                onClick={() => void handleUndo()}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
+              >
+                <Undo2 className="h-4 w-4" aria-hidden="true" />
+                Undo last
+              </button>
+            )}
             {dueCount > 0 && (
               <button
                 type="button"
@@ -256,10 +412,11 @@ function ReviewSession({
   const position = Math.min(reviewedCount + 1, total);
   const progress = total === 0 ? 0 : (position / total) * 100;
   const remainingCount = dueCount > cards.length ? dueCount - cards.length : 0;
+  const cardHasCloze = hasClozeSyntax(card.front);
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to="/decks"
           className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
@@ -268,7 +425,45 @@ function ReviewSession({
           Decks
         </Link>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {lastReview && (
+            <button
+              type="button"
+              disabled={undoReview.isPending}
+              onClick={() => void handleUndo()}
+              title="Undo last rating (Z)"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] cursor-pointer disabled:opacity-50"
+            >
+              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Undo
+            </button>
+          )}
+
+          <button
+            type="button"
+            aria-pressed={typeMode}
+            onClick={() => setTypeMode((v) => !v)}
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              typeMode
+                ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
+                : 'border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
+            }`}
+          >
+            <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
+            Type answer
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setEditingCard(card)}
+            title="Quick edit card (E)"
+            aria-label="Edit current flashcard"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] cursor-pointer"
+          >
+            <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Edit</span>
+          </button>
+
           {decks.length > 0 && (
             <select
               aria-label="Filter review queue by deck"
@@ -279,16 +474,11 @@ function ReviewSession({
               <option value="">All due decks</option>
               {decks.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name} ({d.dueCount} due)
+                  {d.name} ({d.dueCount})
                 </option>
               ))}
             </select>
           )}
-          <span className="font-mono-tabular text-xs text-[var(--color-ink-muted)] whitespace-nowrap">
-            {remainingCount > 0
-              ? `${cards.length} / ${dueCount} due`
-              : `${dueCount} due`}
-          </span>
         </div>
       </div>
 
@@ -301,6 +491,10 @@ function ReviewSession({
           {card.repetitions === 0
             ? ' · new card'
             : ` · ${card.interval} day${card.interval === 1 ? '' : 's'} interval`}
+          {' · '}
+          <span className="font-mono-tabular">
+            {remainingCount > 0 ? `${cards.length}/${dueCount} due` : `${dueCount} due`}
+          </span>
         </p>
       </div>
 
@@ -332,13 +526,46 @@ function ReviewSession({
         </div>
       )}
 
-      {/* Keying by card.id guarantees a new card mounts on its Front face with zero answer flash */}
-      <div key={card.id} className="[perspective:1200px]">
+      {/* Keyed by card.id to eliminate reverse-flip answer flash; supports pointer swipe when flipped */}
+      <div
+        key={card.id}
+        className="relative [perspective:1200px] touch-pan-y select-none"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={() => {
+          dragStartRef.current = null;
+          setIsDragging(false);
+          setDragOffset({ x: 0, y: 0 });
+        }}
+        style={{
+          transform: isDragging
+            ? `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0) rotate(${dragOffset.x * 0.035}deg)`
+            : undefined,
+          transition: isDragging ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+      >
+        {swipeHint && (
+          <div className="pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-center">
+            <span
+              className={`rounded-full px-4 py-1 text-xs font-bold uppercase tracking-wider shadow-md ${swipeHint.className}`}
+            >
+              Release for {swipeHint.label}
+            </span>
+          </div>
+        )}
+
         <div
           role="button"
           tabIndex={0}
           aria-label={flipped ? 'Show front of card' : 'Show back of card'}
-          onClick={() => setFlipped((value) => !value)}
+          onClick={() => {
+            if (didDragRef.current) {
+              didDragRef.current = false;
+              return;
+            }
+            setFlipped((value) => !value);
+          }}
           onKeyDown={(e) => {
             if (e.code === 'Space' || e.key === 'Enter') {
               e.preventDefault();
@@ -356,13 +583,15 @@ function ReviewSession({
             aria-hidden={flipped}
           >
             <div className="flex items-center justify-between gap-3 text-xs font-medium uppercase tracking-wider text-[var(--color-ink-muted)]">
-              <span>Front</span>
+              <span>{cardHasCloze ? 'Fill in the blank' : 'Front'}</span>
               <span className="hidden sm:inline">Click or press Space to flip</span>
             </div>
             <div className="flex flex-1 items-center justify-center py-4 sm:py-8">
-              <p className="font-serif-display whitespace-pre-wrap break-words text-center text-2xl leading-snug text-[var(--color-ink)] sm:text-3xl">
-                {card.front}
-              </p>
+              <RichCardText
+                text={card.front}
+                revealCloze={false}
+                className="font-serif-display text-center text-2xl leading-snug text-[var(--color-ink)] sm:text-3xl w-full"
+              />
             </div>
           </div>
 
@@ -377,34 +606,98 @@ function ReviewSession({
           >
             <div className="flex items-center justify-between gap-3 text-xs font-medium uppercase tracking-wider text-[var(--color-accent)]">
               <span>Answer</span>
-              <span className="hidden sm:inline">Press 1–4 to rate recall</span>
+              <span className="hidden sm:inline">Swipe ← Again · → Good · ↑ Easy</span>
             </div>
-            <div className="flex flex-1 items-center justify-center py-4 sm:py-8">
-              <p className="whitespace-pre-wrap break-words text-center text-lg leading-relaxed text-[var(--color-ink)] sm:text-xl">
-                {card.back}
-              </p>
+            <div className="flex flex-1 flex-col items-center justify-center gap-4 py-4 sm:py-6">
+              {cardHasCloze && (
+                <RichCardText
+                  text={card.front}
+                  revealCloze={true}
+                  className="font-serif-display text-center text-xl leading-snug text-[var(--color-ink)] sm:text-2xl w-full"
+                />
+              )}
+              <RichCardText
+                text={card.back}
+                revealCloze={true}
+                className="text-center text-lg leading-relaxed text-[var(--color-ink)] sm:text-xl w-full"
+              />
+
+              {typedResult && (
+                <div className="w-full max-w-md rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3 text-left text-xs space-y-1.5">
+                  <div className="flex items-center justify-between font-semibold">
+                    <span className="text-[var(--color-ink-muted)]">Your typed recall</span>
+                    <span
+                      className={
+                        typedResult.score >= 80
+                          ? 'text-[var(--color-accent)]'
+                          : typedResult.score >= 50
+                            ? 'text-[var(--color-focus-amber)]'
+                            : 'text-[var(--color-danger)]'
+                      }
+                    >
+                      {typedResult.isExact ? 'Exact match!' : `${typedResult.score}% match`}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {typedResult.tokens.map((tok, i) => (
+                      <span
+                        key={i}
+                        className={`rounded px-1.5 py-0.5 ${
+                          tok.matched
+                            ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] font-medium'
+                            : 'bg-[var(--color-danger-soft)] text-[var(--color-danger)]'
+                        }`}
+                      >
+                        {tok.text}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
       </div>
 
       {!flipped ? (
-        <div className="flex flex-col items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setFlipped(true)}
-            className="inline-flex min-h-[48px] w-full sm:w-auto sm:min-w-[240px] items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
-          >
-            <RotateCw className="h-4 w-4" aria-hidden="true" />
-            Show answer
-            <kbd className="hidden sm:inline-block rounded bg-white/20 px-1.5 py-0.5 font-mono text-[11px]">
-              Space
-            </kbd>
-          </button>
-          <p className="text-xs text-[var(--color-ink-muted)]">
-            Recall the answer first, then flip to rate honestly.
-          </p>
-        </div>
+        typeMode ? (
+          <form onSubmit={handleTypeSubmit} className="space-y-2.5">
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                autoFocus
+                value={typedAnswer}
+                onChange={(e) => setTypedAnswer(e.target.value)}
+                placeholder="Type your answer and press Enter to check..."
+                aria-label="Type your answer"
+                className="min-h-[48px] flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-4 py-2.5 text-sm text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+              />
+              <button
+                type="submit"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
+              >
+                Check &amp; flip
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setFlipped(true)}
+              className="inline-flex min-h-[48px] w-full sm:w-auto sm:min-w-[240px] items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+            >
+              <RotateCw className="h-4 w-4" aria-hidden="true" />
+              Show answer
+              <kbd className="hidden sm:inline-block rounded bg-white/20 px-1.5 py-0.5 font-mono text-[11px]">
+                Space
+              </kbd>
+            </button>
+            <p className="text-xs text-[var(--color-ink-muted)]">
+              Recall the answer first, then flip to rate honestly.
+            </p>
+          </div>
+        )
       ) : (
         <div className="space-y-2.5">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -429,10 +722,23 @@ function ReviewSession({
             })}
           </div>
           <p className="text-center text-xs text-[var(--color-ink-muted)]">
-            Press <kbd className="font-mono">1–4</kbd> to rate or{' '}
-            <kbd className="font-mono">Space</kbd> to flip back.
+            Swipe card or press <kbd className="font-mono">1–4</kbd> to rate ·{' '}
+            <kbd className="font-mono">Z</kbd> undo · <kbd className="font-mono">E</kbd> edit
           </p>
         </div>
+      )}
+
+      {editingCard && (
+        <CardFormModal
+          deckId={editingCard.deckId}
+          initial={editingCard}
+          onClose={() => setEditingCard(null)}
+          onSubmit={async (data) => {
+            await updateCard.mutateAsync({ id: editingCard.id, data });
+            void queryClient.invalidateQueries({ queryKey: ['review-queue'] });
+            toast({ message: 'Flashcard updated.' });
+          }}
+        />
       )}
     </div>
   );
