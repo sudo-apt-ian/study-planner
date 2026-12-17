@@ -1955,6 +1955,45 @@ groupsRouter.post(
     }
 
     const timerSeconds = normalizeQuizSettings(quiz.settings).timerSeconds;
+    const { rows: answerCountRows } = await query<{
+      answer_count: number;
+      last_answer_at: Date | null;
+    }>(
+      `SELECT COUNT(*)::int AS answer_count, MAX(created_at) AS last_answer_at
+       FROM quiz_answers
+       WHERE question_id = $1`,
+      [current.id],
+    );
+    const { rows: memberCountRows } = await query<{ member_count: number }>(
+      `SELECT COUNT(*)::int AS member_count
+       FROM group_members
+       WHERE group_id = $1`,
+      [groupId],
+    );
+    const answerCount = answerCountRows[0]?.answer_count ?? 0;
+    const memberCount = memberCountRows[0]?.member_count ?? 0;
+    const revealDelaySeconds =
+      normalizeQuizSettings(quiz.settings).revealDelaySeconds ?? 0;
+    const revealAt =
+      answerCount > 0 &&
+      answerCount >= memberCount &&
+      memberCount > 0 &&
+      revealDelaySeconds > 0 &&
+      answerCountRows[0]?.last_answer_at
+        ? new Date(
+            answerCountRows[0].last_answer_at.getTime() +
+              revealDelaySeconds * 1000,
+          )
+        : null;
+
+    if (revealAt && Date.now() >= revealAt.getTime()) {
+      throw new AppError(
+        409,
+        'QUIZ_REVEALED',
+        'This question has already been revealed',
+      );
+    }
+
     if (
       timerSeconds &&
       current.opens_at &&
