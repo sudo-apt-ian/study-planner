@@ -111,6 +111,7 @@ With the API and web running (and a real database for full coverage):
 26. After a mixed/custom/bank quiz finishes, open the room and click **Play again**. Confirm it creates a new quiz via replay instead of being blocked by the missing deck ID, and that the new quiz loads in the lobby.
 27. During an active question with no answer submitted, press **1–4** and confirm the corresponding option is selected and submitted. Confirm the shortcuts do not fire while focus is in an input/textarea/select, and that the answer feedback is announced politely to assistive technology.
 28. With reduced motion enabled, confirm the live status pulse and loading spinners do not animate. Tab to an answer option and confirm a visible focus ring appears. Confirm the team and player leaderboards are exposed as labelled lists to assistive technology.
+29. On a narrow/mobile viewport during an active question, confirm a sticky bar shows question number, remaining time (or “No timer”), and answered count. Confirm it stays visible while scrolling the leaderboard/answers and does not overlap interactive controls.
 
 ## Headless end-to-end result
 

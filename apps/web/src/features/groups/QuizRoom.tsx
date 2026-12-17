@@ -319,6 +319,24 @@ export function QuizRoom({
         </div>
       ) : null}
 
+      {state.quiz.status === 'active' && question ? (
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2 shadow-sm lg:hidden">
+          <span className="text-xs font-semibold text-[var(--color-ink-muted)]">
+            Question {question.index + 1}/{state.quiz.questionCount}
+          </span>
+          <span role="timer" className="text-xs font-semibold text-[var(--color-ink)]">
+            {timerEndsAt
+              ? timeUp
+                ? "Time's up"
+                : `${timerRemaining}s left`
+              : 'No timer'}
+          </span>
+          <span className="text-xs text-[var(--color-ink-muted)]">
+            {answeredCount}/{state.members.length} answered
+          </span>
+        </div>
+      ) : null}
+
       {state.quiz.status === 'lobby' ? (
         <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
