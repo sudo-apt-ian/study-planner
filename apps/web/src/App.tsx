@@ -6,15 +6,31 @@ import { ToastProvider } from '@/components/ToastProvider';
 import { AuthPage } from '@/features/auth/AuthPage';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { DecksPage } from '@/features/decks/DecksPage';
-import { GroupsPage } from '@/features/groups/GroupsPage';
-import { PomodoroPage } from '@/features/pomodoro/PomodoroPage';
 import { PomodoroProvider } from '@/features/pomodoro/PomodoroProvider';
-import { ReviewPage } from '@/features/reviews/ReviewPage';
-import { StatsPage } from '@/features/stats/StatsPage';
 
 const GroupDetailPage = lazy(() =>
   import('@/features/groups/GroupDetailPage').then((module) => ({
     default: module.GroupDetailPage,
+  })),
+);
+const GroupsPage = lazy(() =>
+  import('@/features/groups/GroupsPage').then((module) => ({
+    default: module.GroupsPage,
+  })),
+);
+const ReviewPageLazy = lazy(() =>
+  import('@/features/reviews/ReviewPage').then((module) => ({
+    default: module.ReviewPage,
+  })),
+);
+const PomodoroPageLazy = lazy(() =>
+  import('@/features/pomodoro/PomodoroPage').then((module) => ({
+    default: module.PomodoroPage,
+  })),
+);
+const StatsPageLazy = lazy(() =>
+  import('@/features/stats/StatsPage').then((module) => ({
+    default: module.StatsPage,
   })),
 );
 
@@ -49,9 +65,9 @@ function AppRoutes() {
             <Route path="/groups" element={<GroupsPage />} />
             <Route path="/groups/:groupId" element={<GroupDetailPage />} />
             <Route path="/groups/:groupId/quizzes/:quizId" element={<GroupDetailPage />} />
-            <Route path="/review" element={<ReviewPage />} />
-            <Route path="/pomodoro" element={<PomodoroPage />} />
-            <Route path="/stats" element={<StatsPage />} />
+            <Route path="/review" element={<ReviewPageLazy />} />
+            <Route path="/pomodoro" element={<PomodoroPageLazy />} />
+            <Route path="/stats" element={<StatsPageLazy />} />
           </Route>
         </Routes>
       </Suspense>
