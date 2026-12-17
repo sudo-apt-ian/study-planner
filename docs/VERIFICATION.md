@@ -113,6 +113,7 @@ With the API and web running (and a real database for full coverage):
 28. With reduced motion enabled, confirm the live status pulse and loading spinners do not animate. Tab to an answer option and confirm a visible focus ring appears. Confirm the team and player leaderboards are exposed as labelled lists to assistive technology.
 29. On a narrow/mobile viewport during an active question, confirm a sticky bar shows question number, remaining time (or “No timer”), and answered count. Confirm it stays visible while scrolling the leaderboard/answers and does not overlap interactive controls.
 30. Start a quiz with a reveal delay, let everyone answer, wait past the reveal time, then attempt a late answer from a client. Confirm the API rejects it as revealed and the score/leaderboard does not change.
+31. Finish a group quiz as host. Confirm the other members receive an unread **Quiz finished** notification in the bell, and that the host does not receive a duplicate self-notification.
 
 ## Headless end-to-end result
 

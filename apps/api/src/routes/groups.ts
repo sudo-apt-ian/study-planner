@@ -2135,6 +2135,20 @@ groupsRouter.post('/:groupId/quizzes/:quizId/finish', async (req, res) => {
        WHERE id = $1`,
       [quizId],
     );
+
+    const { rows: finishMemberRows } = await client.query<{ user_id: string }>(
+      `SELECT user_id
+       FROM group_members
+       WHERE group_id = $1 AND user_id <> $2`,
+      [groupId, userId],
+    );
+    for (const member of finishMemberRows) {
+      await client.query(
+        `INSERT INTO notifications (user_id, group_id, type, title, body)
+         VALUES ($1, $2, 'quiz_finished', 'Quiz finished', $3)`,
+        [member.user_id, groupId, `${quiz.title} is finished.`],
+      );
+    }
   });
 
   res.json(await getQuizState(groupId, quizId, userId));
