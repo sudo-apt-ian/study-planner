@@ -293,7 +293,7 @@ export function QuizRoom({
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${STATUS_STYLES[state.quiz.status]}`}
             >
               {state.quiz.status === 'active' ? (
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none" />
               ) : state.quiz.status === 'lobby' ? (
                 <Lock className="h-3 w-3" aria-hidden="true" />
               ) : (
@@ -340,7 +340,7 @@ export function QuizRoom({
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                 >
                   {startQuiz.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   ) : (
                     <Play className="h-4 w-4" aria-hidden="true" />
                   )}
@@ -439,7 +439,7 @@ export function QuizRoom({
                   isSelected &&
                   ((showReveal && state.correctAnswer !== option) || myAnswer?.isCorrect === false);
                 let classes =
-                  'flex w-full items-center gap-3 rounded-xl border p-4 text-left text-sm font-medium transition cursor-pointer disabled:cursor-not-allowed';
+                  'flex w-full items-center gap-3 rounded-xl border p-4 text-left text-sm font-medium transition cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2';
                 if (isCorrectOption) {
                   classes += ' border-emerald-400 bg-emerald-50 text-emerald-900';
                 } else if (isWrongSelected) {
@@ -543,7 +543,7 @@ export function QuizRoom({
                     className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                   >
                     {nextQuiz.isPending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                     ) : (
                       <Play className="h-4 w-4" aria-hidden="true" />
                     )}
@@ -585,7 +585,7 @@ export function QuizRoom({
                   </h2>
                 </div>
                 {teams.length > 0 ? (
-                  <ol className="mt-4 space-y-2">
+                  <ol aria-label="Team leaderboard" className="mt-4 space-y-2">
                     {teams.map((team, index) => {
                       const isMyTeam = team.memberIds.includes(state.you);
                       return (
@@ -618,7 +618,7 @@ export function QuizRoom({
                     })}
                   </ol>
                 ) : (
-                  <ol className="mt-4 space-y-2">
+                  <ol aria-label="Leaderboard" className="mt-4 space-y-2">
                     {state.leaderboard.map((entry, index) => (
                       <li
                         key={entry.userId}
@@ -786,7 +786,7 @@ export function QuizRoom({
                 className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
               >
                 {createQuiz.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                 ) : (
                   <Play className="h-4 w-4" aria-hidden="true" />
                 )}
