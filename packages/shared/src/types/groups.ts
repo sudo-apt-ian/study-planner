@@ -1,5 +1,7 @@
 export type GroupRole = 'owner' | 'member';
 
+import type { QuizTeam } from '../quiz/teams.js';
+
 export interface Group {
   id: string;
   name: string;
@@ -211,5 +213,6 @@ export interface QuizState {
   currentAnswers: QuizAnswer[];
   leaderboard: QuizLeaderboardEntry[];
   leaderboardVisible: boolean;
+  teams: QuizTeam[];
   timerEndsAt: string | null;
 }

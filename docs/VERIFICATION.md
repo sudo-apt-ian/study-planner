@@ -107,6 +107,7 @@ With the API and web running (and a real database for full coverage):
 22. Finish a quiz and open the host results dashboard. Confirm achievement badges appear for a perfect/winner/cleanup player and that no badge appears for a low-scoring solo result.
 23. Open the notifications bell, click **Enable alerts**, grant browser permission, and confirm **Desktop alerts on**. Allow a second account to start a quiz or invite you; with the tab visible, confirm a desktop notification arrives for the new unread notification. Deny permission and confirm the bell still lists notifications and shows **Alerts blocked**.
 24. Start a team quiz with team size 2, finish it, and open the host results dashboard. Confirm the **Team results** table shows persisted teams, member names, summed scores, correct counts, and answered counts, and that individual player rows still match.
+25. During a live team quiz, confirm the room sidebar shows persisted teams and that team scores update as members answer. Finish the quiz and confirm the final team scores match the results dashboard.
 
 ## Headless end-to-end result
 

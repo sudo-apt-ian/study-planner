@@ -12,11 +12,13 @@ import {
   buildQuizResults,
   buildQuizTeams,
   calculateWeeklyStreak,
+  type QuizTeam,
   type Group,
   type GroupDetail,
   type GroupMember,
   type GroupQuiz,
   type GroupSummary,
+  type QuizLeaderboardEntry,
   type PublicQuizQuestion,
   type QuizAnswer,
   type QuizQuestionSource,
@@ -127,6 +129,11 @@ interface WeeklyLeaderboardRow {
 interface MemberWeekRow {
   user_id: string;
   week_start: string;
+}
+
+interface QuizTeamMemberRow {
+  team_key: string;
+  user_id: string;
 }
 
 interface QuizResultsQuestionRow {
@@ -725,6 +732,42 @@ async function getQuizReview(
   };
 }
 
+function buildLiveTeams(
+  teamRows: QuizTeamMemberRow[],
+  memberRows: QuizMemberRow[],
+  leaderboard: QuizLeaderboardEntry[],
+): QuizTeam[] {
+  const memberIdsByTeam = new Map<string, string[]>();
+  for (const row of teamRows) {
+    const memberIds = memberIdsByTeam.get(row.team_key) ?? [];
+    memberIds.push(row.user_id);
+    memberIdsByTeam.set(row.team_key, memberIds);
+  }
+
+  return [...memberIdsByTeam.entries()].map(([teamKey, memberIds]) => {
+    const members = memberRows.filter((member) =>
+      memberIds.includes(member.user_id),
+    );
+    const scores = memberIds
+      .map((userId) => leaderboard.find((entry) => entry.userId === userId))
+      .filter((entry): entry is QuizLeaderboardEntry => entry !== undefined);
+    return {
+      id: teamKey,
+      name: teamKey.startsWith('team-')
+        ? `Team ${teamKey.slice('team-'.length)}`
+        : teamKey,
+      memberIds,
+      memberNames: members.map((member) => member.user_name),
+      score: scores.reduce((total, entry) => total + entry.score, 0),
+      correctCount: scores.reduce((total, entry) => total + entry.correctCount, 0),
+      answeredCount: scores.reduce(
+        (total, entry) => total + entry.answeredCount,
+        0,
+      ),
+    };
+  });
+}
+
 async function getQuizState(
   groupId: string,
   quizId: string,
@@ -732,25 +775,36 @@ async function getQuizState(
 ): Promise<QuizState> {
   await assertGroupMember(groupId, userId);
   const quiz = await getQuizRow(groupId, quizId);
-  const [{ rows: memberRows }, leaderboard] = await Promise.all([
-    query<QuizMemberRow>(
-      `SELECT gm.user_id, u.name AS user_name, gm.role, gm.joined_at,
-              gm.last_seen_at,
-              EXISTS (
-                SELECT 1 FROM quiz_ready_states r
-                WHERE r.quiz_id = $2 AND r.user_id = gm.user_id
-              ) AS is_ready
-       FROM group_members gm
-       JOIN users u ON u.id = gm.user_id
-       WHERE gm.group_id = $1
-       ORDER BY (gm.role = 'owner') DESC, gm.joined_at ASC`,
-      [groupId, quizId],
-    ),
-    getLeaderboard(groupId, quizId),
-  ]);
+  const [{ rows: memberRows }, leaderboard, { rows: teamRows }] =
+    await Promise.all([
+      query<QuizMemberRow>(
+        `SELECT gm.user_id, u.name AS user_name, gm.role, gm.joined_at,
+                gm.last_seen_at,
+                EXISTS (
+                  SELECT 1 FROM quiz_ready_states r
+                  WHERE r.quiz_id = $2 AND r.user_id = gm.user_id
+                ) AS is_ready
+         FROM group_members gm
+         JOIN users u ON u.id = gm.user_id
+         WHERE gm.group_id = $1
+         ORDER BY (gm.role = 'owner') DESC, gm.joined_at ASC`,
+        [groupId, quizId],
+      ),
+      getLeaderboard(groupId, quizId),
+      query<QuizTeamMemberRow>(
+        `SELECT team_key, user_id
+         FROM quiz_teams
+         WHERE quiz_session_id = $1
+         ORDER BY team_key, user_id`,
+        [quizId],
+      ),
+    ]);
 
   const settings = normalizeQuizSettings(quiz.settings);
   const leaderboardVisible = quiz.status === 'finished' || !settings.hideLeaderboard;
+  const teams = settings.teamsEnabled
+    ? buildLiveTeams(teamRows, memberRows, leaderboard)
+    : [];
 
   const base = {
     quiz: mapQuizStateQuiz(quiz, userId),
@@ -763,6 +817,7 @@ async function getQuizState(
     })),
     leaderboard: leaderboardVisible ? leaderboard : [],
     leaderboardVisible,
+    teams,
     revealAt: null,
   };
 

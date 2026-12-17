@@ -177,13 +177,16 @@ export function QuizRoom({
   const readyCount = state.members.filter((member) => member.ready).length;
   const allMembersReady =
     state.members.length > 0 && state.members.every((member) => member.ready);
-  const teams = state.quiz.settings.teamsEnabled
-    ? buildQuizTeams(
-        state.members,
-        state.leaderboard,
-        state.quiz.settings.teamSize,
-      )
-    : [];
+  const teams =
+    state.teams.length > 0
+      ? state.teams
+      : state.quiz.settings.teamsEnabled
+        ? buildQuizTeams(
+            state.members,
+            state.leaderboard,
+            state.quiz.settings.teamSize,
+          )
+        : [];
 
   function handleToggleReady(): void {
     setActionError(null);
