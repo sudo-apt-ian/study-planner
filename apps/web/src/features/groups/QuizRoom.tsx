@@ -20,6 +20,7 @@ import {
   useFinishQuiz,
   useNextQuiz,
   useQuizState,
+  useReplayQuiz,
   useSaveTemplate,
   useSetQuizReady,
   useStartQuiz,
@@ -88,6 +89,7 @@ export function QuizRoom({
   const nextQuiz = useNextQuiz(groupId, quizId);
   const finishQuiz = useFinishQuiz(groupId, quizId);
   const createQuiz = useCreateQuiz(groupId);
+  const replayQuiz = useReplayQuiz(groupId);
   const addMissed = useAddMissed(groupId, quizId);
   const saveTemplate = useSaveTemplate(groupId, quizId);
   const setQuizReady = useSetQuizReady(groupId, quizId);
@@ -225,20 +227,26 @@ export function QuizRoom({
     finishQuiz.mutate(undefined, { onError: (error) => setActionError(error.message) });
   }
 
-  function handlePlayAgain() {
-    if (!state.quiz.deckId) return;
+  function handlePlayAgain(): void {
     setActionError(null);
-    createQuiz.mutate(
-      {
-        deckId: state.quiz.deckId,
-        questionCount: state.quiz.questionCount,
-        settings: state.quiz.settings,
-      },
-      {
-        onSuccess: (data) => onQuizCreated(data.quiz.id),
-        onError: (error) => setActionError(error.message),
-      },
-    );
+    if (state.quiz.deckId) {
+      createQuiz.mutate(
+        {
+          deckId: state.quiz.deckId,
+          questionCount: state.quiz.questionCount,
+          settings: state.quiz.settings,
+        },
+        {
+          onSuccess: (data) => onQuizCreated(data.quiz.id),
+          onError: (error) => setActionError(error.message),
+        },
+      );
+      return;
+    }
+    replayQuiz.mutate(state.quiz.id, {
+      onSuccess: (data) => onQuizCreated(data.quiz.id),
+      onError: (error) => setActionError(error.message),
+    });
   }
 
   return (
