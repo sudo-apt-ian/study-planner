@@ -164,7 +164,8 @@ Study Planner/
     │   │   │       ├── 007_notifications.sql
     │   │   │       ├── 008_reveal_delay.sql
         │   │   │       ├── 009_group_question_bank.sql
-        │   │   │       └── 010_quiz_teams.sql
+        │   │   │       ├── 010_quiz_teams.sql
+        │   │   │       └── 011_enable_rls_quiz_teams.sql
     │   │   ├── lib/auth.ts               # scrypt hashing + HS256 JWT + tests
     │   │   ├── middleware/               # requireAuth, validateBody, errorHandler
     │   │   └── routes/                   # health, auth, decks, cards, groups, sessions
