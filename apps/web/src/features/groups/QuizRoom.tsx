@@ -211,6 +211,30 @@ export function QuizRoom({
     );
   }
 
+  useEffect(() => {
+    if (state.quiz.status !== 'active') return;
+    if (!question || myAnswer || pendingAnswer || timeUp) return;
+
+    function handleKeyDown(event: KeyboardEvent): void {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+      ) {
+        return;
+      }
+      if (!['1', '2', '3', '4'].includes(event.key)) return;
+      if (!question) return;
+      const optionIndex = Number(event.key) - 1;
+      if (optionIndex >= question.options.length) return;
+      event.preventDefault();
+      handleAnswer(optionIndex);
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [state.quiz.status, question?.id, myAnswer, pendingAnswer, timeUp]);
+
   function handleNext() {
     if (!state.quiz.isHost) return;
     setActionError(null);
@@ -436,6 +460,7 @@ export function QuizRoom({
                     type="button"
                     onClick={() => handleAnswer(optionIndex)}
                     disabled={Boolean(myAnswer) || pendingAnswer || timeUp}
+                    aria-keyshortcuts={String(optionIndex + 1)}
                     className={classes}
                   >
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--color-surface-elevated)] text-xs font-bold text-[var(--color-ink-muted)]">
@@ -455,6 +480,7 @@ export function QuizRoom({
 
             {myAnswer ? (
               <div
+                aria-live="polite"
                 className={`mt-4 rounded-xl border p-4 text-sm ${
                   myAnswer.isCorrect
                     ? 'border-emerald-200 bg-emerald-50 text-emerald-900'

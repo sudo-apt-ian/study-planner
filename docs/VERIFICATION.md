@@ -109,6 +109,7 @@ With the API and web running (and a real database for full coverage):
 24. Start a team quiz with team size 2, finish it, and open the host results dashboard. Confirm the **Team results** table shows persisted teams, member names, summed scores, correct counts, and answered counts, and that individual player rows still match.
 25. During a live team quiz, confirm the room sidebar shows persisted teams and that team scores update as members answer. Finish the quiz and confirm the final team scores match the results dashboard.
 26. After a mixed/custom/bank quiz finishes, open the room and click **Play again**. Confirm it creates a new quiz via replay instead of being blocked by the missing deck ID, and that the new quiz loads in the lobby.
+27. During an active question with no answer submitted, press **1–4** and confirm the corresponding option is selected and submitted. Confirm the shortcuts do not fire while focus is in an input/textarea/select, and that the answer feedback is announced politely to assistive technology.
 
 ## Headless end-to-end result
 
