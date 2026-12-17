@@ -14,7 +14,7 @@ Latest result: **all pass**.
 
 - `typecheck`: shared, API, and web TypeScript projects exit 0.
 - `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
-- `test`: **58 tests**
+- `test`: **62 tests**
   - 15 SM-2 scheduler edge-case tests (`packages/shared/src/sm2/index.test.ts`)
   - 13 stats helper tests (`packages/shared/src/stats/overview.test.ts`): date ranges, streaks, accuracy, and zero-fill behavior
   - 3 quiz scoring tests (`packages/shared/src/quiz/scoring.test.ts`): wrong answers, speed bonuses, and the 50-point floor
@@ -54,7 +54,7 @@ The `apps/api/.env` still contains a placeholder Supabase project (`db.YOUR_PROJ
 leaderboard) could not be executed against real data. Those paths use the same
 query/mapping patterns as the working decks/cards/sessions routes; they need a
 real `DATABASE_URL` and migrations `003_groups_quizzes.sql` through
-`007_notifications.sql` through `009_group_question_bank.sql` for the final end-to-end pass.
+`007_notifications.sql` through `010_quiz_teams.sql` for the final end-to-end pass.
 
 ## UI verification
 
@@ -106,6 +106,7 @@ With the API and web running (and a real database for full coverage):
 21. Open the group page and confirm the weekly challenge card shows the weekly leader, points, quiz count, and all-time leader; switch to All time and confirm the leader badge moves. Finish another quiz and confirm the weekly leader updates. If finished quizzes fall in consecutive weeks, confirm the leaderboard shows a week streak; a week with no finished quizzes should reset it to 1.
 22. Finish a quiz and open the host results dashboard. Confirm achievement badges appear for a perfect/winner/cleanup player and that no badge appears for a low-scoring solo result.
 23. Open the notifications bell, click **Enable alerts**, grant browser permission, and confirm **Desktop alerts on**. Allow a second account to start a quiz or invite you; with the tab visible, confirm a desktop notification arrives for the new unread notification. Deny permission and confirm the bell still lists notifications and shows **Alerts blocked**.
+24. Start a team quiz with team size 2, finish it, and open the host results dashboard. Confirm the **Team results** table shows persisted teams, member names, summed scores, correct counts, and answered counts, and that individual player rows still match.
 
 ## Headless end-to-end result
 
@@ -121,7 +122,7 @@ This is a local verification with a mocked backend, not a CI browser pipeline.
 
 - Database transaction behavior and multi-row aggregates are verified by code review and unit/integration-adjacent tests, not by a live Postgres instance in this environment. This includes the new group/quiz migration, routes, the finished-quiz `review` payload, and the missed-card copy/insert path.
 - The add-missed endpoint is verified only for its unauthenticated 401; its idempotent insert/dedupe logic and the review payload are not runtime-tested against a real database.
-- Custom-question creation, template save/use, custom missed-card copying, quiz settings/timer behavior, ready state, presence timestamps, notifications, the weekly/all-time group leaderboard, the history quiz list/replay, team mode, reveal delay, mixed deck+custom quizzes, group question bank CRUD/bank-only quizzes, and the host results dashboard/export flow are not runtime-tested against a real database; migrations `007_notifications.sql`, `008_reveal_delay.sql`, and `009_group_question_bank.sql` have not been applied in this environment.
+- Custom-question creation, template save/use, custom missed-card copying, quiz settings/timer behavior, ready state, presence timestamps, notifications, the weekly/all-time group leaderboard, the history quiz list/replay, team mode, reveal delay, mixed deck+custom quizzes, group question bank CRUD/bank-only quizzes, team persistence/team results, reveal delay, mixed deck+custom quizzes, and the host results dashboard/export flow are not runtime-tested against a real database; migrations `007_notifications.sql`, `008_reveal_delay.sql`, `009_group_question_bank.sql`, and `010_quiz_teams.sql` have not been applied in this environment.
 - Group/quiz end-to-end behavior has not been driven in a browser here; the manual checklist above is the verification path against a real Supabase database.
 - Group rooms poll every 2 seconds while active and every 3 seconds while in the lobby, rather than using WebSockets; a client opened while offline will catch up on the next poll, but there is no sub-second live push.
 - The end-to-end checks above are local and use a mocked API; they are not wired into a CI browser runner yet.

@@ -113,4 +113,47 @@ describe('buildQuizResults', () => {
     expect(unanswered.mostMissedOption).toBeNull();
     expect(unanswered.optionCounts).toEqual([0, 0, 0, 0]);
   });
+
+  it('aggregates team results from player scores', () => {
+    const results = buildQuizResults({
+      title: 'Teams',
+      isHost: true,
+      questions,
+      answers,
+      teams: [
+        { id: 'team-1', name: 'Team 1', memberIds: ['u1', 'u2'] },
+        { id: 'team-2', name: 'Team 2', memberIds: ['u3'] },
+      ],
+    });
+
+    expect(results.teams).toEqual([
+      expect.objectContaining({
+        id: 'team-1',
+        name: 'Team 1',
+        memberNames: ['Ada', 'Grace'],
+        score: 180,
+        correctCount: 2,
+        answeredCount: 3,
+      }),
+      expect.objectContaining({
+        id: 'team-2',
+        name: 'Team 2',
+        memberNames: ['Lin'],
+        score: 0,
+        correctCount: 0,
+        answeredCount: 1,
+      }),
+    ]);
+  });
+
+  it('returns an empty team list when no teams are supplied', () => {
+    const results = buildQuizResults({
+      title: 'Solo',
+      isHost: true,
+      questions,
+      answers,
+    });
+
+    expect(results.teams).toEqual([]);
+  });
 });

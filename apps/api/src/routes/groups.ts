@@ -10,6 +10,7 @@ import {
   joinGroupSchema,
   normalizeQuizSettings,
   buildQuizResults,
+  buildQuizTeams,
   calculateWeeklyStreak,
   type Group,
   type GroupDetail,
@@ -1707,6 +1708,24 @@ groupsRouter.post('/:groupId/quizzes/:quizId/start', async (req, res) => {
     );
   }
 
+  const { rows: startMemberRows } = await query<{ user_id: string; user_name: string }>(
+    `SELECT gm.user_id, u.name AS user_name
+     FROM group_members gm
+     JOIN users u ON u.id = gm.user_id
+     WHERE gm.group_id = $1
+     ORDER BY (gm.role = 'owner') DESC, gm.joined_at ASC`,
+    [groupId],
+  );
+  const startSettings = normalizeQuizSettings(quiz.settings);
+  const startTeams = buildQuizTeams(
+    startMemberRows.map((member) => ({
+      userId: member.user_id,
+      userName: member.user_name,
+    })),
+    [],
+    startSettings.teamSize,
+  );
+
   await withTransaction(async (client) => {
     await client.query(
       `UPDATE quiz_sessions
@@ -1721,6 +1740,15 @@ groupsRouter.post('/:groupId/quizzes/:quizId/start', async (req, res) => {
        WHERE quiz_session_id = $1 AND question_index = 0`,
       [quizId],
     );
+    for (const team of startTeams) {
+      for (const memberId of team.memberIds) {
+        await client.query(
+          `INSERT INTO quiz_teams (quiz_session_id, team_key, user_id)
+           VALUES ($1, $2, $3)`,
+          [quizId, team.id, memberId],
+        );
+      }
+    }
   });
 
   await notifyGroupMembers(
@@ -1771,6 +1799,27 @@ groupsRouter.get(
       [quizId],
     );
 
+    const { rows: teamRows } = await query<{ team_key: string; user_id: string }>(
+      `SELECT team_key, user_id
+       FROM quiz_teams
+       WHERE quiz_session_id = $1
+       ORDER BY team_key, user_id`,
+      [quizId],
+    );
+    const memberIdsByTeam = new Map<string, string[]>();
+    for (const row of teamRows) {
+      const memberIds = memberIdsByTeam.get(row.team_key) ?? [];
+      memberIds.push(row.user_id);
+      memberIdsByTeam.set(row.team_key, memberIds);
+    }
+    const teams = [...memberIdsByTeam.entries()].map(([teamKey, memberIds]) => ({
+      id: teamKey,
+      name: teamKey.startsWith('team-')
+        ? `Team ${teamKey.slice('team-'.length)}`
+        : teamKey,
+      memberIds,
+    }));
+
     res.json(
       buildQuizResults({
         title: quiz.title,
@@ -1791,6 +1840,7 @@ groupsRouter.get(
           points: row.points,
           responseTimeMs: row.response_time_ms,
         })),
+        teams,
       }),
     );
   },

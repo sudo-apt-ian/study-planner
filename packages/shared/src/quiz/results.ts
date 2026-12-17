@@ -42,6 +42,22 @@ export interface QuizPlayerResult {
   averageResponseMs: number;
 }
 
+export interface QuizTeamInput {
+  id: string;
+  name: string;
+  memberIds: string[];
+}
+
+export interface QuizTeamResult {
+  id: string;
+  name: string;
+  memberIds: string[];
+  memberNames: string[];
+  score: number;
+  correctCount: number;
+  answeredCount: number;
+}
+
 export interface QuizResultsSummary {
   questionCount: number;
   participantCount: number;
@@ -54,6 +70,7 @@ export interface QuizResults {
   summary: QuizResultsSummary;
   questions: QuizQuestionResult[];
   players: QuizPlayerResult[];
+  teams: QuizTeamResult[];
 }
 
 export function buildQuizResults(input: {
@@ -61,6 +78,7 @@ export function buildQuizResults(input: {
   isHost: boolean;
   questions: QuizQuestionInput[];
   answers: QuizAnswerInput[];
+  teams?: QuizTeamInput[];
 }): QuizResults {
   const questionsById = new Map(input.questions.map((question) => [question.id, question]));
   const answersByQuestion = new Map<string, QuizAnswerInput[]>();
@@ -171,6 +189,21 @@ export function buildQuizResults(input: {
         b.points - a.points || b.correct - a.correct || a.userName.localeCompare(b.userName),
     );
 
+  const teamResults = (input.teams ?? []).map((team) => {
+    const members = team.memberIds
+      .map((userId) => playerResults.find((player) => player.userId === userId))
+      .filter((player): player is QuizPlayerResult => player !== undefined);
+    return {
+      id: team.id,
+      name: team.name,
+      memberIds: team.memberIds,
+      memberNames: members.map((member) => member.userName),
+      score: members.reduce((total, member) => total + member.points, 0),
+      correctCount: members.reduce((total, member) => total + member.correct, 0),
+      answeredCount: members.reduce((total, member) => total + member.answers, 0),
+    };
+  });
+
   return {
     title: input.title,
     isHost: input.isHost,
@@ -184,5 +217,6 @@ export function buildQuizResults(input: {
     },
     questions,
     players: playerResults,
+    teams: teamResults,
   };
 }

@@ -164,6 +164,7 @@ Study Planner/
     │   │   │       ├── 007_notifications.sql
     │   │   │       ├── 008_reveal_delay.sql
         │   │   │       ├── 009_group_question_bank.sql
+        │   │   │       └── 010_quiz_teams.sql
     │   │   ├── lib/auth.ts               # scrypt hashing + HS256 JWT + tests
     │   │   ├── middleware/               # requireAuth, validateBody, errorHandler
     │   │   └── routes/                   # health, auth, decks, cards, groups, sessions
@@ -337,7 +338,7 @@ Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 | --- | --- | --- | --- |
 | P0 | Runtime QA for migrations `003`–`007` and the two-account group checklist | Next | Blocks trust in ready/presence, notifications, leaderboards, and results/export against real Postgres |
 | P1 | Group quiz history & replay | Implemented (UI/API); live QA pending | Reuses existing quiz list/results; filter by status and show finished-quiz summary/host actions |
-| P2 | Team quiz mode | Implemented (settings/UI); live QA pending | Team size 2–4, derived teams, and team leaderboards |
+| P2 | Team quiz mode | Implemented (settings/UI/results); live QA pending | Team size 2–4, persisted teams, team leaderboards, and team results |
 | P3 | Sudden-death and reveal-delay modes | Implemented (reveal delay); sudden death planned | Reveal delay uses `quiz_answers.created_at`; sudden death remains |
 | P4 | Mixed deck + custom quizzes and a shared/host question bank | Implemented (API/UI) | Custom + deck mixing and a host-owned group bank with bank-only quizzes |
 | P5 | SSE/WebSockets or reduced polling | Implemented (reduced polling); SSE deferred | Polling stops when the tab is hidden; 2s/3s active/lobby cadence |
@@ -346,6 +347,42 @@ Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 | P8 | Dark mode, offline-first review, goals/reminders, markdown flashcards, deck sharing | Backlog | Unrelated/small improvements |
 
 Recommended order: finish P0 first, then P6–P7 as the next feature batch.
+
+## Improvement Plan
+
+This is the working improvement plan, ordered by leverage rather than novelty.
+
+1. **Close the runtime/integration gap first**
+   - Stand up a real Postgres instance or Supabase branch, apply migrations `001`–`009`, and seed two accounts.
+   - Automate the critical flow: create/join group → create quiz → ready → start → answer → finish → results → bank/streak/achievement checks.
+   - Add integration tests against Postgres and a two-account Playwright smoke test.
+   - Why: unit tests and mocked API can miss SQL, RLS, transaction, and permission bugs.
+
+2. **Make replay and “Create again” exact**
+   - Replay copies saved questions, but source metadata is not consistently stored; mixed sessions and derived team snapshots can lose intent.
+   - Persist a quiz-source snapshot (deck IDs, custom questions, bank IDs, settings, team mode/size) on creation and use it for replay/create-again.
+   - Add a migration plus tests and fix any lossy replay path.
+
+3. **Enforce quiz rules server-side**
+   - Validate team size/composition, answer timing, reveal-delay cutoffs, and host-only actions on the server.
+   - Team mode should not rely only on client-derived teams; persist or validate the authoritative composition.
+   - Why: fairness, cheating resistance, and consistent results.
+
+4. **Polish the live room for mobile and accessibility**
+   - Sticky timer/reveal countdown, large touch targets, keyboard shortcuts, screen-reader announcements for answer/reveal/leaderboard changes, reduced-motion support, and clear connection/offline states.
+   - High visibility because group study often happens on phones.
+
+5. **Strengthen the learning loop**
+   - “Study what I missed” exists; add due-review counts, daily goals/reminders, weak-topic summaries, and printable/offline review.
+   - Keep it tied to real quiz data rather than another generic streak feature.
+
+6. **Performance and reliability basics**
+   - Add targeted indexes, paginate history/templates, back off polling, code-split heavy routes, and benchmark with seeded data.
+   - Add rate limiting, authorization tests, error monitoring, backups/restore, and migration rollback checks.
+
+7. **Choose the next feature batch after P0**
+   - Recommended next: mobile/accessibility polish after P0; team results and team scoring are now included in the results dashboard.
+      - Keep sudden death, email/push infrastructure, and broader achievement rules as follow-ups.
 
 ### Idea 1 — Post-quiz review + “Study what I missed”
 
@@ -493,7 +530,7 @@ template/question bank, instead of relying only on cards.
 
 **Verification**
 
-- `typecheck`, `build`, and 58 tests pass; the new schema tests cover
+- `typecheck`, `build`, and 62 tests pass; the new schema tests cover
   custom-only input, duplicate options, mixed deck+custom rejection without a
   total count, mixed acceptance with a count, bank-only and bank+deck rejection,
   bank-question input, and deck+custom settings.
@@ -558,7 +595,7 @@ mode.
 
 **Verification**
 
-- `typecheck`, `build`, and 58 tests pass; the new tests cover settings
+- `typecheck`, `build`, and 62 tests pass; the new tests cover settings
   defaults/null timers, the 600-second clamp, settings with custom quizzes,
   mixed deck+custom input, and team splitting/scoring.
 - Migration `005_quiz_modes.sql` adds `quiz_sessions.settings` and
@@ -609,7 +646,7 @@ presence, and updates closer to real-time.
 
 **Verification**
 
-- `typecheck`, `build`, and 58 tests pass.
+- `typecheck`, `build`, and 62 tests pass.
 - Migration `006_ready_presence.sql` adds `quiz_ready_states` and
   `group_members.last_seen_at`.
 - Live two-account ready/start/presence QA is pending against a real
@@ -652,7 +689,7 @@ required. Live two-account notification/leaderboard QA pending.
 
 **Verification**
 
-- `typecheck`, `build`, and 58 tests pass.
+- `typecheck`, `build`, and 62 tests pass.
 - Migration `007_notifications.sql` adds the `notifications` table and unread index.
 - Live two-account invite/notification/leaderboard/share QA is pending against a
   real Postgres/Supabase database; see `docs/VERIFICATION.md`.
@@ -690,7 +727,7 @@ Live two-account results/export QA pending.
 
 **Verification**
 
-- `typecheck`, `build`, and 58 tests pass; the new shared tests cover question
+- `typecheck`, `build`, and 62 tests pass; the new shared tests cover question
   aggregation/players and unanswered questions.
 - No new migration is required for the results endpoint.
 - Live two-account results/export QA is pending against a real Postgres/Supabase
@@ -736,7 +773,7 @@ results dashboard for a finished quiz.
 
 **Verification**
 
-- `typecheck`, `build`, and 58 tests pass.
+- `typecheck`, `build`, and 62 tests pass.
 - Manual QA: create/finish two quizzes, filter to **Finished**, confirm player
   count/top score/date, host sees **View results** and **Create again**, and
   **Create again** opens a lobby with the same questions/settings. Non-hosts

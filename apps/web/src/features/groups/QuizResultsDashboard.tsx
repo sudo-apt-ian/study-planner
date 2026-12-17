@@ -171,6 +171,38 @@ export function QuizResultsDashboard({ results }: QuizResultsDashboardProps) {
         </table>
       </div>
 
+      {results.teams.length > 0 ? (
+        <div className="mt-8 overflow-x-auto">
+          <table className="w-full min-w-[640px] border-collapse text-sm">
+            <caption>Team results</caption>
+            <thead>
+              <tr className="border-b border-[var(--color-border)] text-left">
+                <th className="py-2 pr-3">Team</th>
+                <th className="py-2 pr-3">Members</th>
+                <th className="py-2 pr-3">Score</th>
+                <th className="py-2 pr-3">Correct</th>
+                <th className="py-2">Answered</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--color-border)]">
+              {results.teams.map((team) => (
+                <tr key={team.id}>
+                  <td className="py-3 pr-3 font-medium text-[var(--color-ink)]">
+                    {team.name}
+                  </td>
+                  <td className="py-3 pr-3 text-[var(--color-ink-muted)]">
+                    {team.memberNames.join(' · ')}
+                  </td>
+                  <td className="py-3 pr-3">{team.score}</td>
+                  <td className="py-3 pr-3">{team.correctCount}</td>
+                  <td className="py-3">{team.answeredCount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
       <div className="mt-8 overflow-x-auto">
         <table className="w-full min-w-[560px] border-collapse text-sm">
           <caption>Per-player results</caption>
