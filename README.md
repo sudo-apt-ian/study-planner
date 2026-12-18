@@ -354,10 +354,10 @@ Recommended order: finish P0 first, then P6–P7 as the next feature batch.
 This is the working improvement plan, ordered by leverage rather than novelty.
 
 1. **Close the runtime/integration gap first**
-   - Stand up a real Postgres instance or Supabase branch, apply migrations `001`–`009`, and seed two accounts.
-   - Automate the critical flow: create/join group → create quiz → ready → start → answer → finish → results → bank/streak/achievement checks.
-   - Add integration tests against Postgres and a two-account Playwright smoke test.
-   - Why: unit tests and mocked API can miss SQL, RLS, transaction, and permission bugs.
+   - Stand up a real Postgres instance or Supabase branch, apply migrations `001`–`011`, and seed two accounts.
+      - Automate the critical flow: create/join group → create quiz → ready → start → answer → finish → results → bank/streak/achievement checks.
+      - Add integration tests against Postgres, a two-account Playwright smoke test, and a GitHub Actions job that runs typecheck/build/migrate/test against Postgres 16.
+      - Why: unit tests and mocked API can miss SQL, RLS, transaction, and permission bugs.
 
 2. **Make replay and “Create again” exact**
    - Replay copies saved questions, but source metadata is not consistently stored; mixed sessions and derived team snapshots can lose intent.
