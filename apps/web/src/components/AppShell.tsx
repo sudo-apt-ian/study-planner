@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { CommandPalette } from '@/components/CommandPalette';
 import { DailyGoalWidget } from '@/components/DailyGoalWidget';
-import { KwadernoLogo } from '@/components/KwadernoLogo';
+import { LIRIP_BAYBAYIN, LiripLogo } from '@/components/LiripLogo';
 import { NotificationsBell } from '@/components/NotificationsBell';
 import { ShortcutsModal } from '@/components/ShortcutsModal';
 import { useTheme } from '@/components/ThemeProvider';
@@ -121,10 +121,18 @@ export function AppShell() {
       {/* Mobile sticky top bar */}
       <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)]/95 px-4 py-2.5 backdrop-blur-sm md:hidden">
         <Link to="/decks" className="flex items-center gap-2.5 min-w-0">
-          <KwadernoLogo className="h-8 w-8 shrink-0" />
-          <span className="font-serif-display text-2xl leading-none text-[var(--color-ink)]">
-            Kwaderno
-          </span>
+          <LiripLogo className="h-8 w-8 shrink-0" />
+          <div className="flex items-baseline gap-1.5 min-w-0">
+            <span className="font-serif-display text-2xl leading-none text-[var(--color-ink)]">
+              Lirip
+            </span>
+            <span
+              lang="tl"
+              className="font-baybayin text-xs font-medium text-[var(--color-accent)] truncate"
+            >
+              {LIRIP_BAYBAYIN}
+            </span>
+          </div>
         </Link>
 
         <div className="flex items-center gap-1.5">
@@ -233,10 +241,18 @@ export function AppShell() {
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-1.5">
             <Link to="/decks" className="flex items-center gap-2.5 min-w-0">
-              <KwadernoLogo className="h-8 w-8 shrink-0" />
-              <span className="font-serif-display text-2xl leading-none text-[var(--color-ink)]">
-                Kwaderno
-              </span>
+              <LiripLogo className="h-8 w-8 shrink-0" />
+              <div className="min-w-0">
+                <span className="block font-serif-display text-2xl leading-none text-[var(--color-ink)]">
+                  Lirip
+                </span>
+                <span
+                  lang="tl"
+                  className="mt-0.5 block font-baybayin text-[11px] leading-none text-[var(--color-accent)]"
+                >
+                  {LIRIP_BAYBAYIN}
+                </span>
+              </div>
             </Link>
             <div className="flex items-center gap-0.5 shrink-0">
               {timer.ambientSound !== 'off' && (

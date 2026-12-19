@@ -1,4 +1,4 @@
-# Kwaderno — Spaced Repetition, Pomodoro & Analytics
+# Lirip (ᜎᜒᜇᜒᜉ᜔) — Spaced Repetition, Pomodoro & Analytics
 
 A full-stack study web application that combines **SM-2 spaced-repetition flashcards**, a **timestamp-accurate Pomodoro focus timer**, and a **progress analytics dashboard** in one workspace.
 

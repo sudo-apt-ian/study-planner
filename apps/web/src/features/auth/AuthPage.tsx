@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff, Moon, Sun } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { KwadernoLogo } from '@/components/KwadernoLogo';
+import { LIRIP_BAYBAYIN, LiripLogo } from '@/components/LiripLogo';
 import { useTheme } from '@/components/ThemeProvider';
 import { apiFetch, ApiClientError } from '@/lib/api';
 import { useAuth } from './AuthProvider';
@@ -128,11 +128,19 @@ export function AuthPage() {
       <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-7 sm:p-8 shadow-sm space-y-6">
         <div className="space-y-2">
           <div className="flex items-center gap-3">
-            <KwadernoLogo className="w-11 h-11 shrink-0" />
+            <LiripLogo className="w-11 h-11 shrink-0" />
             <div>
-              <h1 className="font-serif-display text-4xl leading-none text-[var(--color-ink)]">
-                Kwaderno
-              </h1>
+              <div className="flex items-baseline gap-2">
+                <h1 className="font-serif-display text-4xl leading-none text-[var(--color-ink)]">
+                  Lirip
+                </h1>
+                <span
+                  lang="tl"
+                  className="font-baybayin rounded-md bg-[var(--color-accent-soft)] px-2 py-0.5 text-sm text-[var(--color-accent)]"
+                >
+                  {LIRIP_BAYBAYIN}
+                </span>
+              </div>
               <p className="mt-1 text-xs font-medium text-[var(--color-accent)]">
                 Spaced repetition &amp; focus notebook
               </p>

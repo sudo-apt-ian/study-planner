@@ -43,7 +43,7 @@ export function CsvImportModal({ deckName, onClose, onImport }: CsvImportModalPr
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'kwaderno-sample-cards.csv';
+    a.download = 'lirip-sample-cards.csv';
     a.click();
     URL.revokeObjectURL(url);
   }

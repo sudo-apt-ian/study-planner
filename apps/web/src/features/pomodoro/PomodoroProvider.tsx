@@ -28,8 +28,8 @@ interface PersistedTimerState {
   sessionStartedAt: number | null;
 }
 
-const RUNTIME_STORAGE_KEY = 'kwaderno.pomodoro.runtime';
-const BASE_TITLE = 'Kwaderno — Spaced Repetition & Focus';
+const RUNTIME_STORAGE_KEY = 'lirip.pomodoro.runtime';
+const BASE_TITLE = 'Lirip (ᜎᜒᜇᜒᜉ᜔) — Spaced Repetition & Focus';
 
 const MODE_LABELS: Record<FocusMode, string> = {
   focus: 'Focus',
@@ -215,7 +215,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
   // Keep tab title synced while timer is running.
   useEffect(() => {
     if (isRunning) {
-      document.title = `${formatTimerClock(remainingMs)} · ${MODE_LABELS[mode]} — Kwaderno`;
+      document.title = `${formatTimerClock(remainingMs)} · ${MODE_LABELS[mode]} — Lirip`;
     } else {
       document.title = BASE_TITLE;
     }

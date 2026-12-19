@@ -17,7 +17,7 @@ const SHORTCUTS = [
 export function ShortcutsModal({ onClose }: ShortcutsModalProps) {
   return (
     <Modal
-      title="Shortcuts & How Kwaderno Works"
+      title="Shortcuts & How Lirip Works"
       subtitle="Master spaced repetition faster with keyboard controls and rich cards."
       titleId="shortcuts-modal-title"
       maxWidthClass="max-w-lg"

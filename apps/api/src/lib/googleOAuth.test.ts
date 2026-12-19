@@ -20,7 +20,7 @@ describe('googleOAuth helpers', () => {
     const url = new URL(
       buildGoogleAuthUrl({
         clientId: 'test-client-id.apps.googleusercontent.com',
-        redirectUri: 'https://kwaderno.vercel.app/api/auth/google/callback',
+        redirectUri: 'https://lirip.vercel.app/api/auth/google/callback',
         state: 'abc123',
       }),
     );
@@ -28,7 +28,7 @@ describe('googleOAuth helpers', () => {
     expect(url.origin).toBe('https://accounts.google.com');
     expect(url.searchParams.get('client_id')).toBe('test-client-id.apps.googleusercontent.com');
     expect(url.searchParams.get('redirect_uri')).toBe(
-      'https://kwaderno.vercel.app/api/auth/google/callback',
+      'https://lirip.vercel.app/api/auth/google/callback',
     );
     expect(url.searchParams.get('response_type')).toBe('code');
     expect(url.searchParams.get('scope')).toBe('openid email profile');

@@ -49,9 +49,9 @@ export const STARTER_DECKS: StarterDeckTemplate[] = [
         tags: ['history', 'cloze'],
       },
       {
-        front: 'What does **kwaderno** mean in Filipino?',
-        back: 'Notebook — borrowed from Spanish *cuaderno*, a staple of every student desk.',
-        tags: ['vocabulary'],
+        front: 'What does the classic Tagalog word **lirip** (ᜎᜒᜇᜒᜉ᜔) mean?',
+        back: 'Deep understanding, contemplation, or grasping the true depth of an idea.',
+        tags: ['vocabulary', 'tagalog'],
       },
     ],
   },

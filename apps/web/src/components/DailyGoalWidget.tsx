@@ -2,12 +2,15 @@ import { Target } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useStatsOverview } from '@/features/stats/statsApi';
 
-const STORAGE_KEY = 'kwaderno.dailyGoal';
+const STORAGE_KEY = 'lirip.dailyGoal';
+const LEGACY_STORAGE_KEY = 'kwaderno.dailyGoal';
 const GOAL_OPTIONS = [10, 20, 30, 50];
 
 function readGoal(): number {
   if (typeof window === 'undefined') return 20;
-  const raw = Number(window.localStorage.getItem(STORAGE_KEY));
+  const raw = Number(
+    window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY),
+  );
   return Number.isFinite(raw) && raw >= 5 && raw <= 200 ? Math.round(raw) : 20;
 }
 
