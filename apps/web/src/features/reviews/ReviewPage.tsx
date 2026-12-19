@@ -30,6 +30,7 @@ import {
   type TypedAnswerResult,
 } from '@/lib/cardText';
 import { gsap, MOTION_CONDITIONS, useGSAP } from '@/lib/gsap';
+import { CardTutorPanel } from './CardTutorPanel';
 import { useReviewQueue, useSubmitReview, useUndoReview } from './reviewsApi';
 
 interface RatingOption {
@@ -815,6 +816,7 @@ function ReviewSession({
             Swipe card or press <kbd className="font-mono">1–4</kbd> to rate ·{' '}
             <kbd className="font-mono">Z</kbd> undo · <kbd className="font-mono">E</kbd> edit
           </p>
+          <CardTutorPanel cardId={card.id} />
         </div>
       )}
 

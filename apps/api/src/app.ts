@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { env } from './config/env.js';
 import { AppError, errorHandler } from './middleware/errorHandler.js';
+import { aiRouter } from './routes/ai.js';
 import { authRouter } from './routes/auth.js';
 import { cardsRouter } from './routes/cards.js';
 import { decksRouter } from './routes/decks.js';
@@ -32,6 +33,7 @@ export function createApp() {
   app.use(express.json({ limit: '2mb' }));
 
   app.use('/api', healthRouter);
+  app.use('/api/ai', aiRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/decks', decksRouter);
 app.use('/api/groups', groupsRouter);

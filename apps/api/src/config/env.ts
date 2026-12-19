@@ -20,6 +20,10 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
   GOOGLE_REDIRECT_URI: optionalUrl,
+  GEMINI_API_KEY: optionalString,
+  GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
+  GROQ_API_KEY: optionalString,
+  GROQ_MODEL: z.string().min(1).default('llama-3.3-70b-versatile'),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -40,9 +44,15 @@ if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
   configuredOrigins.push(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
 }
 
+const configuredAiProviders: Array<'gemini' | 'groq'> = [];
+if (parsed.data.GEMINI_API_KEY) configuredAiProviders.push('gemini');
+if (parsed.data.GROQ_API_KEY) configuredAiProviders.push('groq');
+
 export const env = {
   ...parsed.data,
   ALLOWED_ORIGINS: [...new Set(configuredOrigins)],
   IS_SERVERLESS: process.env.VERCEL === '1',
   GOOGLE_OAUTH_ENABLED: Boolean(parsed.data.GOOGLE_CLIENT_ID && parsed.data.GOOGLE_CLIENT_SECRET),
+  AI_PROVIDERS: configuredAiProviders,
+  AI_ENABLED: configuredAiProviders.length > 0,
 };
