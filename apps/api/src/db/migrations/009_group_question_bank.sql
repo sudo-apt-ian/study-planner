@@ -14,27 +14,34 @@ CREATE INDEX IF NOT EXISTS idx_group_question_bank_group
 
 ALTER TABLE group_question_bank ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY group_question_bank_member_read ON group_question_bank
-  FOR SELECT USING (
-    EXISTS (
-      SELECT 1 FROM group_members gm
-      WHERE gm.group_id = group_question_bank.group_id
-        AND gm.user_id = auth.uid()
-    )
-  );
+DO $$
+BEGIN
+  IF to_regprocedure('auth.uid()') IS NOT NULL THEN
+    DROP POLICY IF EXISTS group_question_bank_member_read ON group_question_bank;
+    CREATE POLICY group_question_bank_member_read ON group_question_bank
+      FOR SELECT USING (
+        EXISTS (
+          SELECT 1 FROM group_members gm
+          WHERE gm.group_id = group_question_bank.group_id
+            AND gm.user_id = auth.uid()
+        )
+      );
 
-CREATE POLICY group_question_bank_owner_write ON group_question_bank
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM groups g
-      WHERE g.id = group_question_bank.group_id
-        AND g.created_by = auth.uid()
-    )
-  )
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM groups g
-      WHERE g.id = group_question_bank.group_id
-        AND g.created_by = auth.uid()
-    )
-  );
+    DROP POLICY IF EXISTS group_question_bank_owner_write ON group_question_bank;
+    CREATE POLICY group_question_bank_owner_write ON group_question_bank
+      FOR ALL USING (
+        EXISTS (
+          SELECT 1 FROM groups g
+          WHERE g.id = group_question_bank.group_id
+            AND g.created_by = auth.uid()
+        )
+      )
+      WITH CHECK (
+        EXISTS (
+          SELECT 1 FROM groups g
+          WHERE g.id = group_question_bank.group_id
+            AND g.created_by = auth.uid()
+        )
+      );
+  END IF;
+END $$;

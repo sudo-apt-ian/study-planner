@@ -12,7 +12,7 @@
     "dev:api": "npm run dev -w @study-planner/api",
     "dev:web": "npm run dev -w @study-planner/web",
     "build": "npm run build -w @study-planner/shared && npm run build -w @study-planner/api && npm run build -w @study-planner/web",
-    "typecheck": "npm run typecheck -w @study-planner/shared && npm run typecheck -w @study-planner/api && npm run typecheck -w @study-planner/web",
+    "typecheck": "npm run build -w @study-planner/shared && npm run typecheck -w @study-planner/api && npm run typecheck -w @study-planner/web",
     "test": "npm run test --workspaces --if-present"
   },
   "devDependencies": {
