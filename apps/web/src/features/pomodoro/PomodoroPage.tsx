@@ -11,9 +11,10 @@ import {
   VolumeX,
   Waves,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDecks } from '@/features/decks/decksApi';
+import { gsap, MOTION_CONDITIONS, useGSAP } from '@/lib/gsap';
 import type { AmbientSoundId } from './ambientAudio';
 import { useStudySessions } from './pomodoroApi';
 import { formatTimerClock, usePomodoro } from './PomodoroProvider';
@@ -45,6 +46,9 @@ export function PomodoroPage() {
   const sessionsQuery = useStudySessions(50);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const ringProgressRef = useRef<SVGCircleElement>(null);
+  const initialModeRef = useRef(timer.mode);
 
   const decks = decksQuery.data ?? [];
   const validDeckId =
@@ -82,8 +86,90 @@ export function PomodoroPage() {
   const isBreak = timer.mode !== 'focus';
   const ringStroke = isBreak ? 'var(--color-focus-amber)' : 'var(--color-accent)';
 
+  // Initial card entrance choreography
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_CONDITIONS, (ctx) => {
+        if (ctx.conditions?.reduceMotion) return;
+        gsap.from('.pomo-card', {
+          y: 14,
+          opacity: 0,
+          duration: 0.34,
+          stagger: 0.055,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        });
+      });
+    },
+    { scope: pageRef },
+  );
+
+  // Smooth GSAP progress ring update
+  useGSAP(
+    () => {
+      if (!ringProgressRef.current) return;
+      const targetOffset = RING_CIRCUMFERENCE * (1 - progress);
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_CONDITIONS, (ctx) => {
+        gsap.to(ringProgressRef.current, {
+          strokeDashoffset: targetOffset,
+          duration: ctx.conditions?.reduceMotion ? 0 : 0.35,
+          ease: 'power2.out',
+          overwrite: 'auto',
+        });
+      });
+    },
+    { scope: pageRef, dependencies: [progress] },
+  );
+
+  // Ambient breathing aura pulse while timer is actively running
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_CONDITIONS, (ctx) => {
+        if (!timer.isRunning || ctx.conditions?.reduceMotion) {
+          gsap.set('.timer-aura', { opacity: 0, scale: 1, svgOrigin: '120 120' });
+          return;
+        }
+        gsap.fromTo(
+          '.timer-aura',
+          { opacity: 0.14, scale: 0.99, svgOrigin: '120 120' },
+          {
+            opacity: 0.34,
+            scale: 1.045,
+            svgOrigin: '120 120',
+            duration: 2.2,
+            repeat: -1,
+            yoyo: true,
+            ease: 'sine.inOut',
+          },
+        );
+      });
+    },
+    { scope: pageRef, dependencies: [timer.isRunning, timer.mode], revertOnUpdate: true },
+  );
+
+  // Subtle readout settle on mode switch (Focus / Short break / Long break)
+  useGSAP(
+    () => {
+      if (initialModeRef.current === timer.mode) return;
+      initialModeRef.current = timer.mode;
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_CONDITIONS, (ctx) => {
+        if (ctx.conditions?.reduceMotion) return;
+        gsap.fromTo(
+          '.timer-readout',
+          { y: 7, opacity: 0.5 },
+          { y: 0, opacity: 1, duration: 0.26, ease: 'power2.out', clearProps: 'transform,opacity' },
+        );
+      });
+    },
+    { scope: pageRef, dependencies: [timer.mode] },
+  );
+
   return (
-    <div className="space-y-6">
+    <div ref={pageRef} className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-serif-display text-4xl text-[var(--color-ink)]">Pomodoro</h1>
@@ -116,7 +202,7 @@ export function PomodoroPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] lg:items-start">
         <section
           aria-label="Pomodoro timer"
-          className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6 sm:p-10"
+          className="pomo-card rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6 sm:p-10"
         >
           <div className="mx-auto max-w-xl text-center">
             <div className="inline-flex flex-wrap justify-center gap-1 rounded-full bg-[var(--color-surface-subtle)] p-1">
@@ -144,7 +230,17 @@ export function PomodoroPage() {
             </div>
 
             <div className="relative mx-auto mt-6 h-56 w-56 md:h-72 md:w-72">
-              <svg viewBox="0 0 240 240" className="h-full w-full -rotate-90" aria-hidden="true">
+              <svg viewBox="0 0 240 240" className="h-full w-full -rotate-90 overflow-visible" aria-hidden="true">
+                <circle
+                  className="timer-aura"
+                  cx="120"
+                  cy="120"
+                  r={RING_RADIUS + 5}
+                  fill="none"
+                  stroke={ringStroke}
+                  strokeWidth="6"
+                  opacity="0"
+                />
                 <circle
                   cx="120"
                   cy="120"
@@ -154,6 +250,7 @@ export function PomodoroPage() {
                   strokeWidth="10"
                 />
                 <circle
+                  ref={ringProgressRef}
                   cx="120"
                   cy="120"
                   r={RING_RADIUS}
@@ -163,14 +260,14 @@ export function PomodoroPage() {
                   strokeLinecap="round"
                   strokeDasharray={RING_CIRCUMFERENCE}
                   strokeDashoffset={RING_CIRCUMFERENCE * (1 - progress)}
-                  style={{ transition: 'stroke-dashoffset 250ms linear, stroke 200ms ease' }}
+                  style={{ transition: 'stroke 200ms ease' }}
                 />
               </svg>
 
               <div
                 role="timer"
                 aria-label={`${modeLabel}, ${formatTimerClock(timer.remainingMs)}`}
-                className="absolute inset-0 flex flex-col items-center justify-center gap-1"
+                className="timer-readout absolute inset-0 flex flex-col items-center justify-center gap-1"
               >
                 <span
                   className={`text-xs font-semibold uppercase tracking-wider ${
@@ -265,7 +362,7 @@ export function PomodoroPage() {
         </section>
 
         <aside className="space-y-4">
-          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+          <div className="pomo-card rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
             <h2 className="text-sm font-semibold text-[var(--color-ink)]">Session</h2>
 
             <label
@@ -297,7 +394,7 @@ export function PomodoroPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+          <div className="pomo-card rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-[var(--color-ink)]">Ambient sound</h2>
               {timer.ambientSound !== 'off' && (
@@ -357,7 +454,7 @@ export function PomodoroPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+          <div className="pomo-card rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-sm font-semibold text-[var(--color-ink)]">Today</h2>
               <span className="font-mono-tabular text-xs text-[var(--color-ink-muted)]">
@@ -401,7 +498,7 @@ export function PomodoroPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+          <div className="pomo-card rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-sm font-semibold text-[var(--color-ink)]">Timer</h2>
               <button

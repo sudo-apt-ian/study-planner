@@ -8,7 +8,9 @@ import {
   Layers,
   type LucideIcon,
 } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { gsap, MOTION_CONDITIONS, useGSAP } from '@/lib/gsap';
 import { useStatsOverview } from './statsApi';
 import {
   AccuracyChart,
@@ -30,6 +32,40 @@ function formatMinutes(minutes: number): string {
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
 }
 
+function AnimatedCounter({
+  target,
+  format,
+}: {
+  target: number;
+  format: (value: number) => string;
+}) {
+  const [display, setDisplay] = useState(target);
+  const counterRef = useRef({ value: 0 });
+  const spanRef = useRef<HTMLSpanElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_CONDITIONS, (ctx) => {
+        if (ctx.conditions?.reduceMotion || target === 0) {
+          setDisplay(target);
+          return;
+        }
+        counterRef.current.value = 0;
+        gsap.to(counterRef.current, {
+          value: target,
+          duration: 0.65,
+          ease: 'power2.out',
+          onUpdate: () => setDisplay(Math.round(counterRef.current.value)),
+        });
+      });
+    },
+    { scope: spanRef, dependencies: [target] },
+  );
+
+  return <span ref={spanRef}>{format(display)}</span>;
+}
+
 function SummaryCard({
   icon: Icon,
   label,
@@ -39,7 +75,7 @@ function SummaryCard({
 }: {
   icon: LucideIcon;
   label: string;
-  value: string;
+  value: ReactNode;
   detail: string;
   to?: string;
 }) {
@@ -63,7 +99,7 @@ function SummaryCard({
     return (
       <Link
         to={to}
-        className="block rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 sm:p-5 transition-colors hover:border-[var(--color-accent)]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+        className="stat-kpi block rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 sm:p-5 transition-colors hover:border-[var(--color-accent)]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
       >
         {content}
       </Link>
@@ -71,7 +107,7 @@ function SummaryCard({
   }
 
   return (
-    <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 sm:p-5">
+    <div className="stat-kpi rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 sm:p-5">
       {content}
     </div>
   );
@@ -97,7 +133,7 @@ function RatingBreakdown({ reviews }: { reviews: StatsOverview['totals']['review
           </div>
           <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--color-surface-subtle)]">
             <div
-              className="h-full rounded-full"
+              className="stat-bar-fill h-full origin-left rounded-full"
               style={{
                 width: `${(item.count / total) * 100}%`,
                 backgroundColor: item.colorVar,
@@ -140,7 +176,7 @@ function ForecastList({ forecast }: { forecast: DueForecastDay[] }) {
             <div className="flex-1">
               <div className="h-2 overflow-hidden rounded-full bg-[var(--color-surface-subtle)]">
                 <div
-                  className="h-full rounded-full bg-[var(--color-accent)] transition-[width] duration-300"
+                  className="stat-bar-fill h-full origin-left rounded-full bg-[var(--color-accent)]"
                   style={{ width: `${max > 0 ? (day.dueCount / max) * 100 : 0}%` }}
                 />
               </div>
@@ -195,6 +231,57 @@ function StatsError({ message, onRetry }: { message: string; onRetry: () => void
 
 export function StatsPage() {
   const statsQuery = useStatsOverview();
+  const pageRef = useRef<HTMLDivElement>(null);
+  const hasAnimatedRef = useRef(false);
+
+  const stats = statsQuery.data;
+  const hasAnyActivity = Boolean(
+    stats && (stats.totals.reviews.total > 0 || stats.totals.focus.minutes > 0),
+  );
+  const hasCards = Boolean(stats && stats.totals.cards.total > 0);
+  const showDashboard = Boolean(stats && (hasAnyActivity || hasCards));
+
+  useGSAP(
+    () => {
+      if (!showDashboard || hasAnimatedRef.current) return;
+      hasAnimatedRef.current = true;
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_CONDITIONS, (ctx) => {
+        if (ctx.conditions?.reduceMotion) return;
+        const tl = gsap.timeline({ defaults: { ease: 'power2.out' } });
+        tl.from('.stat-kpi', {
+          y: 14,
+          opacity: 0,
+          duration: 0.34,
+          stagger: 0.05,
+          clearProps: 'transform,opacity',
+        })
+          .from(
+            '.stat-panel',
+            {
+              y: 16,
+              opacity: 0,
+              duration: 0.36,
+              stagger: 0.06,
+              clearProps: 'transform,opacity',
+            },
+            '<0.1',
+          )
+          .from(
+            '.stat-bar-fill',
+            {
+              scaleX: 0,
+              transformOrigin: 'left center',
+              duration: 0.45,
+              stagger: 0.03,
+              clearProps: 'transform',
+            },
+            '<0.12',
+          );
+      });
+    },
+    { scope: pageRef, dependencies: [showDashboard] },
+  );
 
   if (statsQuery.isLoading) return <StatsSkeleton />;
 
@@ -207,14 +294,10 @@ export function StatsPage() {
     );
   }
 
-  const stats = statsQuery.data;
   if (!stats) return null;
 
-  const hasAnyActivity = stats.totals.reviews.total > 0 || stats.totals.focus.minutes > 0;
-  const hasCards = stats.totals.cards.total > 0;
-
   return (
-    <div className="space-y-6">
+    <div ref={pageRef} className="space-y-6">
       <header>
         <h1 className="font-serif-display text-4xl text-[var(--color-ink)]">Progress &amp; Stats</h1>
         <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
@@ -257,32 +340,36 @@ export function StatsPage() {
             <SummaryCard
               icon={BookOpen}
               label="Reviews"
-              value={formatNumber(stats.totals.reviews.total)}
+              value={<AnimatedCounter target={stats.totals.reviews.total} format={formatNumber} />}
               detail={`${stats.totals.reviews.accuracy}% Good/Easy`}
             />
             <SummaryCard
               icon={Flame}
               label="Streak"
-              value={`${stats.streak.current}d`}
+              value={
+                <AnimatedCounter target={stats.streak.current} format={(v) => `${v}d`} />
+              }
               detail={`Longest ${stats.streak.longest}d`}
             />
             <SummaryCard
               icon={Clock}
               label="Focus time"
-              value={formatMinutes(stats.totals.focus.minutes)}
+              value={
+                <AnimatedCounter target={stats.totals.focus.minutes} format={formatMinutes} />
+              }
               detail={`${stats.totals.focus.sessions} focus sessions`}
             />
             <SummaryCard
               icon={Layers}
               label="Due now"
-              value={String(stats.totals.cards.due)}
+              value={<AnimatedCounter target={stats.totals.cards.due} format={String} />}
               detail={`${stats.totals.cards.new} new · ${stats.totals.cards.learning} learning`}
               to="/review"
             />
           </section>
 
           <section aria-label="Review charts" className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+            <div className="stat-panel rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="text-base font-semibold text-[var(--color-ink)]">
@@ -299,7 +386,7 @@ export function StatsPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+            <div className="stat-panel rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="text-base font-semibold text-[var(--color-ink)]">
@@ -322,7 +409,7 @@ export function StatsPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+          <section className="stat-panel rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-[var(--color-ink)]">Activity</h2>
@@ -344,7 +431,7 @@ export function StatsPage() {
             aria-label="Forecast and review breakdown"
             className="grid grid-cols-1 gap-4 xl:grid-cols-5"
           >
-            <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 xl:col-span-3">
+            <div className="stat-panel rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 xl:col-span-3">
               <h2 className="text-base font-semibold text-[var(--color-ink)]">
                 7-day due forecast
               </h2>
@@ -354,7 +441,7 @@ export function StatsPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 xl:col-span-2">
+            <div className="stat-panel rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 xl:col-span-2">
               <h2 className="text-base font-semibold text-[var(--color-ink)]">
                 Review breakdown
               </h2>

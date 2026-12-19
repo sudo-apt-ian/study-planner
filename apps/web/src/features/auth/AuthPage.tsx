@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff, Moon, Sun } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LiripLogo } from '@/components/LiripLogo';
 import { useTheme } from '@/components/ThemeProvider';
 import { apiFetch, ApiClientError } from '@/lib/api';
+import { gsap, MOTION_CONDITIONS, useGSAP } from '@/lib/gsap';
 import { useAuth } from './AuthProvider';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
@@ -49,6 +50,34 @@ export function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const pageRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_CONDITIONS, (ctx) => {
+        if (ctx.conditions?.reduceMotion) return;
+        const tl = gsap.timeline({ defaults: { duration: 0.36, ease: 'power3.out' } });
+        tl.from('.auth-card', {
+          y: 16,
+          opacity: 0,
+          scale: 0.985,
+          clearProps: 'transform,opacity',
+        }).from(
+          '.auth-stagger',
+          {
+            y: 10,
+            opacity: 0,
+            stagger: 0.045,
+            duration: 0.28,
+            clearProps: 'transform,opacity',
+          },
+          '<0.08',
+        );
+      });
+    },
+    { scope: pageRef },
+  );
 
   const providersQuery = useQuery({
     queryKey: ['auth', 'providers'],
@@ -111,7 +140,10 @@ export function AuthPage() {
   const googleEnabled = providersQuery.data?.google === true;
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-4 py-12 bg-[var(--color-surface)]">
+    <div
+      ref={pageRef}
+      className="relative min-h-screen flex items-center justify-center px-4 py-12 bg-[var(--color-surface)]"
+    >
       <button
         type="button"
         onClick={toggleTheme}
@@ -125,8 +157,8 @@ export function AuthPage() {
         )}
       </button>
 
-      <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-7 sm:p-8 shadow-sm space-y-6">
-        <div className="space-y-2">
+      <div className="auth-card w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-7 sm:p-8 shadow-sm space-y-6">
+        <div className="auth-stagger space-y-2">
           <div className="flex items-center gap-3">
             <LiripLogo className="w-11 h-11 shrink-0" />
             <div>
@@ -146,7 +178,7 @@ export function AuthPage() {
         </div>
 
         {googleEnabled && (
-          <div className="space-y-4">
+          <div className="auth-stagger space-y-4">
             <a
               href={`${API_BASE}/auth/google`}
               className="flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
@@ -165,7 +197,7 @@ export function AuthPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="auth-stagger space-y-4" noValidate>
           {mode === 'register' && (
             <div className="space-y-1.5">
               <label
@@ -264,7 +296,7 @@ export function AuthPage() {
           </button>
         </form>
 
-        <div className="pt-2 border-t border-[var(--color-border)] text-center text-sm text-[var(--color-ink-muted)]">
+        <div className="auth-stagger pt-2 border-t border-[var(--color-border)] text-center text-sm text-[var(--color-ink-muted)]">
           {mode === 'login' ? (
             <>
               New here?{' '}

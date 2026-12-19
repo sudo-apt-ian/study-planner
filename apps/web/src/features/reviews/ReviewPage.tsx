@@ -29,6 +29,7 @@ import {
   hasClozeSyntax,
   type TypedAnswerResult,
 } from '@/lib/cardText';
+import { gsap, MOTION_CONDITIONS, useGSAP } from '@/lib/gsap';
 import { useReviewQueue, useSubmitReview, useUndoReview } from './reviewsApi';
 
 interface RatingOption {
@@ -103,6 +104,7 @@ function ReviewSession({
   const [editingCard, setEditingCard] = useState<ReviewCard | null>(null);
 
   // Swipe-to-rate pointer state
+  const sessionRef = useRef<HTMLDivElement>(null);
   const dragStartRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const didDragRef = useRef(false);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -112,6 +114,92 @@ function ReviewSession({
   const cards = queue.data?.cards ?? [];
   const dueCount = queue.data?.dueCount ?? 0;
   const card: ReviewCard | undefined = cards[0];
+
+  // Crisp card-swap entrance when advancing or undoing a card
+  useGSAP(
+    () => {
+      if (!card) return;
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_CONDITIONS, (ctx) => {
+        if (ctx.conditions?.reduceMotion) return;
+        gsap.fromTo(
+          '.review-card-stage',
+          { y: 14, scale: 0.985, opacity: 0 },
+          {
+            y: 0,
+            scale: 1,
+            opacity: 1,
+            duration: 0.28,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+          },
+        );
+      });
+    },
+    { scope: sessionRef, dependencies: [card?.id] },
+  );
+
+  // Staggered rating buttons reveal once card flips
+  useGSAP(
+    () => {
+      if (!flipped || !card) return;
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_CONDITIONS, (ctx) => {
+        if (ctx.conditions?.reduceMotion) return;
+        gsap.from('.rating-btn', {
+          y: 10,
+          opacity: 0,
+          duration: 0.22,
+          stagger: 0.04,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        });
+      });
+    },
+    { scope: sessionRef, dependencies: [flipped, card?.id] },
+  );
+
+  // Celebratory timeline when all due cards are completed
+  useGSAP(
+    () => {
+      if (card || reviewedCount === 0) return;
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_CONDITIONS, (ctx) => {
+        if (ctx.conditions?.reduceMotion) return;
+        const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+        tl.from('.review-complete-card', {
+          y: 16,
+          opacity: 0,
+          scale: 0.97,
+          duration: 0.36,
+          clearProps: 'transform,opacity',
+        })
+          .from(
+            '.review-complete-badge',
+            {
+              scale: 0.5,
+              opacity: 0,
+              duration: 0.42,
+              ease: 'back.out(1.7)',
+              clearProps: 'transform,opacity',
+            },
+            '<0.08',
+          )
+          .from(
+            '.review-complete-sparkle',
+            {
+              scale: 0,
+              rotation: -45,
+              duration: 0.36,
+              ease: 'back.out(2)',
+              clearProps: 'transform',
+            },
+            '<0.1',
+          );
+      });
+    },
+    { scope: sessionRef, dependencies: [Boolean(card), reviewedCount] },
+  );
 
   useEffect(() => {
     setFlipped(false);
@@ -308,14 +396,15 @@ function ReviewSession({
     if (reviewedCount > 0) {
       const accuracy = Math.round((goodEasyCount / reviewedCount) * 100);
       return (
-        <div className="mx-auto max-w-xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-8 sm:p-12 text-center space-y-5">
-          <div className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-            <Check className="h-7 w-7" aria-hidden="true" />
-            <Sparkles
-              className="absolute -right-1 -top-1 h-5 w-5 text-[var(--color-focus-amber)]"
-              aria-hidden="true"
-            />
-          </div>
+        <div ref={sessionRef}>
+          <div className="review-complete-card mx-auto max-w-xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-8 sm:p-12 text-center space-y-5">
+            <div className="review-complete-badge relative mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+              <Check className="h-7 w-7" aria-hidden="true" />
+              <Sparkles
+                className="review-complete-sparkle absolute -right-1 -top-1 h-5 w-5 text-[var(--color-focus-amber)]"
+                aria-hidden="true"
+              />
+            </div>
           <div className="space-y-1.5">
             <h2 className="font-serif-display text-3xl text-[var(--color-ink)]">
               Session complete!
@@ -364,6 +453,7 @@ function ReviewSession({
               <BarChart3 className="h-4 w-4" aria-hidden="true" />
               View stats
             </Link>
+          </div>
           </div>
         </div>
       );
@@ -415,7 +505,7 @@ function ReviewSession({
   const cardHasCloze = hasClozeSyntax(card.front);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div ref={sessionRef} className="mx-auto max-w-3xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to="/decks"
@@ -529,7 +619,7 @@ function ReviewSession({
       {/* Keyed by card.id to eliminate reverse-flip answer flash; supports pointer swipe when flipped */}
       <div
         key={card.id}
-        className="relative [perspective:1200px] touch-pan-y select-none"
+        className="review-card-stage relative [perspective:1200px] touch-pan-y select-none"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -710,7 +800,7 @@ function ReviewSession({
                   disabled={submitReview.isPending}
                   aria-keyshortcuts={option.key}
                   onClick={() => void rate(option.rating)}
-                  className={`flex min-h-[60px] flex-col items-start justify-center gap-1 rounded-xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 ${option.className}`}
+                  className={`rating-btn flex min-h-[60px] flex-col items-start justify-center gap-1 rounded-xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 ${option.className}`}
                 >
                   <span className="flex w-full items-center justify-between text-xs font-medium">
                     <span className="font-mono-tabular opacity-70">{option.key}</span>

@@ -12,13 +12,14 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/ToastProvider';
 import { usePomodoro } from '@/features/pomodoro/PomodoroProvider';
 import { RichCardText } from '@/lib/cardText';
 import { exportCardsToCsv } from '@/lib/csv';
+import { gsap, MOTION_CONDITIONS, useGSAP } from '@/lib/gsap';
 import { CardFormModal } from './CardFormModal';
 import { CsvImportModal } from './CsvImportModal';
 import { DeckFormModal } from './DeckFormModal';
@@ -80,8 +81,30 @@ export function DecksPage() {
     card: null,
   });
   const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const hasAnimatedDecksRef = useRef(false);
 
   const decks = decksQuery.data ?? [];
+
+  useGSAP(
+    () => {
+      if (decks.length === 0 || hasAnimatedDecksRef.current) return;
+      hasAnimatedDecksRef.current = true;
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_CONDITIONS, (ctx) => {
+        if (ctx.conditions?.reduceMotion) return;
+        gsap.from('.deck-card', {
+          y: 14,
+          opacity: 0,
+          duration: 0.32,
+          stagger: { each: 0.045, from: 'start' },
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        });
+      });
+    },
+    { scope: pageRef, dependencies: [decks.length] },
+  );
   const activeDeck = useMemo(
     () => decks.find((d) => d.id === selectedDeckId) ?? decks[0] ?? null,
     [decks, selectedDeckId],
@@ -188,7 +211,7 @@ export function DecksPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div ref={pageRef} className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-serif-display text-4xl text-[var(--color-ink)]">
@@ -316,7 +339,7 @@ export function DecksPage() {
               return (
                 <article
                   key={deck.id}
-                  className={`group flex flex-col justify-between rounded-xl border bg-[var(--color-surface-elevated)] p-5 transition-all ${
+                  className={`deck-card group flex flex-col justify-between rounded-xl border bg-[var(--color-surface-elevated)] p-5 transition-all ${
                     isSelected
                       ? 'border-[var(--color-accent)] ring-1 ring-[var(--color-accent)] shadow-sm'
                       : 'border-[var(--color-border)] hover:border-[var(--color-ink-muted)]/40'

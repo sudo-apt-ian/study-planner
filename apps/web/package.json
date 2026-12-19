@@ -11,8 +11,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@gsap/react": "^2.1.2",
     "@study-planner/shared": "*",
     "@tanstack/react-query": "^5.66.0",
+    "gsap": "^3.15.1",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
