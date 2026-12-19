@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   Clock,
+  GraduationCap,
   HelpCircle,
   Layers,
   LogOut,
@@ -38,6 +39,7 @@ const NAV_ITEMS = [
   { to: '/decks', label: 'Decks', icon: Layers },
   { to: '/groups', label: 'Groups', icon: Users },
   { to: '/review', label: 'Review', icon: BookOpen },
+  { to: '/feynman', label: 'Feynman', icon: GraduationCap },
   { to: '/pomodoro', label: 'Pomodoro', icon: Clock },
   { to: '/stats', label: 'Stats', icon: BarChart3 },
 ] as const;
@@ -424,7 +426,7 @@ export function AppShell() {
       {/* Mobile sticky bottom navigation bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 border-t border-[var(--color-border)] bg-[var(--color-surface-elevated)]/95 backdrop-blur-sm md:hidden"
+        className="fixed bottom-0 inset-x-0 z-30 grid grid-cols-6 border-t border-[var(--color-border)] bg-[var(--color-surface-elevated)]/95 backdrop-blur-sm md:hidden"
       >
         {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
           <NavLink

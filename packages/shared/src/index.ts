@@ -5,6 +5,7 @@ export * from './schemas/api.js';
 export * from './schemas/ai.js';
 export * from './schemas/groups.js';
 export * from './sm2/index.js';
+export * from './feynman/analyze.js';
 export * from './quiz/scoring.js';
 export * from './quiz/results.js';
 export * from './quiz/teams.js';

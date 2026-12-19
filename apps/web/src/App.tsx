@@ -33,6 +33,11 @@ const StatsPageLazy = lazy(() =>
     default: module.StatsPage,
   })),
 );
+const FeynmanPageLazy = lazy(() =>
+  import('@/features/feynman/FeynmanPage').then((module) => ({
+    default: module.FeynmanPage,
+  })),
+);
 
 function AppRoutes() {
   const { user, isLoading } = useAuth();
@@ -66,6 +71,7 @@ function AppRoutes() {
             <Route path="/groups/:groupId" element={<GroupDetailPage />} />
             <Route path="/groups/:groupId/quizzes/:quizId" element={<GroupDetailPage />} />
             <Route path="/review" element={<ReviewPageLazy />} />
+            <Route path="/feynman" element={<FeynmanPageLazy />} />
             <Route path="/pomodoro" element={<PomodoroPageLazy />} />
             <Route path="/stats" element={<StatsPageLazy />} />
           </Route>

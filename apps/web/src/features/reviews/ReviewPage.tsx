@@ -5,6 +5,7 @@ import {
   BarChart3,
   Check,
   Edit3,
+  GraduationCap,
   Keyboard,
   RefreshCw,
   RotateCw,
@@ -543,6 +544,15 @@ function ReviewSession({
             <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
             Type answer
           </button>
+
+          <Link
+            to={`/feynman?deckId=${card.deckId}&cardId=${card.id}`}
+            title="Practice teaching this card with the Feynman Technique"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink-muted)] hover:border-[var(--color-accent)]/50 hover:text-[var(--color-accent)]"
+          >
+            <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Feynman</span>
+          </Link>
 
           <button
             type="button"

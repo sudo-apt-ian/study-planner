@@ -3,6 +3,7 @@ import {
   BookOpen,
   Clock,
   CloudRain,
+  GraduationCap,
   HelpCircle,
   Layers,
   Moon,
@@ -65,6 +66,13 @@ export function CommandPalette({ open, onClose, onOpenShortcuts }: CommandPalett
         section: 'Navigate',
         icon: BookOpen,
         run: () => navigate('/review'),
+      },
+      {
+        id: 'nav-feynman',
+        label: 'Open Feynman Technique Studio',
+        section: 'Navigate',
+        icon: GraduationCap,
+        run: () => navigate('/feynman'),
       },
       {
         id: 'nav-pomodoro',

@@ -3,6 +3,7 @@ import {
   SlidingWindowRateLimiter,
   buildCardTutorPrompt,
   generateCardTutorCompletion,
+  generateFeynmanFeedback,
 } from './aiClient.js';
 
 const SAMPLE_CARD = {
@@ -108,5 +109,53 @@ describe('aiClient', () => {
 
     // Window expires after 60s
     expect(limiter.consume('u1', 62_000).allowed).toBe(true);
+  });
+
+  it('parses structured Feynman JSON from Gemini and falls back to Groq on failure', async () => {
+    const feynmanPayload = {
+      score: 84,
+      verdict: 'Clear explanation with a strong analogy.',
+      strengths: ['Simple dictionary analogy'],
+      gaps: ['Mention the list must be sorted first'],
+      jargonToSimplify: ['iteration'],
+      simplifiedVersion: 'Binary search splits a sorted list in half each guess until you find the target.',
+      suggestedCards: [
+        {
+          front: 'What precondition does binary search require?',
+          back: 'The input collection must already be **sorted**.',
+          tags: ['feynman', 'algorithms'],
+        },
+      ],
+    };
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('server error', { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [{ message: { content: JSON.stringify(feynmanPayload) } }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+    const res = await generateFeynmanFeedback(
+      {
+        topic: 'Binary Search',
+        explanation: 'It checks the middle like opening a dictionary and throws away half each iteration.',
+        language: 'en',
+      },
+      {
+        geminiApiKey: 'test-gemini',
+        groqApiKey: 'test-groq',
+        fetchImpl: fetchMock,
+      },
+    );
+
+    expect(res.provider).toBe('groq');
+    expect(res.score).toBe(84);
+    expect(res.suggestedCards).toHaveLength(1);
+    expect(res.gaps[0]).toContain('sorted');
   });
 });

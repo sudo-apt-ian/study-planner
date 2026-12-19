@@ -1,4 +1,10 @@
-import type { AiProvider, AiTutorLanguage, AiTutorMode } from '@study-planner/shared';
+import {
+  feynmanAiPayloadSchema,
+  type AiProvider,
+  type AiTutorLanguage,
+  type AiTutorMode,
+  type FeynmanReviewResponse,
+} from '@study-planner/shared';
 
 export interface CardTutorPromptInput {
   deckName: string;
@@ -66,10 +72,20 @@ async function callGemini(params: {
   user: string;
   timeoutMs: number;
   fetchImpl: typeof fetch;
+  jsonMode?: boolean;
+  maxOutputTokens?: number;
 }): Promise<string> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     params.model,
   )}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
+
+  const generationConfig: Record<string, unknown> = {
+    temperature: params.jsonMode ? 0.3 : 0.4,
+    maxOutputTokens: params.maxOutputTokens ?? 320,
+  };
+  if (params.jsonMode) {
+    generationConfig.responseMimeType = 'application/json';
+  }
 
   const response = await params.fetchImpl(url, {
     method: 'POST',
@@ -85,10 +101,7 @@ async function callGemini(params: {
           parts: [{ text: params.user }],
         },
       ],
-      generationConfig: {
-        temperature: 0.4,
-        maxOutputTokens: 320,
-      },
+      generationConfig,
     }),
   });
 
@@ -123,7 +136,22 @@ async function callGroq(params: {
   user: string;
   timeoutMs: number;
   fetchImpl: typeof fetch;
+  jsonMode?: boolean;
+  maxTokens?: number;
 }): Promise<string> {
+  const body: Record<string, unknown> = {
+    model: params.model,
+    temperature: params.jsonMode ? 0.3 : 0.4,
+    max_tokens: params.maxTokens ?? 320,
+    messages: [
+      { role: 'system', content: params.system },
+      { role: 'user', content: params.user },
+    ],
+  };
+  if (params.jsonMode) {
+    body.response_format = { type: 'json_object' };
+  }
+
   const response = await params.fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -131,15 +159,7 @@ async function callGroq(params: {
       Authorization: `Bearer ${params.apiKey}`,
     },
     signal: AbortSignal.timeout(params.timeoutMs),
-    body: JSON.stringify({
-      model: params.model,
-      temperature: 0.4,
-      max_tokens: 320,
-      messages: [
-        { role: 'system', content: params.system },
-        { role: 'user', content: params.user },
-      ],
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -198,6 +218,105 @@ export async function generateCardTutorCompletion(
       return { content, provider: 'groq' };
     } catch (err) {
       errors.push(err instanceof Error ? err.message : 'Groq request failed');
+    }
+  }
+
+  if (errors.length === 0) {
+    throw new Error('No AI provider API key is configured');
+  }
+
+  throw new Error(`All configured AI providers failed: ${errors.join('; ')}`);
+}
+
+export interface FeynmanPromptInput {
+  topic: string;
+  explanation: string;
+  referenceAnswer?: string;
+  language: AiTutorLanguage;
+}
+
+export function buildFeynmanPrompt(input: FeynmanPromptInput): {
+  system: string;
+  user: string;
+} {
+  const languageDirective =
+    input.language === 'tl'
+      ? 'Write all feedback fields (verdict, strengths, gaps, simplifiedVersion, and suggestedCards) in clear, natural Taglish (conversational Filipino + English technical terms).'
+      : 'Write all feedback fields in clear, concise English.';
+
+  const system = [
+    'You are Lirip Feynman Coach — an encouraging, rigorous study coach evaluating a student explanation using the Feynman Technique (explain simply as if teaching a 12-year-old).',
+    languageDirective,
+    'Return ONLY valid JSON matching this exact shape:',
+    '{"score":0-100,"verdict":"short 1-sentence verdict","strengths":["1-3 short items"],"gaps":["1-3 missing concepts or accuracy flaws"],"jargonToSimplify":["up to 5 complex words used by student"],"simplifiedVersion":"clear 2-4 sentence ELI12 explanation using simple Markdown","suggestedCards":[{"front":"question targeting a gap","back":"concise answer","tags":["feynman"]}]}',
+    'Be honest with the score: 85-100 only if accurate, simple, and free of unexplained jargon.',
+  ].join(' ');
+
+  const userLines = [
+    `Concept / Topic: ${input.topic}`,
+    `Student explanation: ${input.explanation}`,
+  ];
+  if (input.referenceAnswer) {
+    userLines.push(`Reference answer / ground truth: ${input.referenceAnswer}`);
+  }
+
+  return { system, user: userLines.join('\n') };
+}
+
+function parseFeynmanJson(raw: string) {
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  const parsed = JSON.parse(cleaned) as unknown;
+  return feynmanAiPayloadSchema.parse(parsed);
+}
+
+export async function generateFeynmanFeedback(
+  input: FeynmanPromptInput,
+  config: AiClientConfig,
+): Promise<FeynmanReviewResponse> {
+  const fetchImpl = config.fetchImpl ?? fetch;
+  const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const { system, user } = buildFeynmanPrompt(input);
+  const errors: string[] = [];
+
+  if (config.geminiApiKey) {
+    try {
+      const raw = await callGemini({
+        apiKey: config.geminiApiKey,
+        model: config.geminiModel ?? DEFAULT_GEMINI_MODEL,
+        system,
+        user,
+        timeoutMs,
+        fetchImpl,
+        jsonMode: true,
+        maxOutputTokens: 700,
+      });
+      const payload = parseFeynmanJson(raw);
+      return { ...payload, provider: 'gemini' };
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : 'Gemini Feynman request failed');
+    }
+  }
+
+  if (config.groqApiKey) {
+    try {
+      const raw = await callGroq({
+        apiKey: config.groqApiKey,
+        model: config.groqModel ?? DEFAULT_GROQ_MODEL,
+        system,
+        user,
+        timeoutMs,
+        fetchImpl,
+        jsonMode: true,
+        maxTokens: 700,
+      });
+      const payload = parseFeynmanJson(raw);
+      return { ...payload, provider: 'groq' };
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : 'Groq Feynman request failed');
     }
   }
 

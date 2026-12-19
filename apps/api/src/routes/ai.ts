@@ -1,8 +1,11 @@
 import {
+  analyzeFeynmanLocally,
   explainCardSchema,
+  feynmanReviewSchema,
   type AiExplainCardResponse,
   type AiStatusResponse,
   type ExplainCardInput,
+  type FeynmanReviewInput,
 } from '@study-planner/shared';
 import { Router } from 'express';
 import { env } from '../config/env.js';
@@ -10,6 +13,7 @@ import { query } from '../db/pool.js';
 import {
   SlidingWindowRateLimiter,
   generateCardTutorCompletion,
+  generateFeynmanFeedback,
 } from '../lib/aiClient.js';
 import { requireAuth } from '../middleware/auth.js';
 import { AppError } from '../middleware/errorHandler.js';
@@ -104,4 +108,72 @@ aiRouter.post('/explain-card', validateBody(explainCardSchema), async (req, res)
       'AI Tutor is temporarily busy. Please try again in a moment.',
     );
   }
+});
+
+aiRouter.post('/feynman-review', validateBody(feynmanReviewSchema), async (req, res) => {
+  const { topic, explanation, cardId, referenceAnswer, language } = req.body as FeynmanReviewInput;
+
+  let resolvedTopic = topic;
+  let resolvedReference = referenceAnswer;
+
+  if (cardId) {
+    const { rows } = await query<OwnedCardRow>(
+      `SELECT c.id, c.front, c.back, d.name AS deck_name
+       FROM cards c
+       JOIN decks d ON d.id = c.deck_id
+       WHERE c.id = $1 AND d.user_id = $2`,
+      [cardId, req.user!.id],
+    );
+    const card = rows[0];
+    if (!card) {
+      throw new AppError(404, 'CARD_NOT_FOUND', 'Card not found');
+    }
+    if (!resolvedReference) {
+      resolvedReference = card.back;
+    }
+    if (!resolvedTopic.trim()) {
+      resolvedTopic = card.front;
+    }
+  }
+
+  if (env.AI_ENABLED) {
+    const limit = tutorRateLimiter.consume(req.user!.id);
+    if (!limit.allowed) {
+      res.setHeader('Retry-After', String(limit.retryAfterSeconds));
+      throw new AppError(
+        429,
+        'RATE_LIMITED',
+        `AI Feynman Coach rate limit reached. Try again in ${limit.retryAfterSeconds}s.`,
+      );
+    }
+
+    try {
+      const result = await generateFeynmanFeedback(
+        {
+          topic: resolvedTopic,
+          explanation,
+          referenceAnswer: resolvedReference,
+          language,
+        },
+        {
+          geminiApiKey: env.GEMINI_API_KEY,
+          geminiModel: env.GEMINI_MODEL,
+          groqApiKey: env.GROQ_API_KEY,
+          groqModel: env.GROQ_MODEL,
+        },
+      );
+      res.json(result);
+      return;
+    } catch (err) {
+      console.error('AI Feynman Coach error (falling back to local analyzer):', err);
+    }
+  }
+
+  const localResult = analyzeFeynmanLocally({
+    topic: resolvedTopic,
+    explanation,
+    referenceAnswer: resolvedReference,
+    language,
+  });
+  res.json(localResult);
 });
