@@ -29,7 +29,7 @@ interface PersistedTimerState {
 }
 
 const RUNTIME_STORAGE_KEY = 'lirip.pomodoro.runtime';
-const BASE_TITLE = 'Lirip (ᜎᜒᜇᜒᜉ᜔) — Spaced Repetition & Focus';
+const BASE_TITLE = 'Lirip — Spaced Repetition & Focus';
 
 const MODE_LABELS: Record<FocusMode, string> = {
   focus: 'Focus',

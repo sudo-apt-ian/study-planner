@@ -1,5 +1,3 @@
-export const LIRIP_BAYBAYIN = 'ᜎᜒᜇᜒᜉ᜔';
-
 interface LiripLogoProps {
   className?: string;
 }
