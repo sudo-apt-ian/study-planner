@@ -970,6 +970,29 @@ export function CramModePage() {
               );
             const accuracy =
               rated > 0 ? Math.round(((rated - again - hard) / rated) * 100) : null;
+            const blockBreakdown = sessionResults.map((result, index) => {
+              const blockRated = Object.keys(result.ratings).length;
+              const blockAgain = Object.values(result.ratings).filter(
+                (rating) => rating === 1,
+              ).length;
+              const blockHard = Object.values(result.ratings).filter(
+                (rating) => rating === 2,
+              ).length;
+              const blockSkipped = result.skipped.length;
+              const blockAccuracy =
+                blockRated > 0
+                  ? Math.round(((blockRated - blockAgain - blockHard) / blockRated) * 100)
+                  : null;
+              return {
+                index,
+                result,
+                blockRated,
+                blockSkipped,
+                blockAgain,
+                blockHard,
+                blockAccuracy,
+              };
+            });
 
             return (
               <>
@@ -978,6 +1001,19 @@ export function CramModePage() {
                   {rated} rated · {skipped} skipped · Again: {again} · Hard: {hard}
                   {accuracy === null ? '' : ` · Accuracy: ${accuracy}%`}
                 </p>
+
+                <ul className="mt-3 space-y-1 text-xs text-[var(--color-ink-muted)]">
+                  {blockBreakdown.map((detail) => (
+                    <li key={detail.result.blockId}>
+                      Block {detail.index + 1}: {detail.result.blockTitle} ·{' '}
+                      {detail.blockRated} rated · {detail.blockSkipped} skipped · Again:{' '}
+                      {detail.blockAgain} · Hard: {detail.blockHard}
+                      {detail.blockAccuracy === null
+                        ? ''
+                        : ` · Accuracy: ${detail.blockAccuracy}%`}
+                    </li>
+                  ))}
+                </ul>
 
                 {weakCards.length > 0 ? (
                   <ul className="mt-3 space-y-2">
