@@ -169,6 +169,8 @@ export function CramModePage() {
       examAt,
       hours,
       blocks: sessionResults,
+      plan: plan ?? undefined,
+      selectedTags,
     };
     setSessionHistory(addCramSessionHistoryEntry(entry));
     setSessionNotice('Session saved.');
@@ -178,6 +180,28 @@ export function CramModePage() {
     clearCramSessionHistoryStorage();
     setSessionHistory([]);
     setSessionNotice('Session history cleared.');
+  };
+
+  const loadPastSession = (entry: CramSessionHistoryEntry) => {
+    if (!entry.plan) return;
+    setExamAt(entry.examAt);
+    setHours(entry.hours);
+    setSelectedTags(entry.selectedTags ?? []);
+    setPlan(entry.plan);
+    setActiveBlock(null);
+    setSessionResults(entry.blocks);
+    setRestored(false);
+    setLoadedNotice('Loaded a past session.');
+    setSessionNotice(null);
+    setActionError(null);
+    saveCramPlan({
+      version: 1,
+      examAt: entry.examAt,
+      hours: entry.hours,
+      plan: entry.plan,
+      selectedTags: entry.selectedTags ?? [],
+      savedAt: new Date().toISOString(),
+    });
   };
 
   const clearPlan = () => {
@@ -699,6 +723,15 @@ export function CramModePage() {
                     {rated} rated · {skipped} skipped · Again: {again} · Hard: {hard}
                     {accuracy === null ? '' : ` · Accuracy: ${accuracy}%`} · {weakCount} weak
                   </p>
+                  {entry.plan && (
+                    <button
+                      type="button"
+                      onClick={() => loadPastSession(entry)}
+                      className="mt-1 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                    >
+                      Load
+                    </button>
+                  )}
                 </li>
               );
             })}

@@ -132,6 +132,7 @@ With the API and web running (and a real database for full coverage):
 44. Complete at least one block, return to the plan, and confirm **Session summary** shows the block count, rated/skipped totals, Again/Hard counts, and accuracy. Use **Clear results** to reset the session.
 45. Complete a block, reload the Cram page, and confirm the session summary is restored. Use **Clear results**, reload, and confirm the summary is gone.
 46. Use **Save session**, reload, and confirm **Past sessions** lists the snapshot. Use **Clear history** and confirm the list empties.
+47. Save a session, generate a different plan, then use **Load** on the saved past session. Confirm the old plan hours/blocks and session summary are restored.
 
 ## Headless end-to-end result
 
@@ -148,6 +149,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Cram session summary:** after skipping one 8-card block and returning to the plan, the session summary showed `1 block · 0 rated · 8 skipped · Again: 0 · Hard: 0` and no weak cards.
 - **Cram session persistence:** reloading after that block restored the summary; **Clear results** followed by a reload removed it.
 - **Cram past sessions:** saving an 8-card skip block created a **Past sessions** entry; reloading restored it, and **Clear history** removes the list.
+- **Cram load past session:** after saving a 2-hour/3-block session and generating a 1-hour/2-block plan, **Load** on the past entry restored the 2-hour/3-block plan and its `1 block · 8 skipped` summary.
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.

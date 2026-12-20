@@ -96,9 +96,14 @@ describe('parseSavedCramPlan', () => {
       examAt: new Date(Date.now() + 86_400_000).toISOString(),
       hours: 2,
       blocks: [block],
+      plan,
+      selectedTags: ['biology'],
     };
 
     expect(parseCramSessionHistoryEntry(entry)).toEqual(entry);
+    expect(
+      parseCramSessionHistoryEntry({ ...entry, plan: { bad: true } }),
+    ).toBeNull();
     expect(
       parseCramSessionHistoryEntry({ ...entry, blocks: [{ ...block, blockId: '' }] }),
     ).toBeNull();

@@ -37,6 +37,8 @@ export interface CramSessionHistoryEntry {
   examAt: string;
   hours: number;
   blocks: CramSessionBlockResult[];
+  plan?: CramPlan;
+  selectedTags?: string[];
 }
 
 const MAX_CRAM_SESSION_RESULTS = 20;
@@ -316,12 +318,33 @@ export function parseCramSessionHistoryEntry(
     .filter((block): block is CramSessionBlockResult => block !== null);
   if (blocks.length !== value.blocks.length) return null;
 
+  const selectedTags = Array.isArray(value.selectedTags)
+    ? value.selectedTags.filter((tag): tag is string => typeof tag === 'string')
+    : [];
+  let plan: CramPlan | undefined;
+  if (value.plan !== undefined) {
+    const parsedPlan = parseSavedCramPlan(
+      JSON.stringify({
+        version: 1,
+        examAt: value.examAt,
+        hours: value.hours,
+        plan: value.plan,
+        selectedTags,
+        savedAt: value.savedAt,
+      }),
+    );
+    if (!parsedPlan) return null;
+    plan = parsedPlan.plan;
+  }
+
   return {
     id: value.id,
     savedAt: value.savedAt,
     examAt: value.examAt,
     hours: value.hours,
     blocks,
+    plan,
+    selectedTags,
   };
 }
 
