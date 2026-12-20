@@ -14,9 +14,9 @@ Latest result: **all pass**.
 
 - `typecheck`: shared, API, and web TypeScript projects exit 0.
 - `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
-- `test`: **86 tests**
+- `test`: **87 tests**
   - 7 Cram planner tests (`packages/shared/src/cram/cram.test.ts`): priority ordering, time limits, mixed check, empty queues, the ten-minute fallback, tag filtering, and exam-time math
-  - 4 Cram storage tests (`apps/web/src/features/cram/cramPlanStorage.test.ts`): valid plan parsing, tag/legacy handling, history parsing, and malformed-data rejection
+  - 5 Cram storage tests (`apps/web/src/features/cram/cramPlanStorage.test.ts`): valid plan parsing, tag/legacy handling, history parsing, session-result parsing, and malformed-data rejection
   - 15 SM-2 scheduler edge-case tests (`packages/shared/src/sm2/index.test.ts`)
   - 13 stats helper tests (`packages/shared/src/stats/overview.test.ts`): date ranges, streaks, accuracy, and zero-fill behavior
   - 3 quiz scoring tests (`packages/shared/src/quiz/scoring.test.ts`): wrong answers, speed bonuses, and the 50-point floor
@@ -130,6 +130,7 @@ With the API and web running (and a real database for full coverage):
 42. Generate two Cram plans with different hours, confirm **Recent plans** lists both with their card/block counts, load the older one, and confirm its hours and block layout return. Confirm **Clear history** empties the list.
 43. Start a block and use **Skip card** or `S` on several cards. Confirm the next card appears, and that finishing the block shows the skipped count in the summary.
 44. Complete at least one block, return to the plan, and confirm **Session summary** shows the block count, rated/skipped totals, Again/Hard counts, and accuracy. Use **Clear results** to reset the session.
+45. Complete a block, reload the Cram page, and confirm the session summary is restored. Use **Clear results**, reload, and confirm the summary is gone.
 
 ## Headless end-to-end result
 
@@ -144,6 +145,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Cram recent plans:** generating 1-hour and 2-hour plans created two entries; loading the older entry restored the 2-hour/3-block plan, and **Clear history** emptied the list.
 - **Cram skip:** starting a block and pressing `S` through all 8 cards produced a summary with `Skipped: 8`, `Again: 0`, and `Hard: 0`.
 - **Cram session summary:** after skipping one 8-card block and returning to the plan, the session summary showed `1 block · 0 rated · 8 skipped · Again: 0 · Hard: 0` and no weak cards.
+- **Cram session persistence:** reloading after that block restored the summary; **Clear results** followed by a reload removed it.
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.

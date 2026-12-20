@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CramPlan } from '@study-planner/shared';
 import {
   parseCramHistoryEntry,
+  parseCramSessionBlockResult,
   parseSavedCramPlan,
 } from './cramPlanStorage';
 
@@ -60,6 +61,23 @@ describe('parseSavedCramPlan', () => {
 
     expect(parseCramHistoryEntry(entry)).toEqual(entry);
     expect(parseCramHistoryEntry({ ...saved, id: 'plan-1' })).toBeNull();
+  });
+
+  it('parses valid session results and rejects malformed ratings', () => {
+    const result = {
+      blockId: 'block-1',
+      blockTitle: 'Priority sprint',
+      cardIds: ['card-1', 'card-2'],
+      ratings: { 'card-1': 1 },
+      skipped: ['card-2'],
+      completedAt: new Date().toISOString(),
+    };
+
+    expect(parseCramSessionBlockResult(result)).toEqual(result);
+    expect(
+      parseCramSessionBlockResult({ ...result, ratings: { 'card-1': 5 } }),
+    ).toBeNull();
+    expect(parseCramSessionBlockResult({ ...result, skipped: 'card-2' })).toBeNull();
   });
 
   it('rejects malformed data', () => {

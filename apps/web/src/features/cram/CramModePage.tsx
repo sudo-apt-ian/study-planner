@@ -16,11 +16,17 @@ import {
   addCramHistoryEntry,
   clearCramHistoryStorage,
   clearCramPlanStorage,
+  clearCramSessionResultsStorage,
   loadCramHistory,
+  loadCramSessionResults,
   loadSavedCramPlan,
   saveCramPlan,
+  saveCramSessionResults,
   type CramHistoryEntry,
+  type CramSessionBlockResult,
 } from './cramPlanStorage';
+
+type CramBlockSummary = CramSessionBlockResult;
 
 function toDateTimeLocal(value: Date): string {
   const pad = (part: number) => part.toString().padStart(2, '0');
@@ -34,15 +40,6 @@ function defaultExamAt(): string {
   const date = new Date(Date.now() + 24 * 60 * 60 * 1000);
   date.setHours(9, 0, 0, 0);
   return toDateTimeLocal(date);
-}
-
-interface CramBlockSummary {
-  blockId: string;
-  blockTitle: string;
-  cardIds: string[];
-  ratings: Record<string, 1 | 2 | 3 | 4>;
-  skipped: string[];
-  completedAt: string;
 }
 
 function formatClock(minutes: number): string {
@@ -75,7 +72,7 @@ export function CramModePage() {
   const [restored, setRestored] = useState(Boolean(restoredPlan));
   const [history, setHistory] = useState<CramHistoryEntry[]>(loadCramHistory);
   const [loadedNotice, setLoadedNotice] = useState<string | null>(null);
-  const [sessionResults, setSessionResults] = useState<CramBlockSummary[]>([]);
+  const [sessionResults, setSessionResults] = useState<CramBlockSummary[]>(loadCramSessionResults);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const cards = queue.data?.cards ?? [];
@@ -128,6 +125,7 @@ export function CramModePage() {
     setPlan(nextPlan);
     setActiveBlock(null);
     setSessionResults([]);
+    clearCramSessionResultsStorage();
     setRestored(false);
     saveCramPlan({
       version: 1,
@@ -141,19 +139,26 @@ export function CramModePage() {
   };
 
   const handleBlockComplete = (summary: CramBlockSummary) => {
-    setSessionResults((previous) => [
-      ...previous.filter((item) => item.blockId !== summary.blockId),
-      summary,
-    ]);
+    setSessionResults((previous) => {
+      const next = [
+        ...previous.filter((item) => item.blockId !== summary.blockId),
+        summary,
+      ];
+      saveCramSessionResults(next);
+      return next;
+    });
   };
 
-  const clearSessionResults = () => setSessionResults([]);
+  const clearSessionResults = () => {
+    setSessionResults([]);
+    clearCramSessionResultsStorage();
+  };
 
   const clearPlan = () => {
     clearCramPlanStorage();
     setPlan(null);
     setActiveBlock(null);
-    setSessionResults([]);
+    clearSessionResults();
     setHours(2);
     setExamAt(defaultExamAt());
     setRestored(false);
@@ -182,7 +187,7 @@ export function CramModePage() {
     setSelectedTags(entry.selectedTags);
     setPlan(entry.plan);
     setActiveBlock(null);
-    setSessionResults([]);
+    clearSessionResults();
     setRestored(false);
     setLoadedNotice('Loaded a recent plan.');
     setActionError(null);
@@ -231,7 +236,7 @@ export function CramModePage() {
     });
     setPlan(nextPlan);
     setActiveBlock(null);
-    setSessionResults([]);
+    clearSessionResults();
     setRestored(false);
     saveCramPlan({
       version: 1,
