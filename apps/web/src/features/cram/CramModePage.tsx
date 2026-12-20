@@ -119,6 +119,58 @@ export function CramModePage() {
     () => filterCardsByTags(cards, selectedTags),
     [cards, selectedTags],
   );
+  const pastSessionTotals = useMemo(() => {
+    const blocks = sessionHistory.reduce(
+      (total, entry) => total + entry.blocks.length,
+      0,
+    );
+    const rated = sessionHistory.reduce(
+      (total, entry) =>
+        total +
+        entry.blocks.reduce(
+          (blockTotal, block) => blockTotal + Object.keys(block.ratings).length,
+          0,
+        ),
+      0,
+    );
+    const skipped = sessionHistory.reduce(
+      (total, entry) =>
+        total + entry.blocks.reduce((blockTotal, block) => blockTotal + block.skipped.length, 0),
+      0,
+    );
+    const again = sessionHistory.reduce(
+      (total, entry) =>
+        total +
+        entry.blocks.reduce(
+          (blockTotal, block) =>
+            blockTotal +
+            Object.values(block.ratings).filter((rating) => rating === 1).length,
+          0,
+        ),
+      0,
+    );
+    const hard = sessionHistory.reduce(
+      (total, entry) =>
+        total +
+        entry.blocks.reduce(
+          (blockTotal, block) =>
+            blockTotal +
+            Object.values(block.ratings).filter((rating) => rating === 2).length,
+          0,
+        ),
+      0,
+    );
+    const accuracy =
+      rated > 0 ? Math.round(((rated - again - hard) / rated) * 100) : null;
+
+    return {
+      count: sessionHistory.length,
+      blocks,
+      rated,
+      skipped,
+      accuracy,
+    };
+  }, [sessionHistory]);
   const examMinutes = minutesUntilExam(examAt);
   const tagOptions = useMemo(() => {
     const labels = new Map<string, string>();
@@ -920,6 +972,17 @@ export function CramModePage() {
             >
               Clear history
             </button>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2 text-xs text-[var(--color-ink-muted)]">
+            <span>
+              {pastSessionTotals.count} session{pastSessionTotals.count === 1 ? '' : 's'}
+            </span>
+            <span>{pastSessionTotals.blocks} block{pastSessionTotals.blocks === 1 ? '' : 's'}</span>
+            <span>{pastSessionTotals.rated} rated</span>
+            <span>{pastSessionTotals.skipped} skipped</span>
+            {pastSessionTotals.accuracy !== null && (
+              <span>Avg accuracy: {pastSessionTotals.accuracy}%</span>
+            )}
           </div>
           <ul className="mt-3 divide-y divide-[var(--color-border)]">
             {sessionHistory.map((entry) => {

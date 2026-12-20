@@ -107,7 +107,7 @@ flowchart LR
 - The **Session summary** aggregates ratings, skips, accuracy, and weak cards across blocks, with an option to review all of them again. **Copy summary** puts the totals and per-block lines on the clipboard.
 - Session results are stored in the browser and restored on reload; **Clear results** removes them.
 - **Save session** stores a past-session snapshot with block totals, accuracy, and weak-card count.
-- **Load** on a past session restores its plan and recorded block results. Each past session also has a trash control that asks before deleting.
+- **Load** on a past session restores its plan and recorded block results. Each past session also has a trash control that asks before deleting. The **Past sessions** section totals sessions, blocks, rated cards, skipped cards, and average accuracy when ratings exist.
 - **Recent plans** keeps up to five generated plans and lets you reload their exam date, hours, topics, and block layout. Each entry has a trash control that asks before deleting.
 - After a block, Again/Hard cards are listed with a **Review weak cards again** action.
 - Includes a **10-minute fallback** plan: one 10-minute block with a 5-card cap and no break.
