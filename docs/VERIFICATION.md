@@ -134,7 +134,7 @@ With the API and web running (and a real database for full coverage):
 46. Use **Save session**, reload, and confirm **Past sessions** lists the snapshot. Use **Clear history** and confirm the list empties.
 47. Save a session, generate a different plan, then use **Load** on the saved past session. Confirm the old plan hours/blocks and session summary are restored.
 48. Start a block and watch the elapsed timer/progress bar. Use **Pause timer**, wait a few seconds, and confirm the elapsed time stops; use **Resume timer** and confirm it continues.
-49. Complete a block, then use **Copy summary**. Confirm the clipboard text starts with `Cram session summary`, includes the exam/time totals, and lists each block with its rated/skipped counts.
+49. Complete a block, then use **Copy summary**. Confirm the clipboard text starts with `Cram session summary`, includes the exam/time totals, and lists each block with its card counts and rated/skipped totals.
 51. Create a recent plan and a past session, then use each entry’s trash control. Confirm the confirmation dialog appears, **Delete** removes only that entry, and the remaining list entries stay intact. Confirm **Clear history** still empties each list.
 53. Save two past sessions. Confirm **Past sessions** shows the aggregate counts (`2 sessions`, `2 blocks`, rated/skipped totals) and an average accuracy when ratings exist.
 54. Start a block, skip one card, and reload. Confirm a **Resume Cram block?** prompt shows the current card, skip count, and elapsed time. Use **Resume block** to continue at that card, then reload and use **Discard block** to clear the saved progress and return to the plan.
@@ -164,7 +164,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Cram load past session:** after saving a 2-hour/3-block session and generating a 1-hour/2-block plan, **Load** on the past entry restored the 2-hour/3-block plan and its `1 block · 8 skipped` summary.
 - **Cram block timer:** starting a block showed `Elapsed 0:00:10 of 0:25`; pausing changed the button to **Resume timer** and the elapsed time stayed at 10 seconds while time continued to pass.
 - **Cram active-block resume prompt:** after skipping cards and reloading, a **Resume Cram block?** prompt showed `Card 3 of 8`, `2 skipped`, and `Elapsed 0:00:10`. **Resume block** returned to `Card 3 of 8`; **Discard block** cleared `study-planner:cram-active-block:v1` and returned to the plan.
-- **Cram session summary copy:** after completing an 8-card block with all cards skipped, **Copy summary** produced text with `1 block · 0 rated · 8 skipped · Again: 0 · Hard: 0` and a `- Priority sprint: 0 rated, 8 skipped` line.
+- **Cram session summary copy:** after completing an 8-card block with all cards skipped, **Copy summary** produced text with `1 block · 0 rated · 8 skipped · Again: 0 · Hard: 0` and a `- Priority sprint: 8 cards, 0 rated, 8 skipped` line.
 - **Cram per-entry delete:** with two recent plans and one past session, deleting a recent plan left one recent entry; deleting the past session removed the **Past sessions** section while the remaining recent plan stayed intact.
 - **Cram past-session totals:** after saving two all-skip blocks, **Past sessions** showed `2 sessions`, `2 blocks`, `0 rated`, and `13 skipped`; average accuracy is omitted when no ratings exist.
 - **Cram history backup:** export produced a bundle with one recent plan; after clearing local history and reloading, importing the file restored that plan and showed `Imported 1 plan(s) and 0 session(s).`

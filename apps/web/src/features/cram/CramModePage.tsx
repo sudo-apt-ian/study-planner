@@ -297,10 +297,21 @@ export function CramModePage() {
       `${sessionResults.length} block${sessionResults.length === 1 ? '' : 's'} · ${rated} rated · ${skipped} skipped · Again: ${again} · Hard: ${hard}${
         accuracy === null ? '' : ` · Accuracy: ${accuracy}%`
       }`,
-      ...sessionResults.map(
-        (result) =>
-          `- ${result.blockTitle}: ${Object.keys(result.ratings).length} rated, ${result.skipped.length} skipped`,
-      ),
+      ...sessionResults.map((result) => {
+        const rated = Object.keys(result.ratings).length;
+        const skipped = result.skipped.length;
+        const again = Object.values(result.ratings).filter(
+          (rating) => rating === 1,
+        ).length;
+        const hard = Object.values(result.ratings).filter(
+          (rating) => rating === 2,
+        ).length;
+        const accuracy =
+          rated > 0 ? Math.round(((rated - again - hard) / rated) * 100) : null;
+        return `- ${result.blockTitle}: ${result.cardIds.length} cards, ${rated} rated, ${skipped} skipped${
+          accuracy === null ? '' : `, Accuracy: ${accuracy}%`
+        }`;
+      }),
     ].join('\n');
   };
 
