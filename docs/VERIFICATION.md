@@ -144,6 +144,7 @@ With the API and web running (and a real database for full coverage):
 58. Open **Keyboard shortcuts** from the plan toolbar, confirm the Space / 1–4 / S entries, then close it with Escape.
 59. Complete two blocks in one session and confirm the **Session summary** shows per-block lines for **Block 1** and **Block 2** with their card counts and rated/skipped totals.
 60. Use **Export CSV** in **History backup**, confirm the CSV header and a `recent_plan` row, and verify the success notice.
+61. Import a JSON bundle containing one valid entry and one invalid entry. Confirm the notice reports `Imported ... · skipped 1 invalid entry` and only the valid entry appears.
 
 ## Headless end-to-end result
 
@@ -172,6 +173,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Cram keyboard shortcuts modal:** the **Keyboard shortcuts** button opened a modal listing Space flip, 1–4 rate, and S skip; Escape closed the dialog (`#cram-shortcuts-title` was null afterward).
 - **Cram session-summary breakdown:** after completing two blocks, **Session summary** showed `Block 1: Priority sprint · 8 cards · 0 rated · 8 skipped · Again: 0 · Hard: 0` and `Block 2: Priority sprint · 2 cards · 0 rated · 2 skipped · Again: 0 · Hard: 0`.
 - **Cram CSV export:** **Export CSV** produced a header `type,id,exam_at,hours,topics,blocks,cards,rated,skipped,accuracy_percent,weak_cards,saved_at` and a `recent_plan` row; the success notice appeared.
+- **Cram import skip report:** importing a bundle with one valid plan and one broken entry showed `Imported 1 plan(s) and 0 session(s). · skipped 1 invalid entry`, and only the valid plan appeared.
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.

@@ -109,7 +109,7 @@ flowchart LR
 - **Save session** stores a past-session snapshot with block totals, accuracy, and weak-card count.
 - **Load** on a past session restores its plan and recorded block results. Each past session also has a trash control that asks before deleting. The **Past sessions** section totals sessions, blocks, rated cards, skipped cards, and average accuracy when ratings exist. Use **Details** to expand each saved session's per-block card counts and rated/skipped/rating totals.
 - **Recent plans** keeps up to five generated plans and lets you reload their exam date, hours, topics, and block layout. Each entry has a trash control that asks before deleting.
-- **History backup** exports recent plans and past sessions as JSON or CSV, or imports a JSON bundle and merges it with what is stored locally. **Clear all data** removes the plan, active block, results, recent plans, and past sessions after confirmation.
+- **History backup** exports recent plans and past sessions as JSON or CSV, or imports a JSON bundle and merges it with what is stored locally. Invalid entries are reported and skipped in the import notice. **Clear all data** removes the plan, active block, results, recent plans, and past sessions after confirmation.
 - After a block, Again/Hard cards are listed with a **Review weak cards again** action.
 - Includes a **10-minute fallback** plan: one 10-minute block with a 5-card cap and no break.
 - Supports keyboard controls in the session: `Space` flips, and `1`–`4` rate after flipping. The plan toolbar includes a **Keyboard shortcuts** modal listing these controls.

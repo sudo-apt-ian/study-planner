@@ -30,7 +30,7 @@ import {
   buildCramHistoryBundle,
   buildCramHistoryCsv,
   mergeCramHistoryBundle,
-  parseCramHistoryBundle,
+  parseCramHistoryBundleDetailed,
   removeCramHistoryEntry,
   removeCramSessionHistoryEntry,
   saveCramActiveBlockState,
@@ -405,16 +405,22 @@ export function CramModePage() {
   const importHistory = async (file: File) => {
     try {
       const raw = await file.text();
-      const bundle = parseCramHistoryBundle(JSON.parse(raw) as unknown);
-      if (!bundle) {
+      const parsed = parseCramHistoryBundleDetailed(JSON.parse(raw) as unknown);
+      if (!parsed) {
         setLoadedNotice('Import failed: invalid history file.');
         return;
       }
-      const merged = mergeCramHistoryBundle(bundle);
+      const merged = mergeCramHistoryBundle(parsed.bundle);
       setHistory(merged.recentPlans);
       setSessionHistory(merged.pastSessions);
+      const skipped =
+        parsed.skippedRecentPlans + parsed.skippedPastSessions;
+      const skippedText =
+        skipped === 0
+          ? ''
+          : ` · skipped ${skipped} invalid ${skipped === 1 ? 'entry' : 'entries'}`;
       setLoadedNotice(
-        `Imported ${bundle.recentPlans.length} plan(s) and ${bundle.pastSessions.length} session(s).`,
+        `Imported ${parsed.bundle.recentPlans.length} plan(s) and ${parsed.bundle.pastSessions.length} session(s).${skippedText}`,
       );
     } catch {
       setLoadedNotice('Import failed: could not read history file.');

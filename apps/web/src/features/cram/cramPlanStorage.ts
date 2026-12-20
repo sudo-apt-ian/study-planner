@@ -525,7 +525,15 @@ export function buildCramHistoryBundle(): CramHistoryBundle {
   };
 }
 
-export function parseCramHistoryBundle(value: unknown): CramHistoryBundle | null {
+export interface CramHistoryBundleParseResult {
+  bundle: CramHistoryBundle;
+  skippedRecentPlans: number;
+  skippedPastSessions: number;
+}
+
+export function parseCramHistoryBundleDetailed(
+  value: unknown,
+): CramHistoryBundleParseResult | null {
   if (!isRecord(value)) return null;
   if (
     value.version !== 1 ||
@@ -545,11 +553,19 @@ export function parseCramHistoryBundle(value: unknown): CramHistoryBundle | null
     .filter((entry): entry is CramSessionHistoryEntry => entry !== null);
 
   return {
-    version: 1,
-    exportedAt: value.exportedAt,
-    recentPlans,
-    pastSessions,
+    bundle: {
+      version: 1,
+      exportedAt: value.exportedAt,
+      recentPlans,
+      pastSessions,
+    },
+    skippedRecentPlans: value.recentPlans.length - recentPlans.length,
+    skippedPastSessions: value.pastSessions.length - pastSessions.length,
   };
+}
+
+export function parseCramHistoryBundle(value: unknown): CramHistoryBundle | null {
+  return parseCramHistoryBundleDetailed(value)?.bundle ?? null;
 }
 
 export function mergeCramHistoryBundle(bundle: CramHistoryBundle): {

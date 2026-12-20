@@ -11,6 +11,7 @@ import {
   parseCramSessionBlockResult,
   parseCramSessionHistoryEntry,
   parseCramHistoryBundle,
+  parseCramHistoryBundleDetailed,
   mergeCramHistoryBundle,
   buildCramHistoryCsv,
   parseSavedCramPlan,
@@ -299,6 +300,29 @@ describe('Cram history bundle', () => {
     const merged = mergeCramHistoryBundle(bundle);
 
     expect(merged.recentPlans.map((entry) => entry.id)).toEqual(['plan-1']);
+  });
+
+  it('reports skipped invalid entries', () => {
+    const historyEntry = (id: string): CramHistoryEntry => ({
+      id,
+      createdAt: new Date().toISOString(),
+      version: 1,
+      examAt: saved.examAt,
+      hours: 2,
+      plan,
+      selectedTags: [],
+      savedAt: saved.savedAt,
+    });
+    addCramHistoryEntry(historyEntry('plan-1'));
+    const bundle = buildCramHistoryBundle();
+    const result = parseCramHistoryBundleDetailed({
+      ...bundle,
+      recentPlans: [...bundle.recentPlans, { id: 'broken', version: 1 }],
+    });
+
+    expect(result?.skippedRecentPlans).toBe(1);
+    expect(result?.skippedPastSessions).toBe(0);
+    expect(result?.bundle.recentPlans.map((entry) => entry.id)).toEqual(['plan-1']);
   });
 
   it('builds a CSV with escaped topics and session totals', () => {
