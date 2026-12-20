@@ -557,15 +557,101 @@ export function mergeCramHistoryBundle(bundle: CramHistoryBundle): {
   pastSessions: CramSessionHistoryEntry[];
 } {
   const recentPlans = (() => {
-      let list = loadCramHistory();
-      for (const entry of bundle.recentPlans) list = addCramHistoryEntry(entry);
-      return list;
-    })();
-    const pastSessions = (() => {
-      let list = loadCramSessionHistory();
-      for (const entry of bundle.pastSessions) list = addCramSessionHistoryEntry(entry);
-      return list;
-    })();
+    let list = loadCramHistory();
+    for (const entry of bundle.recentPlans) list = addCramHistoryEntry(entry);
+    return list;
+  })();
+  const pastSessions = (() => {
+    let list = loadCramSessionHistory();
+    for (const entry of bundle.pastSessions) list = addCramSessionHistoryEntry(entry);
+    return list;
+  })();
 
   return { recentPlans, pastSessions };
+}
+
+function csvEscape(value: string | number | null | undefined): string {
+  const text = value === null || value === undefined ? '' : String(value);
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+export function buildCramHistoryCsv(bundle: CramHistoryBundle): string {
+  const rows: Array<Array<string | number | null | undefined>> = [
+    [
+      'type',
+      'id',
+      'exam_at',
+      'hours',
+      'topics',
+      'blocks',
+      'cards',
+      'rated',
+      'skipped',
+      'accuracy_percent',
+      'weak_cards',
+      'saved_at',
+    ],
+  ];
+
+  for (const entry of bundle.recentPlans) {
+    rows.push([
+      'recent_plan',
+      entry.id,
+      new Date(entry.examAt).toISOString(),
+      entry.hours,
+      (entry.selectedTags ?? []).join('|'),
+            entry.plan.blocks.length,
+      entry.plan.coveredCardCount,
+      '',
+      '',
+      '',
+      '',
+      new Date(entry.createdAt).toISOString(),
+    ]);
+  }
+
+  for (const entry of bundle.pastSessions) {
+    const rated = entry.blocks.reduce(
+      (total, block) => total + Object.keys(block.ratings).length,
+      0,
+    );
+    const skipped = entry.blocks.reduce(
+      (total, block) => total + block.skipped.length,
+      0,
+    );
+    const again = entry.blocks.reduce(
+      (total, block) =>
+        total + Object.values(block.ratings).filter((rating) => rating === 1).length,
+      0,
+    );
+    const hard = entry.blocks.reduce(
+      (total, block) =>
+        total + Object.values(block.ratings).filter((rating) => rating === 2).length,
+      0,
+    );
+    const weakCards = entry.blocks.reduce(
+      (total, block) =>
+        total +
+        block.cardIds.filter((id) => (block.ratings[id] ?? 3) <= 2).length,
+      0,
+    );
+    const accuracy = rated > 0 ? Math.round(((rated - again - hard) / rated) * 100) : null;
+
+    rows.push([
+      'past_session',
+      entry.id,
+      new Date(entry.examAt).toISOString(),
+      entry.hours,
+      (entry.selectedTags ?? []).join('|'),
+            entry.blocks.length,
+      entry.plan?.coveredCardCount ?? 0,
+      rated,
+      skipped,
+      accuracy,
+      weakCards,
+      new Date(entry.savedAt).toISOString(),
+    ]);
+  }
+
+  return `${rows.map((row) => row.map(csvEscape).join(',')).join('\r\n')}\r\n`;
 }

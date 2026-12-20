@@ -12,6 +12,7 @@ import {
   parseCramSessionHistoryEntry,
   parseCramHistoryBundle,
   mergeCramHistoryBundle,
+  buildCramHistoryCsv,
   parseSavedCramPlan,
   removeCramHistoryEntry,
   removeCramSessionHistoryEntry,
@@ -298,5 +299,48 @@ describe('Cram history bundle', () => {
     const merged = mergeCramHistoryBundle(bundle);
 
     expect(merged.recentPlans.map((entry) => entry.id)).toEqual(['plan-1']);
+  });
+
+  it('builds a CSV with escaped topics and session totals', () => {
+    const historyEntry = (id: string): CramHistoryEntry => ({
+      id,
+      createdAt: new Date().toISOString(),
+      version: 1,
+      examAt: saved.examAt,
+      hours: 2,
+      plan,
+      selectedTags: [],
+      savedAt: saved.savedAt,
+    });
+    addCramHistoryEntry(historyEntry('plan-1'));
+    const tagged = historyEntry('plan-2');
+    tagged.selectedTags = ['biology, chem'];
+    addCramHistoryEntry(tagged);
+    const block: CramSessionBlockResult = {
+      blockId: 'block-1',
+      blockTitle: 'Priority sprint',
+      cardIds: ['card-1'],
+      ratings: { 'card-1': 1 },
+      skipped: [],
+      completedAt: new Date().toISOString(),
+    };
+    addCramSessionHistoryEntry({
+      id: 'session-1',
+      savedAt: new Date().toISOString(),
+      examAt: saved.examAt,
+      hours: 2,
+      blocks: [block],
+      plan,
+      selectedTags: [],
+    });
+
+    const csv = buildCramHistoryCsv(buildCramHistoryBundle());
+    const lines = csv.trimEnd().split('\r\n');
+
+    expect(lines).toHaveLength(4);
+    expect(csv).toContain('"biology, chem"');
+    expect(csv).toContain('recent_plan,plan-2,');
+    expect(csv).toContain('past_session,session-1,');
+    expect(csv).toContain('1,0,0,1');
   });
 });

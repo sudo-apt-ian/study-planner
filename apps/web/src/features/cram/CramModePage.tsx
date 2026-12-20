@@ -28,6 +28,7 @@ import {
   loadCramSessionResults,
   loadSavedCramPlan,
   buildCramHistoryBundle,
+  buildCramHistoryCsv,
   mergeCramHistoryBundle,
   parseCramHistoryBundle,
   removeCramHistoryEntry,
@@ -383,6 +384,22 @@ export function CramModePage() {
     link.remove();
     URL.revokeObjectURL(url);
     setLoadedNotice('Cram history exported.');
+  };
+
+  const exportHistoryCsv = () => {
+    const csv = buildCramHistoryCsv(buildCramHistoryBundle());
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `study-planner-cram-history-${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setLoadedNotice('Cram history CSV exported.');
   };
 
   const importHistory = async (file: File) => {
@@ -1234,6 +1251,13 @@ export function CramModePage() {
               className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold"
             >
               Export history
+            </button>
+            <button
+              type="button"
+              onClick={exportHistoryCsv}
+              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold"
+            >
+              Export CSV
             </button>
             <button
               type="button"
