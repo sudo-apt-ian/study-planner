@@ -9,8 +9,9 @@ import {
 } from '@study-planner/shared';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Clock, Sparkles, TimerReset, Zap } from 'lucide-react';
+import { ArrowLeft, Clock, Sparkles, TimerReset, Trash2, Zap } from 'lucide-react';
 import { RichCardText } from '@/lib/cardText';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Modal } from '../../components/Modal';
 import { useReviewQueue, useSubmitReview } from '../reviews/reviewsApi';
 import {
@@ -26,6 +27,8 @@ import {
   loadCramSessionHistory,
   loadCramSessionResults,
   loadSavedCramPlan,
+  removeCramHistoryEntry,
+  removeCramSessionHistoryEntry,
   saveCramActiveBlockState,
   saveCramPlan,
   saveCramSessionResults,
@@ -101,6 +104,11 @@ export function CramModePage() {
   const [sessionHistory, setSessionHistory] = useState<CramSessionHistoryEntry[]>(loadCramSessionHistory);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingHistoryDelete, setPendingHistoryDelete] = useState<CramHistoryEntry | null>(null);
+  const [pendingSessionDelete, setPendingSessionDelete] = useState<
+    CramSessionHistoryEntry | null
+  >(null);
+  const pendingDelete = pendingHistoryDelete ?? pendingSessionDelete;
 
   const cards = queue.data?.cards ?? [];
   const cardsById = useMemo(
@@ -263,6 +271,25 @@ export function CramModePage() {
     clearCramSessionHistoryStorage();
     setSessionHistory([]);
     setSessionNotice('Session history cleared.');
+  };
+
+  const confirmDeleteEntry = () => {
+    if (!pendingDelete) return;
+    if (pendingHistoryDelete) {
+      setHistory(removeCramHistoryEntry(pendingHistoryDelete.id));
+      setLoadedNotice('Recent plan deleted.');
+    }
+    if (pendingSessionDelete) {
+      setSessionHistory(removeCramSessionHistoryEntry(pendingSessionDelete.id));
+      setSessionNotice('Past session deleted.');
+    }
+    setPendingHistoryDelete(null);
+    setPendingSessionDelete(null);
+  };
+
+  const cancelDeleteEntry = () => {
+    setPendingHistoryDelete(null);
+    setPendingSessionDelete(null);
   };
 
   const loadPastSession = (entry: CramSessionHistoryEntry) => {
@@ -695,6 +722,25 @@ export function CramModePage() {
         </div>
       )}
 
+      {pendingDelete && (
+        <ConfirmDialog
+          title={pendingHistoryDelete ? 'Delete recent plan?' : 'Delete past session?'}
+          description={
+            pendingHistoryDelete
+              ? `Remove the recent plan for ${new Date(
+                  pendingHistoryDelete.examAt,
+                ).toLocaleString()}?`
+              : `Remove the past session saved ${new Date(
+                  pendingSessionDelete?.savedAt ?? '',
+                ).toLocaleString()}?`
+          }
+          confirmLabel="Delete"
+          tone="danger"
+          onCancel={cancelDeleteEntry}
+          onConfirm={confirmDeleteEntry}
+        />
+      )}
+
       {history.length > 0 && (
         <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -728,13 +774,26 @@ export function CramModePage() {
                     · {entry.plan.blocks.length} blocks · {entry.plan.coveredCardCount} cards
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => loadRecentPlan(entry)}
-                  className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                >
-                  Load
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => loadRecentPlan(entry)}
+                    className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    Load
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingHistoryDelete(entry)}
+                    aria-label={`Delete recent plan for ${new Date(
+                      entry.examAt,
+                    ).toLocaleDateString()}`}
+                    title="Delete recent plan"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -904,15 +963,28 @@ export function CramModePage() {
                     {rated} rated · {skipped} skipped · Again: {again} · Hard: {hard}
                     {accuracy === null ? '' : ` · Accuracy: ${accuracy}%`} · {weakCount} weak
                   </p>
-                  {entry.plan && (
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    {entry.plan && (
+                      <button
+                        type="button"
+                        onClick={() => loadPastSession(entry)}
+                        className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                      >
+                        Load
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => loadPastSession(entry)}
-                      className="mt-1 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                      onClick={() => setPendingSessionDelete(entry)}
+                      aria-label={`Delete past session saved ${new Date(
+                        entry.savedAt,
+                      ).toLocaleDateString()}`}
+                      title="Delete past session"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer"
                     >
-                      Load
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
-                  )}
+                  </div>
                 </li>
               );
             })}

@@ -135,7 +135,8 @@ With the API and web running (and a real database for full coverage):
 47. Save a session, generate a different plan, then use **Load** on the saved past session. Confirm the old plan hours/blocks and session summary are restored.
 48. Start a block and watch the elapsed timer/progress bar. Use **Pause timer**, wait a few seconds, and confirm the elapsed time stops; use **Resume timer** and confirm it continues.
 49. Complete a block, then use **Copy summary**. Confirm the clipboard text starts with `Cram session summary`, includes the exam/time totals, and lists each block with its rated/skipped counts.
-50. Start a block, skip one card, and reload. Confirm a **Resume Cram block?** prompt shows the current card, skip count, and elapsed time. Use **Resume block** to continue at that card, then reload and use **Discard block** to clear the saved progress and return to the plan.
+51. Create a recent plan and a past session, then use each entry’s trash control. Confirm the confirmation dialog appears, **Delete** removes only that entry, and the remaining list entries stay intact. Confirm **Clear history** still empties each list.
+52. Start a block, skip one card, and reload. Confirm a **Resume Cram block?** prompt shows the current card, skip count, and elapsed time. Use **Resume block** to continue at that card, then reload and use **Discard block** to clear the saved progress and return to the plan.
 
 ## Headless end-to-end result
 
@@ -156,6 +157,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Cram block timer:** starting a block showed `Elapsed 0:00:10 of 0:25`; pausing changed the button to **Resume timer** and the elapsed time stayed at 10 seconds while time continued to pass.
 - **Cram active-block resume prompt:** after skipping cards and reloading, a **Resume Cram block?** prompt showed `Card 3 of 8`, `2 skipped`, and `Elapsed 0:00:10`. **Resume block** returned to `Card 3 of 8`; **Discard block** cleared `study-planner:cram-active-block:v1` and returned to the plan.
 - **Cram session summary copy:** after completing an 8-card block with all cards skipped, **Copy summary** produced text with `1 block · 0 rated · 8 skipped · Again: 0 · Hard: 0` and a `- Priority sprint: 0 rated, 8 skipped` line.
+- **Cram per-entry delete:** with two recent plans and one past session, deleting a recent plan left one recent entry; deleting the past session removed the **Past sessions** section while the remaining recent plan stayed intact.
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.

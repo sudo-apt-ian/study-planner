@@ -210,6 +210,16 @@ export function addCramHistoryEntry(entry: CramHistoryEntry): CramHistoryEntry[]
   return trimmed;
 }
 
+export function removeCramHistoryEntry(id: string): CramHistoryEntry[] {
+  const next = loadCramHistory().filter((entry) => entry.id !== id);
+  try {
+    window.localStorage.setItem(CRAM_HISTORY_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Deleting is best-effort; the in-memory list still updates.
+  }
+  return next;
+}
+
 export function clearCramHistoryStorage(): void {
   try {
     window.localStorage.removeItem(CRAM_HISTORY_STORAGE_KEY);
@@ -388,6 +398,18 @@ export function addCramSessionHistoryEntry(
   }
 
   return trimmed;
+}
+
+export function removeCramSessionHistoryEntry(
+  id: string,
+): CramSessionHistoryEntry[] {
+  const next = loadCramSessionHistory().filter((entry) => entry.id !== id);
+  try {
+    window.localStorage.setItem(CRAM_SESSION_HISTORY_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Deleting is best-effort; the in-memory list still updates.
+  }
+  return next;
 }
 
 export function clearCramSessionHistoryStorage(): void {

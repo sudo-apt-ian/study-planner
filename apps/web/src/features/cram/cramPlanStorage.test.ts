@@ -1,11 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CramPlan } from '@study-planner/shared';
 import {
+  addCramHistoryEntry,
+  addCramSessionHistoryEntry,
+  loadCramHistory,
+  loadCramSessionHistory,
   parseCramActiveBlockState,
   parseCramHistoryEntry,
   parseCramSessionBlockResult,
   parseCramSessionHistoryEntry,
   parseSavedCramPlan,
+  removeCramHistoryEntry,
+  removeCramSessionHistoryEntry,
+  type CramHistoryEntry,
+  type CramSessionBlockResult,
+  type CramSessionHistoryEntry,
 } from './cramPlanStorage';
 
 const plan: CramPlan = {
@@ -136,5 +145,84 @@ describe('parseSavedCramPlan', () => {
       parseSavedCramPlan(JSON.stringify({ ...saved, plan: { ...plan, blocks: 'nope' } })),
     ).toBeNull();
     expect(parseSavedCramPlan(JSON.stringify({ ...saved, hours: 0 }))).toBeNull();
+  });
+});
+
+describe('remove history entries', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          store.set(key, value);
+        },
+        removeItem: (key: string) => {
+          store.delete(key);
+        },
+        clear: () => store.clear(),
+      },
+    } as unknown as Window);
+  });
+
+  it('removes one recent plan and persists the rest', () => {
+    const historyEntry = (
+      id: string,
+      overrides: Partial<Omit<CramHistoryEntry, 'id' | 'createdAt'>> = {},
+    ): CramHistoryEntry => ({
+      id,
+      createdAt: new Date().toISOString(),
+      version: 1,
+      examAt: saved.examAt,
+      hours: saved.hours,
+      plan,
+      selectedTags: [],
+      savedAt: saved.savedAt,
+      ...overrides,
+    });
+    const first = historyEntry('plan-1');
+    const second = historyEntry('plan-2', { hours: 3 });
+    addCramHistoryEntry(first);
+    addCramHistoryEntry(second);
+
+    expect(removeCramHistoryEntry('plan-1').map((entry) => entry.id)).toEqual([
+      'plan-2',
+    ]);
+    expect(loadCramHistory().map((entry) => entry.id)).toEqual(['plan-2']);
+  });
+
+  it('removes one past session and persists the rest', () => {
+    const block: CramSessionBlockResult = {
+      blockId: 'block-1',
+      blockTitle: 'Priority sprint',
+      cardIds: ['card-1'],
+      ratings: { 'card-1': 1 },
+      skipped: [],
+      completedAt: new Date().toISOString(),
+    };
+    const sessionEntry = (
+      id: string,
+      savedAt: string,
+    ): CramSessionHistoryEntry => ({
+      id,
+      savedAt,
+      examAt: saved.examAt,
+      hours: 2,
+      blocks: [block],
+      plan,
+      selectedTags: [],
+    });
+    const first = sessionEntry('session-1', new Date().toISOString());
+    const second = sessionEntry(
+      'session-2',
+      new Date(Date.now() + 60_000).toISOString(),
+    );
+    addCramSessionHistoryEntry(first);
+    addCramSessionHistoryEntry(second);
+
+    expect(removeCramSessionHistoryEntry('session-1').map((entry) => entry.id)).toEqual([
+      'session-2',
+    ]);
+    expect(loadCramSessionHistory().map((entry) => entry.id)).toEqual(['session-2']);
   });
 });
