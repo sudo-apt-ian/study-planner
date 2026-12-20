@@ -168,6 +168,23 @@ export function CramModePage() {
     setActiveBlock({ ...block, cardIds: blockCards.map((card) => card.id) });
   };
 
+  const retryWeak = (cardIds: string[]) => {
+    if (cardIds.length === 0) return;
+    const studyMinutes = Math.min(30, Math.max(10, cardIds.length * 2));
+    setActionError(null);
+    setActiveBlock({
+      id: `weak-${Date.now()}`,
+      title: 'Weak card review',
+      kind: 'mixed',
+      cardIds,
+      studyMinutes,
+      breakAfterMinutes: 0,
+      startMinute: 0,
+      endMinute: studyMinutes,
+      reason: 'Cards you struggled with',
+    });
+  };
+
   if (queue.isLoading) {
     return (
       <div className="mx-auto max-w-4xl space-y-4">
@@ -201,6 +218,7 @@ export function CramModePage() {
         cards={sessionCards}
         onComplete={() => setActiveBlock(null)}
         onExit={() => setActiveBlock(null)}
+        onRetryWeak={retryWeak}
         submitReview={submitReview}
       />
     );
@@ -466,18 +484,21 @@ function CramSession({
   cards,
   onComplete,
   onExit,
+  onRetryWeak,
   submitReview,
 }: {
   block: CramBlock;
   cards: ReviewCard[];
   onComplete: () => void;
   onExit: () => void;
+  onRetryWeak: (cardIds: string[]) => void;
   submitReview: ReturnType<typeof useSubmitReview>;
 }) {
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ratings, setRatings] = useState<Partial<Record<string, 1 | 2 | 3 | 4>>>({});
   const card = cards[index];
 
   useEffect(() => {
@@ -519,13 +540,54 @@ function CramSession({
   }
 
   if (done) {
+    const weakCards = cards.filter((item) => (ratings[item.id] ?? 3) <= 2);
+    const againCount = cards.filter((item) => ratings[item.id] === 1).length;
+    const hardCount = cards.filter((item) => ratings[item.id] === 2).length;
+
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-8 text-center space-y-4">
+      <div className="mx-auto max-w-2xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6 sm:p-8">
         <h2 className="font-serif-display text-3xl">Block complete</h2>
-        <p className="text-sm text-[var(--color-ink-muted)]">
+        <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
           You finished {block.cardIds.length} card{block.cardIds.length === 1 ? '' : 's'} in this block.
+          Again: {againCount} · Hard: {hardCount}
         </p>
-        <div className="flex justify-center gap-2">
+
+        {weakCards.length > 0 ? (
+          <div className="mt-5 rounded-xl border border-[var(--color-border)] p-4">
+            <h3 className="text-left text-sm font-semibold text-[var(--color-ink)]">
+              Review again
+            </h3>
+            <ul className="mt-2 space-y-2">
+              {weakCards.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--color-surface-subtle)] px-3 py-2"
+                >
+                  <RichCardText
+                    text={item.front}
+                    className="text-sm font-medium text-[var(--color-ink)]"
+                  />
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-ink-muted)]">
+                    {ratings[item.id] === 1 ? 'Again' : 'Hard'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => onRetryWeak(weakCards.map((item) => item.id))}
+              className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+            >
+              Review {weakCards.length} weak card{weakCards.length === 1 ? '' : 's'} again
+            </button>
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-[var(--color-ink-muted)]">
+            No Again or Hard cards in this block. Nice work.
+          </p>
+        )}
+
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
           <button
             type="button"
             onClick={onComplete}
@@ -550,6 +612,7 @@ function CramSession({
     setError(null);
     try {
       await submitReview.mutateAsync({ cardId: card.id, rating });
+      setRatings((previous) => ({ ...previous, [card.id]: rating }));
       if (index + 1 >= cards.length) {
         setDone(true);
       } else {

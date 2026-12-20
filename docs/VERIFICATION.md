@@ -125,6 +125,7 @@ With the API and web running (and a real database for full coverage):
 37. Use **10-minute fallback** and confirm it builds a single 10-minute block with a 5-card cap, no break, and a warning when cards are left out. Regenerate with a short window and confirm the emergency-block warning; with no due cards, confirm the plan says there are no cards to review.
 38. Generate a Cram plan, reload the Cram page, and confirm it restores with the “Restored your last Cram plan” banner. Confirm **Start fresh** clears the saved plan and returns to the empty state. Reload again after generating a new plan to confirm the new plan replaces the old one.
 39. Select a topic tag, generate a plan, and confirm only matching cards are planned and the summary says “matching due cards.” Reload and confirm the selected topics and plan restore together. Clear the selection and confirm the plan clears.
+40. Complete a block with at least one Again or Hard rating. Confirm the summary shows Again/Hard counts and the weak-card list, then use **Review N weak cards again** and confirm a new block containing only those cards opens.
 
 ## Headless end-to-end result
 
