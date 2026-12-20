@@ -620,7 +620,22 @@ function CramSession({
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ratings, setRatings] = useState<Partial<Record<string, 1 | 2 | 3 | 4>>>({});
+  const [skipped, setSkipped] = useState<string[]>([]);
   const card = cards[index];
+
+  const skip = () => {
+    if (!card || submitReview.isPending) return;
+    setError(null);
+    setSkipped((previous) =>
+      previous.includes(card.id) ? previous : [...previous, card.id],
+    );
+    if (index + 1 >= cards.length) {
+      setDone(true);
+    } else {
+      setIndex((value) => value + 1);
+      setFlipped(false);
+    }
+  };
 
   useEffect(() => {
     if (done) return;
@@ -628,6 +643,12 @@ function CramSession({
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+
+      if (event.key === 's' || event.key === 'S') {
+        event.preventDefault();
+        skip();
+        return;
+      }
 
       if (event.code === 'Space') {
         event.preventDefault();
@@ -643,7 +664,7 @@ function CramSession({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [done, flipped, rate]);
+  }, [done, flipped, rate, skip]);
 
   if (!card) {
     return (
@@ -664,13 +685,14 @@ function CramSession({
     const weakCards = cards.filter((item) => (ratings[item.id] ?? 3) <= 2);
     const againCount = cards.filter((item) => ratings[item.id] === 1).length;
     const hardCount = cards.filter((item) => ratings[item.id] === 2).length;
+    const skippedCount = cards.filter((item) => skipped.includes(item.id)).length;
 
     return (
       <div className="mx-auto max-w-2xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-6 sm:p-8">
         <h2 className="font-serif-display text-3xl">Block complete</h2>
         <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
           You finished {block.cardIds.length} card{block.cardIds.length === 1 ? '' : 's'} in this block.
-          Again: {againCount} · Hard: {hardCount}
+          Again: {againCount} · Hard: {hardCount} · Skipped: {skippedCount}
         </p>
 
         {weakCards.length > 0 ? (
@@ -748,14 +770,24 @@ function CramSession({
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onExit}
-          className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Exit block
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={skip}
+            disabled={submitReview.isPending}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-sm font-medium text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] disabled:opacity-60 cursor-pointer"
+          >
+            Skip card (S)
+          </button>
+          <button
+            type="button"
+            onClick={onExit}
+            className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Exit block
+          </button>
+        </div>
         <div className="text-sm text-[var(--color-ink-muted)]">
           Block {block.title} · {index + 1} / {cards.length}
         </div>
@@ -768,7 +800,8 @@ function CramSession({
       <p className="text-xs text-[var(--color-ink-muted)]">
         Keyboard: <kbd className="rounded border border-[var(--color-border)] px-1">Space</kbd> to flip ·
         <kbd className="ml-1 rounded border border-[var(--color-border)] px-1">1</kbd>–
-        <kbd className="rounded border border-[var(--color-border)] px-1">4</kbd> to rate after flipping.
+        <kbd className="rounded border border-[var(--color-border)] px-1">4</kbd> to rate after flipping ·{' '}
+        <kbd className="ml-1 rounded border border-[var(--color-border)] px-1">S</kbd> to skip.
       </p>
 
       {error && (

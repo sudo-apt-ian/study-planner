@@ -128,6 +128,7 @@ With the API and web running (and a real database for full coverage):
 40. Complete a block with at least one Again or Hard rating. Confirm the summary shows Again/Hard counts and the weak-card list, then use **Review N weak cards again** and confirm a new block containing only those cards opens.
 41. Enter an hours value larger than the time remaining before the exam and confirm the plan is rejected with a clear message. Confirm the plan summary shows time remaining.
 42. Generate two Cram plans with different hours, confirm **Recent plans** lists both with their card/block counts, load the older one, and confirm its hours and block layout return. Confirm **Clear history** empties the list.
+43. Start a block and use **Skip card** or `S` on several cards. Confirm the next card appears, and that finishing the block shows the skipped count in the summary.
 
 ## Headless end-to-end result
 
@@ -140,6 +141,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Cram topic filter:** selecting **biology** generated a 7-card plan with “7 of 7 matching due cards covered”; reloading restored the biology selection and plan together.
 - **Cram time guard:** entering 24 hours with 10h 26m remaining before the exam was rejected with a clear message instead of creating an unrealistic plan.
 - **Cram recent plans:** generating 1-hour and 2-hour plans created two entries; loading the older entry restored the 2-hour/3-block plan, and **Clear history** emptied the list.
+- **Cram skip:** starting a block and pressing `S` through all 8 cards produced a summary with `Skipped: 8`, `Again: 0`, and `Hard: 0`.
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.

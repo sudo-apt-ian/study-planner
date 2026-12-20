@@ -101,6 +101,7 @@ flowchart LR
 - Sorts due cards by overdue time, new/learning status, ease factor, and short intervals, then fills blocks down to the available time.
 - Adds a mixed-check block when time remains and uses the first card in each block as the starting priority.
 - **Start block** opens that block’s cards for retrieval practice; ratings submit through the normal review API.
+- Skip any card with **Skip card** or `S`; skipped cards are counted in the block summary.
 - After a block, Again/Hard cards are listed with a **Review weak cards again** action.
 - Includes a **10-minute fallback** plan: one 10-minute block with a 5-card cap and no break.
 - Supports keyboard controls in the session: `Space` flips, and `1`–`4` rate after flipping.
