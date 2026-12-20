@@ -113,6 +113,7 @@ export function CramModePage() {
   >(null);
   const pendingDelete = pendingHistoryDelete ?? pendingSessionDelete;
   const [pendingClearAll, setPendingClearAll] = useState(false);
+  const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
   const historyFileRef = useRef<HTMLInputElement>(null);
 
   const cards = queue.data?.cards ?? [];
@@ -1087,6 +1088,29 @@ export function CramModePage() {
               );
               const accuracy =
                 rated > 0 ? Math.round(((rated - again - hard) / rated) * 100) : null;
+              const blockDetails = entry.blocks.map((block, index) => {
+                const blockRated = Object.keys(block.ratings).length;
+                const blockAgain = Object.values(block.ratings).filter(
+                  (rating) => rating === 1,
+                ).length;
+                const blockHard = Object.values(block.ratings).filter(
+                  (rating) => rating === 2,
+                ).length;
+                const blockSkipped = block.skipped.length;
+                const blockAccuracy =
+                  blockRated > 0
+                    ? Math.round(((blockRated - blockAgain - blockHard) / blockRated) * 100)
+                    : null;
+                return {
+                  index,
+                  block,
+                  blockRated,
+                  blockSkipped,
+                  blockAgain,
+                  blockHard,
+                  blockAccuracy,
+                };
+              });
 
               return (
                 <li key={entry.id} className="py-2">
@@ -1111,6 +1135,17 @@ export function CramModePage() {
                     )}
                     <button
                       type="button"
+                      onClick={() =>
+                        setExpandedSessionId(
+                          expandedSessionId === entry.id ? null : entry.id,
+                        )
+                      }
+                      className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                    >
+                      {expandedSessionId === entry.id ? 'Hide details' : 'Details'}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setPendingSessionDelete(entry)}
                       aria-label={`Delete past session saved ${new Date(
                         entry.savedAt,
@@ -1121,6 +1156,20 @@ export function CramModePage() {
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
+                  {expandedSessionId === entry.id && (
+                    <ul className="mt-2 space-y-1.5 border-l-2 border-[var(--color-border)] pl-3 text-xs text-[var(--color-ink-muted)]">
+                      {blockDetails.map((detail) => (
+                        <li key={detail.block.blockId}>
+                          Block {detail.index + 1}: {detail.block.blockTitle} ·{' '}
+                          {detail.blockRated} rated · {detail.blockSkipped} skipped · Again:{' '}
+                          {detail.blockAgain} · Hard: {detail.blockHard}
+                          {detail.blockAccuracy === null
+                            ? ''
+                            : ` · Accuracy: ${detail.blockAccuracy}%`}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               );
             })}

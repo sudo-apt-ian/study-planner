@@ -140,6 +140,7 @@ With the API and web running (and a real database for full coverage):
 54. Start a block, skip one card, and reload. Confirm a **Resume Cram block?** prompt shows the current card, skip count, and elapsed time. Use **Resume block** to continue at that card, then reload and use **Discard block** to clear the saved progress and return to the plan.
 55. Export **History backup**, clear the local history, reload, import the JSON file, and confirm the plans/sessions are merged back with an import notice.
 56. Create a plan and recent/past entries, then use **Clear all data** and confirm. Confirm the current plan, recent plans, past sessions, and session results are gone and an **All Cram data cleared.** notice appears.
+57. Complete two blocks in one session, save it, expand **Details**, and confirm both **Block 1** and **Block 2** show their rated/skipped counts.
 
 ## Headless end-to-end result
 
@@ -164,6 +165,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Cram past-session totals:** after saving two all-skip blocks, **Past sessions** showed `2 sessions`, `2 blocks`, `0 rated`, and `13 skipped`; average accuracy is omitted when no ratings exist.
 - **Cram history backup:** export produced a bundle with one recent plan; after clearing local history and reloading, importing the file restored that plan and showed `Imported 1 plan(s) and 0 session(s).`
 - **Cram clear all data:** with a generated plan and recent plan, **Clear all data** → **Clear all** showed `All Cram data cleared.`, removed the recent plan, and returned to the empty plan state.
+- **Cram past-session details:** after saving a two-block session, expanding **Details** showed `Block 1: Priority sprint · 0 rated · 8 skipped` and `Block 2: Priority sprint · 0 rated · 2 skipped`.
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.
