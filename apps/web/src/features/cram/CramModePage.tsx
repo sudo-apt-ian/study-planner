@@ -2,6 +2,7 @@ import {
   buildCramFallbackPlan,
   buildCramPlan,
   filterCardsByTags,
+  minutesUntilExam,
   type CramBlock,
   type CramPlan,
   type ReviewCard,
@@ -37,6 +38,16 @@ function formatClock(minutes: number): string {
   return `${hours}:${mins.toString().padStart(2, '0')}`;
 }
 
+function formatDuration(minutes: number): string {
+  if (minutes < 60) {
+    return `${minutes} minute${minutes === 1 ? '' : 's'}`;
+  }
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (mins === 0) return `${hours} hour${hours === 1 ? '' : 's'}`;
+  return `${hours} hour${hours === 1 ? '' : 's'} ${mins} minute${mins === 1 ? '' : 's'}`;
+}
+
 export function CramModePage() {
   const queue = useReviewQueue();
   const submitReview = useSubmitReview();
@@ -60,6 +71,7 @@ export function CramModePage() {
     () => filterCardsByTags(cards, selectedTags),
     [cards, selectedTags],
   );
+  const examMinutes = minutesUntilExam(examAt);
   const tagOptions = useMemo(() => {
     const labels = new Map<string, string>();
     for (const card of cards) {
@@ -88,6 +100,10 @@ export function CramModePage() {
     setActionError(null);
     if (filteredCards.length === 0) {
       setActionError('No due cards match the selected topics.');
+      return;
+    }
+    if (minutesUntilExam(examAt) < 10) {
+      setActionError('You need at least 10 minutes before the exam for a fallback plan.');
       return;
     }
     const nextPlan = buildCramFallbackPlan(filteredCards, new Date());
@@ -131,6 +147,12 @@ export function CramModePage() {
     }
     if (!Number.isFinite(hours) || hours <= 0) {
       setActionError('Enter how many hours you have available.');
+      return;
+    }
+    if (hours * 60 > minutesUntilExam(examAt)) {
+      setActionError(
+        `You only have ${formatDuration(minutesUntilExam(examAt))} before the exam. Enter a smaller hours value.`,
+      );
       return;
     }
     if (filteredCards.length === 0) {
@@ -379,6 +401,7 @@ export function CramModePage() {
                 </h2>
                 <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
                   Exam: {new Date(examAt).toLocaleString()} · {hours} hours available ·{' '}
+                  Exam in {formatDuration(examMinutes)} ·{' '}
                   {selectedTags.length > 0
                     ? `${plan.coveredCardCount} of ${filteredCards.length} matching due cards covered`
                     : `${plan.coveredCardCount} of ${cards.length} due cards covered`}

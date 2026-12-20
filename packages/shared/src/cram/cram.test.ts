@@ -3,6 +3,7 @@ import {
   buildCramFallbackPlan,
   buildCramPlan,
   filterCardsByTags,
+  minutesUntilExam,
 } from './cram.js';
 import type { ReviewCard } from '../types/domain.js';
 
@@ -133,5 +134,12 @@ describe('buildCramPlan', () => {
       'both',
     ]);
     expect(filterCardsByTags(cards, [])).toBe(cards);
+  });
+
+  it('calculates whole minutes until an exam', () => {
+    const exam = new Date(NOW.getTime() + 90 * 60 * 1000);
+
+    expect(minutesUntilExam(exam, NOW)).toBe(90);
+    expect(minutesUntilExam(new Date(NOW.getTime() - 60_000), NOW)).toBe(0);
   });
 });

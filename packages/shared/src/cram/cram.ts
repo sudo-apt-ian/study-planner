@@ -84,6 +84,13 @@ function buildBlock(
   };
 }
 
+export function minutesUntilExam(
+  examAt: string | Date,
+  now: Date = new Date(),
+): number {
+  return Math.max(0, Math.floor((new Date(examAt).getTime() - now.getTime()) / 60000));
+}
+
 export function filterCardsByTags(
   cards: ReviewCard[],
   tags: string[],

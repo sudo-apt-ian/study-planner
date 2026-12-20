@@ -106,6 +106,7 @@ flowchart LR
 - Supports keyboard controls in the session: `Space` flips, and `1`–`4` rate after flipping.
 - Persists the current exam/plan locally and restores it when you return before the exam; **Start fresh** clears it.
 - Filter by card tags/topics before planning; selections are saved with the plan.
+- Rejects study plans that exceed the time remaining before the exam.
 - If cards do not fit, the plan says how many were left out and focuses on the highest-risk cards first.
 - Uses the existing due-card queue and review submission flow, so it needs a real database for end-to-end verification.
 
