@@ -56,6 +56,48 @@ function writeHistory(entries: FeynmanHistoryEntry[]) {
   }
 }
 
+interface FeynmanHistoryExport {
+  version: 1;
+  exportedAt: string;
+  entries: FeynmanHistoryEntry[];
+}
+
+function buildFeynmanHistoryExport(entries: FeynmanHistoryEntry[]): FeynmanHistoryExport {
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    entries,
+  };
+}
+
+function isFeynmanHistoryEntry(value: unknown): value is FeynmanHistoryEntry {
+  if (typeof value !== 'object' || value === null) return false;
+  const entry = value as Partial<FeynmanHistoryEntry>;
+  return (
+    typeof entry.id === 'string' &&
+    typeof entry.topic === 'string' &&
+    typeof entry.explanation === 'string' &&
+    typeof entry.score === 'number' &&
+    typeof entry.passes === 'number' &&
+    typeof entry.updatedAt === 'string'
+  );
+}
+
+function parseFeynmanHistoryExport(value: unknown): FeynmanHistoryEntry[] | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const candidate = value as Partial<FeynmanHistoryExport>;
+  if (
+    candidate.version !== 1 ||
+    typeof candidate.exportedAt !== 'string' ||
+    Number.isNaN(Date.parse(candidate.exportedAt)) ||
+    !Array.isArray(candidate.entries)
+  ) {
+    return null;
+  }
+  if (!candidate.entries.every(isFeynmanHistoryEntry)) return null;
+  return candidate.entries;
+}
+
 export function FeynmanPage() {
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
@@ -85,6 +127,7 @@ export function FeynmanPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [history, setHistory] = useState<FeynmanHistoryEntry[]>(readHistory);
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+  const feynmanFileRef = useRef<HTMLInputElement>(null);
 
   const feynmanMutation = useFeynmanReview();
   const createCard = useCreateCard();
@@ -282,6 +325,50 @@ export function FeynmanPage() {
     writeHistory([]);
     setConfirmClearHistory(false);
   }
+
+  const exportFeynmanHistory = () => {
+    const payload = buildFeynmanHistoryExport(history);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `lirip-feynman-history-${new Date()
+      .toISOString()
+      .slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast({ message: 'Feynman notes exported.' });
+  };
+
+  const importFeynmanHistory = async (file: File) => {
+    try {
+      const imported = parseFeynmanHistoryExport(
+        JSON.parse(await file.text()) as unknown,
+      );
+      if (!imported) {
+        toast({ tone: 'error', message: 'Invalid Feynman history file.' });
+        return;
+      }
+      const merged = [...history, ...imported]
+        .filter(
+          (entry, index, all) => all.findIndex((item) => item.id === entry.id) === index,
+        )
+        .slice(0, 8);
+      setHistory(merged);
+      writeHistory(merged);
+      toast({ message: `Imported ${imported.length} Feynman note(s).` });
+    } catch {
+      toast({ tone: 'error', message: 'Could not read Feynman history file.' });
+    } finally {
+      if (feynmanFileRef.current) feynmanFileRef.current.value = '';
+    }
+  };
+
+  const openFeynmanImport = () => feynmanFileRef.current?.click();
 
   const scoreTone =
     !result
@@ -828,6 +915,35 @@ export function FeynmanPage() {
                 ))}
               </ul>
             )}
+
+            <div className="flex flex-wrap gap-2">
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  onClick={exportFeynmanHistory}
+                  className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  Export notes
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={openFeynmanImport}
+                className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                Import notes
+              </button>
+            </div>
+            <input
+              ref={feynmanFileRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void importFeynmanHistory(file);
+              }}
+            />
           </div>
         </aside>
       </div>
