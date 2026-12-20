@@ -52,6 +52,13 @@ function formatClock(minutes: number): string {
   return `${hours}:${mins.toString().padStart(2, '0')}`;
 }
 
+function formatElapsed(totalSeconds: number): string {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+}
+
 function formatDuration(minutes: number): string {
   if (minutes < 60) {
     return `${minutes} minute${minutes === 1 ? '' : 's'}`;
@@ -885,6 +892,10 @@ function CramSession({
   const [skipped, setSkipped] = useState<string[]>([]);
   const card = cards[index];
   const blockReported = useRef(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const blockSeconds = block.studyMinutes * 60;
+  const progress = Math.min(100, Math.round((elapsed / blockSeconds) * 100));
 
   useEffect(() => {
     if (!done || blockReported.current) return;
@@ -898,6 +909,12 @@ function CramSession({
       completedAt: new Date().toISOString(),
     });
   }, [done, block.id, block.title, cards, ratings, skipped, onBlockComplete]);
+
+  useEffect(() => {
+    if (done || paused) return;
+    const id = window.setInterval(() => setElapsed((value) => value + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [done, paused]);
 
   const skip = () => {
     if (!card || submitReview.isPending) return;
@@ -1057,6 +1074,13 @@ function CramSession({
           </button>
           <button
             type="button"
+            onClick={() => setPaused((value) => !value)}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-sm font-medium text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
+          >
+            {paused ? 'Resume timer' : 'Pause timer'}
+          </button>
+          <button
+            type="button"
             onClick={onExit}
             className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
           >
@@ -1066,6 +1090,19 @@ function CramSession({
         </div>
         <div className="text-sm text-[var(--color-ink-muted)]">
           Block {block.title} · {index + 1} / {cards.length}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-[var(--color-ink-muted)]">
+          Elapsed {formatElapsed(elapsed)} of {formatClock(block.studyMinutes)}
+          {elapsed > blockSeconds ? ' · block time exceeded' : ''}
+        </p>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--color-surface-subtle)] sm:w-48">
+          <div
+            className="h-full rounded-full bg-[var(--color-accent)]"
+            style={{ width: `${progress}%` }}
+          />
         </div>
       </div>
 

@@ -102,6 +102,7 @@ flowchart LR
 - Adds a mixed-check block when time remains and uses the first card in each block as the starting priority.
 - **Start block** opens that block’s cards for retrieval practice; ratings submit through the normal review API.
 - Skip any card with **Skip card** or `S`; skipped cards are counted in the block summary.
+- A block timer tracks elapsed time with pause/resume and a progress indicator.
 - The **Session summary** aggregates ratings, skips, accuracy, and weak cards across blocks, with an option to review all of them again.
 - Session results are stored in the browser and restored on reload; **Clear results** removes them.
 - **Save session** stores a past-session snapshot with block totals, accuracy, and weak-card count.
