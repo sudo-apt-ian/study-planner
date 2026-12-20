@@ -84,6 +84,21 @@ function buildBlock(
   };
 }
 
+export function buildCramFallbackPlan(
+  cards: ReviewCard[],
+  now?: Date,
+): CramPlan {
+  return buildCramPlan({
+    cards,
+    hoursAvailable: 0.25,
+    blockMinutes: 10,
+    breakMinutes: 0,
+    cardsPerBlock: 5,
+    mixedCards: 3,
+    now,
+  });
+}
+
 export function buildCramPlan(input: CramPlanInput): CramPlan {
   const now = (input.now ?? new Date()).getTime();
   const blockMinutes = Math.max(5, input.blockMinutes ?? 25);

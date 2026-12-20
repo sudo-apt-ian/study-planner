@@ -14,8 +14,8 @@ Latest result: **all pass**.
 
 - `typecheck`: shared, API, and web TypeScript projects exit 0.
 - `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
-- `test`: **79 tests**
-  - 4 Cram planner tests (`packages/shared/src/cram/cram.test.ts`): priority ordering, time limits, mixed check, and empty queues
+- `test`: **80 tests**
+  - 5 Cram planner tests (`packages/shared/src/cram/cram.test.ts`): priority ordering, time limits, mixed check, empty queues, and the ten-minute fallback
   - 15 SM-2 scheduler edge-case tests (`packages/shared/src/sm2/index.test.ts`)
   - 13 stats helper tests (`packages/shared/src/stats/overview.test.ts`): date ranges, streaks, accuracy, and zero-fill behavior
   - 3 quiz scoring tests (`packages/shared/src/quiz/scoring.test.ts`): wrong answers, speed bonuses, and the 50-point floor
@@ -69,7 +69,7 @@ The dashboard was rendered in headless Chrome against a mocked `/api/stats/overv
 ### Accessibility fixes included in this pass
 
 - Pomodoro settings modal: initial focus on the close button, `Tab`/`Shift+Tab` focus trap, `Escape` to close, and focus restoration to the Settings button on close.
-- Cram Mode: form controls and the Start block button need a keyboard pass; the card front/answer and rating buttons should be reachable in order, with the flip state announced or visually obvious.
+- Cram Mode: keyboard shortcuts are implemented (`Space` flips, `1`–`4` rate after flipping), with a polite live region for card position and flip state. Verify these with a keyboard-only pass and a screen reader.
 - Review screen: a polite live region announces the current card position; the inactive 3D face is `aria-hidden` so screen readers do not read both sides of the card.
 - Charts: `role="img"` with descriptive labels, plus a visually available daily data table; the heatmap exposes a summary label.
 
@@ -120,8 +120,8 @@ With the API and web running (and a real database for full coverage):
 33. With a real `DATABASE_URL`, run the API test suite and confirm the migration/RLS integration test passes: migrations complete, `011_enable_rls_quiz_teams.sql` is recorded, and `quiz_teams.relrowsecurity` is true. Without a database, confirm this test skips rather than passing silently.
 34. Open or push a GitHub Actions run and confirm the CI job starts Postgres 16, runs typecheck, build, migrations `001`–`011`, then the full test suite with the migration/RLS gate enabled.
 35. Confirm CSRF protection: a cookie-authenticated `POST` without `X-CSRF-Token` (or with a mismatched token) returns `403 CSRF_MISSING`; a request with the `sp_csrf` cookie and matching header succeeds. Confirm login/register fetch `/api/auth/csrf` when needed, refresh the CSRF cookie after login, and logout clears both cookies. Confirm `Authorization: Bearer` requests skip the CSRF check.
-36. Open **Cram** and enter an exam ~2 hours out with 1 hour available. Confirm the plan shows one priority sprint plus a mixed check, lists the expected due cards, and stays within the hour. Start a block, rate each card `1`–`4`, and confirm the next card/progress counter and the completion state. Exit and confirm you return to the plan.
-37. Regenerate with a short window (e.g. 10 minutes) and confirm the plan uses a single emergency block and a warning when cards are left out. With no due cards, confirm the plan says there are no cards to review.
+36. Open **Cram** and enter an exam ~2 hours out with 1 hour available. Confirm the plan shows one priority sprint plus a mixed check, lists the expected due cards, and stays within the hour. Start a block, rate each card `1`–`4` by button or keyboard, and confirm the next card/progress counter and the completion state. Exit and confirm you return to the plan.
+37. Use **10-minute fallback** and confirm it builds a single 10-minute block with a 5-card cap, no break, and a warning when cards are left out. Regenerate with a short window and confirm the emergency-block warning; with no due cards, confirm the plan says there are no cards to review.
 
 ## Headless end-to-end result
 
@@ -129,6 +129,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 
 - **Review:** first card → **Good** → second card → **Again** → **Queue complete**.
 - **Pomodoro:** start (25:00 → 24:59), pause remained stable across two samples, and reset returned to 25:00.
+- **Cram:** the ten-minute fallback builds a single 10-minute block with a 5-card cap; pressing `Space` on the first card revealed the answer and the live region announced “Card 1 of 5. Answer shown.”
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.

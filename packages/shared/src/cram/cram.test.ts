@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCramPlan } from './cram.js';
+import { buildCramFallbackPlan, buildCramPlan } from './cram.js';
 import type { ReviewCard } from '../types/domain.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -94,5 +94,19 @@ describe('buildCramPlan', () => {
 
     expect(plan.blocks).toEqual([]);
     expect(plan.warning).toContain('No cards are due');
+  });
+
+  it('builds a ten-minute fallback with a small cap per block', () => {
+    const cards = Array.from({ length: 8 }, (_, index) =>
+      makeCard(0, 2, 2.8, 2, `card-${index}`),
+    );
+
+    const plan = buildCramFallbackPlan(cards, NOW);
+
+    expect(plan.blocks).toHaveLength(1);
+    expect(plan.blocks[0]!.studyMinutes).toBe(10);
+    expect(plan.blocks[0]!.breakAfterMinutes).toBe(0);
+    expect(plan.blocks[0]!.cardIds).toHaveLength(5);
+    expect(plan.uncoveredCardCount).toBe(3);
   });
 });

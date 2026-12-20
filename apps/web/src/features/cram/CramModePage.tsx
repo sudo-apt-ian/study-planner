@@ -1,10 +1,11 @@
 import {
+  buildCramFallbackPlan,
   buildCramPlan,
   type CramBlock,
   type CramPlan,
   type ReviewCard,
 } from '@study-planner/shared';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Clock, Sparkles, TimerReset, Zap } from 'lucide-react';
 import { RichCardText } from '@/lib/cardText';
@@ -44,6 +45,14 @@ export function CramModePage() {
     () => new Map(cards.map((card) => [card.id, card])),
     [cards],
   );
+
+  const startFallback = () => {
+    setActionError(null);
+    const nextPlan = buildCramFallbackPlan(cards, new Date());
+    setHours(0.25);
+    setPlan(nextPlan);
+    setActiveBlock(null);
+  };
 
   const generatePlan = (event: FormEvent) => {
     event.preventDefault();
@@ -180,6 +189,13 @@ export function CramModePage() {
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             Generate cram plan
+          </button>
+          <button
+            type="button"
+            onClick={startFallback}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
+          >
+            10-minute fallback
           </button>
           <span className="text-xs text-[var(--color-ink-muted)]">
             Uses your due cards first; skips cards that do not fit.
@@ -333,6 +349,29 @@ function CramSession({
   const [error, setError] = useState<string | null>(null);
   const card = cards[index];
 
+  useEffect(() => {
+    if (done) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+
+      if (event.code === 'Space') {
+        event.preventDefault();
+        setFlipped((value) => !value);
+        return;
+      }
+
+      if (flipped && ['1', '2', '3', '4'].includes(event.key)) {
+        event.preventDefault();
+        void rate(Number(event.key) as 1 | 2 | 3 | 4);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [done, flipped, rate]);
+
   if (!card) {
     return (
       <div className="mx-auto max-w-xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-8 text-center">
@@ -407,6 +446,16 @@ function CramSession({
         </div>
       </div>
 
+      <p aria-live="polite" className="sr-only">
+        Card {index + 1} of {cards.length}. {flipped ? 'Answer shown.' : 'Front shown.'}
+      </p>
+
+      <p className="text-xs text-[var(--color-ink-muted)]">
+        Keyboard: <kbd className="rounded border border-[var(--color-border)] px-1">Space</kbd> to flip ·
+        <kbd className="ml-1 rounded border border-[var(--color-border)] px-1">1</kbd>–
+        <kbd className="rounded border border-[var(--color-border)] px-1">4</kbd> to rate after flipping.
+      </p>
+
       {error && (
         <div
           role="alert"
@@ -431,6 +480,7 @@ function CramSession({
           <button
             type="button"
             onClick={() => setFlipped((value) => !value)}
+            aria-keyshortcuts="Space"
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold"
           >
             Show answer
@@ -458,6 +508,7 @@ function CramSession({
                 type="button"
                 disabled={submitReview.isPending}
                 onClick={() => void rate(option.rating)}
+                aria-keyshortcuts={String(option.rating)}
                 className="min-h-[52px] rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] disabled:opacity-60 cursor-pointer"
               >
                 {option.rating}. {option.label}
