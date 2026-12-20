@@ -1,7 +1,9 @@
+import { CSRF_HEADER_NAME } from '@study-planner/shared';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { env } from './config/env.js';
+import { csrfProtection } from './middleware/csrf.js';
 import { AppError, errorHandler } from './middleware/errorHandler.js';
 import { aiRouter } from './routes/ai.js';
 import { authRouter } from './routes/auth.js';
@@ -28,9 +30,11 @@ export function createApp() {
         callback(null, false);
       },
       credentials: true,
+      allowedHeaders: ['Content-Type', CSRF_HEADER_NAME],
     }),
   );
   app.use(express.json({ limit: '2mb' }));
+  app.use('/api', csrfProtection);
 
   app.use('/api', healthRouter);
   app.use('/api/ai', aiRouter);

@@ -19,6 +19,10 @@ import {
   verifyOAuthState,
 } from '../lib/googleOAuth.js';
 import { requireAuth } from '../middleware/auth.js';
+import {
+  clearCsrfCookie,
+  issueCsrfCookie,
+} from '../middleware/csrf.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { validateBody } from '../middleware/validate.js';
 
@@ -71,6 +75,11 @@ function setAuthCookie(res: Response, token: string): void {
 }
 
 export const authRouter = Router();
+
+authRouter.get('/csrf', (_req, res) => {
+  const csrfToken = issueCsrfCookie(res);
+  res.json({ csrfToken });
+});
 
 authRouter.get('/providers', (_req, res) => {
   res.json({
@@ -185,8 +194,9 @@ authRouter.get('/google/callback', async (req, res) => {
     }
 
     const token = signAccessToken(user.id, user.email);
-    setAuthCookie(res, token);
-    res.redirect('/decks');
+      setAuthCookie(res, token);
+      issueCsrfCookie(res);
+      res.redirect('/decks');
   } catch (err) {
     console.error('Google OAuth callback error:', err);
     res.redirect('/?authError=google_failed');
@@ -215,6 +225,7 @@ authRouter.post('/register', validateBody(registerSchema), async (req, res) => {
   const user = rows[0]!;
   const token = signAccessToken(user.id, user.email);
   setAuthCookie(res, token);
+  issueCsrfCookie(res);
 
   res.status(201).json({ user: mapUser(user) });
 });
@@ -246,12 +257,14 @@ authRouter.post('/login', validateBody(loginSchema), async (req, res) => {
 
   const token = signAccessToken(user.id, user.email);
   setAuthCookie(res, token);
+  issueCsrfCookie(res);
 
   res.json({ user: mapUser(user) });
 });
 
 authRouter.post('/logout', (_req, res) => {
   res.clearCookie(AUTH_COOKIE_NAME, getCookieOptions());
+  clearCsrfCookie(res);
   res.status(204).send();
 });
 

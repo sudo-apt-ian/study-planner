@@ -14,7 +14,7 @@ Latest result: **all pass**.
 
 - `typecheck`: shared, API, and web TypeScript projects exit 0.
 - `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
-- `test`: **62 tests**
+- `test`: **75 tests**
   - 15 SM-2 scheduler edge-case tests (`packages/shared/src/sm2/index.test.ts`)
   - 13 stats helper tests (`packages/shared/src/stats/overview.test.ts`): date ranges, streaks, accuracy, and zero-fill behavior
   - 3 quiz scoring tests (`packages/shared/src/quiz/scoring.test.ts`): wrong answers, speed bonuses, and the 50-point floor
@@ -117,6 +117,7 @@ With the API and web running (and a real database for full coverage):
 32. Build the web app and confirm lazy route chunks are emitted for GroupDetailPage, GroupsPage, ReviewPage, PomodoroPage, and StatsPage, with a Suspense loading fallback. Confirm the initial main bundle stays below 500 kB and the build does not emit the large-chunk warning.
 33. With a real `DATABASE_URL`, run the API test suite and confirm the migration/RLS integration test passes: migrations complete, `011_enable_rls_quiz_teams.sql` is recorded, and `quiz_teams.relrowsecurity` is true. Without a database, confirm this test skips rather than passing silently.
 34. Open or push a GitHub Actions run and confirm the CI job starts Postgres 16, runs typecheck, build, migrations `001`–`011`, then the full test suite with the migration/RLS gate enabled.
+35. Confirm CSRF protection: a cookie-authenticated `POST` without `X-CSRF-Token` (or with a mismatched token) returns `403 CSRF_MISSING`; a request with the `sp_csrf` cookie and matching header succeeds. Confirm login/register fetch `/api/auth/csrf` when needed, refresh the CSRF cookie after login, and logout clears both cookies. Confirm `Authorization: Bearer` requests skip the CSRF check.
 
 ## Headless end-to-end result
 
