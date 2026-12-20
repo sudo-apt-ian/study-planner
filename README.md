@@ -103,7 +103,7 @@ flowchart LR
 - **Start block** opens that block’s cards for retrieval practice; ratings submit through the normal review API.
 - Skip any card with **Skip card** or `S`; skipped cards are counted in the block summary.
 - A block timer tracks elapsed time with pause/resume and a progress indicator.
-- Refreshing mid-block resumes the active block at its current card, ratings, skips, and timer.
+- Refreshing mid-block shows a resume prompt with the current card, skips, and elapsed time; **Resume block** continues where you left off, and **Discard block** clears the saved progress.
 - The **Session summary** aggregates ratings, skips, accuracy, and weak cards across blocks, with an option to review all of them again.
 - Session results are stored in the browser and restored on reload; **Clear results** removes them.
 - **Save session** stores a past-session snapshot with block totals, accuracy, and weak-card count.

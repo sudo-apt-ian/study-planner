@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Clock, Sparkles, TimerReset, Zap } from 'lucide-react';
 import { RichCardText } from '@/lib/cardText';
+import { Modal } from '../../components/Modal';
 import { useReviewQueue, useSubmitReview } from '../reviews/reviewsApi';
 import {
   addCramHistoryEntry,
@@ -83,9 +84,15 @@ export function CramModePage() {
     restoredPlan?.selectedTags ?? [],
   );
   const [plan, setPlan] = useState<CramPlan | null>(restoredPlan?.plan ?? null);
-  const [activeBlockState, setActiveBlockState] = useState<CramActiveBlockState | null>(
-    loadCramActiveBlockState,
-  );
+  const [activeBlockState, setActiveBlockState] = useState<CramActiveBlockState | null>(null);
+  const [resumePrompt, setResumePrompt] = useState<CramActiveBlockState | null>(() => {
+    const saved = loadCramActiveBlockState();
+    if (!saved || !plan) {
+      if (saved) clearCramActiveBlockStorage();
+      return null;
+    }
+    return saved;
+  });
   const activeBlock = activeBlockState?.block ?? null;
   const [restored, setRestored] = useState(Boolean(restoredPlan));
   const [history, setHistory] = useState<CramHistoryEntry[]>(loadCramHistory);
@@ -368,6 +375,20 @@ export function CramModePage() {
     };
     setActiveBlockState(state);
     saveCramActiveBlockState(state);
+    setResumePrompt(null);
+  };
+
+  const handleResumeActiveBlock = () => {
+    if (!resumePrompt) return;
+    setActiveBlockState(resumePrompt);
+    saveCramActiveBlockState(resumePrompt);
+    setResumePrompt(null);
+  };
+
+  const handleDiscardActiveBlock = () => {
+    setResumePrompt(null);
+    setActiveBlockState(null);
+    clearCramActiveBlockStorage();
   };
 
   if (queue.isLoading) {
@@ -387,6 +408,52 @@ export function CramModePage() {
         className="mx-auto max-w-xl rounded-2xl border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-6 text-sm text-[var(--color-danger)]"
       >
         Could not load your due cards. Check your connection and try again.
+      </div>
+    );
+  }
+
+  if (resumePrompt && plan) {
+    const resumeBlock = resumePrompt.block;
+    const resumeIndex = Math.min(
+      resumePrompt.index,
+      Math.max(0, resumeBlock.cardIds.length - 1),
+    );
+
+    return (
+      <div className="mx-auto max-w-2xl space-y-4">
+        <Modal
+          title="Resume Cram block?"
+          subtitle={`${resumeBlock.title} · ${
+            resumeBlock.kind === 'priority' ? 'Priority' : 'Mixed'
+          } block`}
+          titleId="cram-resume-prompt-title"
+          onClose={handleDiscardActiveBlock}
+        >
+          <p className="text-sm leading-relaxed text-[var(--color-ink)]">
+            You have an unfinished block. Continue with card{' '}
+            <strong>{resumeIndex + 1} of {resumeBlock.cardIds.length}</strong>?
+          </p>
+          <p className="text-xs text-[var(--color-ink-muted)]">
+            {resumePrompt.skipped.length} skipped · Elapsed{' '}
+            {formatElapsed(resumePrompt.elapsed)}
+          </p>
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleResumeActiveBlock}
+              className="min-h-[44px] rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+            >
+              Resume block
+            </button>
+            <button
+              type="button"
+              onClick={handleDiscardActiveBlock}
+              className="min-h-[44px] rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+            >
+              Discard block
+            </button>
+          </div>
+        </Modal>
       </div>
     );
   }
