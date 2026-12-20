@@ -10,6 +10,11 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Clock, Sparkles, TimerReset, Zap } from 'lucide-react';
 import { RichCardText } from '@/lib/cardText';
 import { useReviewQueue, useSubmitReview } from '../reviews/reviewsApi';
+import {
+  clearCramPlanStorage,
+  loadSavedCramPlan,
+  saveCramPlan,
+} from './cramPlanStorage';
 
 function toDateTimeLocal(value: Date): string {
   const pad = (part: number) => part.toString().padStart(2, '0');
@@ -34,10 +39,12 @@ function formatClock(minutes: number): string {
 export function CramModePage() {
   const queue = useReviewQueue();
   const submitReview = useSubmitReview();
-  const [examAt, setExamAt] = useState(defaultExamAt);
-  const [hours, setHours] = useState(2);
-  const [plan, setPlan] = useState<CramPlan | null>(null);
+  const [restoredPlan] = useState(loadSavedCramPlan);
+  const [examAt, setExamAt] = useState(restoredPlan?.examAt ?? defaultExamAt);
+  const [hours, setHours] = useState(restoredPlan?.hours ?? 2);
+  const [plan, setPlan] = useState<CramPlan | null>(restoredPlan?.plan ?? null);
   const [activeBlock, setActiveBlock] = useState<CramBlock | null>(null);
+  const [restored, setRestored] = useState(Boolean(restoredPlan));
   const [actionError, setActionError] = useState<string | null>(null);
 
   const cards = queue.data?.cards ?? [];
@@ -49,9 +56,28 @@ export function CramModePage() {
   const startFallback = () => {
     setActionError(null);
     const nextPlan = buildCramFallbackPlan(cards, new Date());
-    setHours(0.25);
+    const nextHours = 0.25;
+    setHours(nextHours);
     setPlan(nextPlan);
     setActiveBlock(null);
+    setRestored(false);
+    saveCramPlan({
+      version: 1,
+      examAt,
+      hours: nextHours,
+      plan: nextPlan,
+      savedAt: new Date().toISOString(),
+    });
+  };
+
+  const clearPlan = () => {
+    clearCramPlanStorage();
+    setPlan(null);
+    setActiveBlock(null);
+    setHours(2);
+    setExamAt(defaultExamAt());
+    setRestored(false);
+    setActionError(null);
   };
 
   const generatePlan = (event: FormEvent) => {
@@ -79,6 +105,14 @@ export function CramModePage() {
     });
     setPlan(nextPlan);
     setActiveBlock(null);
+    setRestored(false);
+    saveCramPlan({
+      version: 1,
+      examAt,
+      hours,
+      plan: nextPlan,
+      savedAt: new Date().toISOString(),
+    });
   };
 
   const startBlock = (block: CramBlock) => {
@@ -212,6 +246,22 @@ export function CramModePage() {
         </div>
       )}
 
+      {restored && plan && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-accent)]/30 bg-[var(--color-accent-soft)] px-4 py-3 text-sm text-[var(--color-ink)]"
+        >
+          <span>Restored your last Cram plan.</span>
+          <button
+            type="button"
+            onClick={clearPlan}
+            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+          >
+            Start fresh
+          </button>
+        </div>
+      )}
+
       {!plan ? (
         <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-8 text-center">
           <h2 className="font-serif-display text-2xl text-[var(--color-ink)]">
@@ -237,11 +287,11 @@ export function CramModePage() {
               </div>
               <button
                 type="button"
-                onClick={() => setPlan(null)}
+                onClick={clearPlan}
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
               >
                 <TimerReset className="h-3.5 w-3.5" aria-hidden="true" />
-                Regenerate
+                Start fresh
               </button>
             </div>
             {plan.warning && (
