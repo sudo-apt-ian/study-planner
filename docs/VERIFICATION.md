@@ -141,6 +141,7 @@ With the API and web running (and a real database for full coverage):
 55. Export **History backup**, clear the local history, reload, import the JSON file, and confirm the plans/sessions are merged back with an import notice.
 56. Create a plan and recent/past entries, then use **Clear all data** and confirm. Confirm the current plan, recent plans, past sessions, and session results are gone and an **All Cram data cleared.** notice appears.
 57. Complete two blocks in one session, save it, expand **Details**, and confirm both **Block 1** and **Block 2** show their rated/skipped counts.
+58. Open **Keyboard shortcuts** from the plan toolbar, confirm the Space / 1–4 / S entries, then close it with Escape.
 
 ## Headless end-to-end result
 
@@ -166,6 +167,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Cram history backup:** export produced a bundle with one recent plan; after clearing local history and reloading, importing the file restored that plan and showed `Imported 1 plan(s) and 0 session(s).`
 - **Cram clear all data:** with a generated plan and recent plan, **Clear all data** → **Clear all** showed `All Cram data cleared.`, removed the recent plan, and returned to the empty plan state.
 - **Cram past-session details:** after saving a two-block session, expanding **Details** showed `Block 1: Priority sprint · 0 rated · 8 skipped` and `Block 2: Priority sprint · 0 rated · 2 skipped`.
+- **Cram keyboard shortcuts modal:** the **Keyboard shortcuts** button opened a modal listing Space flip, 1–4 rate, and S skip; Escape closed the dialog (`#cram-shortcuts-title` was null afterward).
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.

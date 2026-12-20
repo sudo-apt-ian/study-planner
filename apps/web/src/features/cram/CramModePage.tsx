@@ -114,6 +114,7 @@ export function CramModePage() {
   const pendingDelete = pendingHistoryDelete ?? pendingSessionDelete;
   const [pendingClearAll, setPendingClearAll] = useState(false);
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const historyFileRef = useRef<HTMLInputElement>(null);
 
   const cards = queue.data?.cards ?? [];
@@ -1332,6 +1333,13 @@ export function CramModePage() {
             >
               Open normal review
             </Link>
+            <button
+              type="button"
+              onClick={() => setShowShortcuts(true)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
+            >
+              Keyboard shortcuts
+            </button>
             <Link
               to="/stats"
               className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
@@ -1340,6 +1348,36 @@ export function CramModePage() {
             </Link>
           </div>
         </section>
+      )}
+
+      {showShortcuts && (
+        <Modal
+          title="Keyboard shortcuts"
+          subtitle="Cram session controls"
+          titleId="cram-shortcuts-title"
+          onClose={() => setShowShortcuts(false)}
+        >
+          <ul className="space-y-2 text-sm">
+            <li className="flex items-center justify-between gap-3">
+              <span>Flip the current card</span>
+              <kbd className="rounded border border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-2 py-1 text-xs font-semibold">
+                Space
+              </kbd>
+            </li>
+            <li className="flex items-center justify-between gap-3">
+              <span>Rate the card after flipping</span>
+              <kbd className="rounded border border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-2 py-1 text-xs font-semibold">
+                1–4
+              </kbd>
+            </li>
+            <li className="flex items-center justify-between gap-3">
+              <span>Skip the current card</span>
+              <kbd className="rounded border border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-2 py-1 text-xs font-semibold">
+                S
+              </kbd>
+            </li>
+          </ul>
+        </Modal>
       )}
     </div>
   );

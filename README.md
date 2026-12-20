@@ -112,7 +112,7 @@ flowchart LR
 - **History backup** exports recent plans and past sessions as JSON or imports a bundle and merges it with what is stored locally. **Clear all data** removes the plan, active block, results, recent plans, and past sessions after confirmation.
 - After a block, Again/Hard cards are listed with a **Review weak cards again** action.
 - Includes a **10-minute fallback** plan: one 10-minute block with a 5-card cap and no break.
-- Supports keyboard controls in the session: `Space` flips, and `1`–`4` rate after flipping.
+- Supports keyboard controls in the session: `Space` flips, and `1`–`4` rate after flipping. The plan toolbar includes a **Keyboard shortcuts** modal listing these controls.
 - Persists the current exam/plan locally and restores it when you return before the exam; **Start fresh** clears it.
 - Filter by card tags/topics before planning; selections are saved with the plan.
 - **Recent plans** keeps up to five generated plans and lets you reload their exam date, hours, topics, and block layout.
