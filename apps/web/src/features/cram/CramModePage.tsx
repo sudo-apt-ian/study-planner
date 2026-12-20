@@ -7,7 +7,7 @@ import {
   type CramPlan,
   type ReviewCard,
 } from '@study-planner/shared';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Clock, Sparkles, TimerReset, Zap } from 'lucide-react';
 import { RichCardText } from '@/lib/cardText';
@@ -34,6 +34,15 @@ function defaultExamAt(): string {
   const date = new Date(Date.now() + 24 * 60 * 60 * 1000);
   date.setHours(9, 0, 0, 0);
   return toDateTimeLocal(date);
+}
+
+interface CramBlockSummary {
+  blockId: string;
+  blockTitle: string;
+  cardIds: string[];
+  ratings: Record<string, 1 | 2 | 3 | 4>;
+  skipped: string[];
+  completedAt: string;
 }
 
 function formatClock(minutes: number): string {
@@ -66,6 +75,7 @@ export function CramModePage() {
   const [restored, setRestored] = useState(Boolean(restoredPlan));
   const [history, setHistory] = useState<CramHistoryEntry[]>(loadCramHistory);
   const [loadedNotice, setLoadedNotice] = useState<string | null>(null);
+  const [sessionResults, setSessionResults] = useState<CramBlockSummary[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const cards = queue.data?.cards ?? [];
@@ -117,6 +127,7 @@ export function CramModePage() {
     setHours(nextHours);
     setPlan(nextPlan);
     setActiveBlock(null);
+    setSessionResults([]);
     setRestored(false);
     saveCramPlan({
       version: 1,
@@ -129,10 +140,20 @@ export function CramModePage() {
     recordPlan(nextPlan, nextHours);
   };
 
+  const handleBlockComplete = (summary: CramBlockSummary) => {
+    setSessionResults((previous) => [
+      ...previous.filter((item) => item.blockId !== summary.blockId),
+      summary,
+    ]);
+  };
+
+  const clearSessionResults = () => setSessionResults([]);
+
   const clearPlan = () => {
     clearCramPlanStorage();
     setPlan(null);
     setActiveBlock(null);
+    setSessionResults([]);
     setHours(2);
     setExamAt(defaultExamAt());
     setRestored(false);
@@ -161,6 +182,7 @@ export function CramModePage() {
     setSelectedTags(entry.selectedTags);
     setPlan(entry.plan);
     setActiveBlock(null);
+    setSessionResults([]);
     setRestored(false);
     setLoadedNotice('Loaded a recent plan.');
     setActionError(null);
@@ -209,6 +231,7 @@ export function CramModePage() {
     });
     setPlan(nextPlan);
     setActiveBlock(null);
+    setSessionResults([]);
     setRestored(false);
     saveCramPlan({
       version: 1,
@@ -284,6 +307,7 @@ export function CramModePage() {
         onComplete={() => setActiveBlock(null)}
         onExit={() => setActiveBlock(null)}
         onRetryWeak={retryWeak}
+        onBlockComplete={handleBlockComplete}
         submitReview={submitReview}
       />
     );
@@ -479,6 +503,101 @@ export function CramModePage() {
         </section>
       )}
 
+      {sessionResults.length > 0 && (
+        <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-[var(--color-ink)]">Session summary</h2>
+            <button
+              type="button"
+              onClick={clearSessionResults}
+              className="text-xs font-semibold text-[var(--color-ink-muted)] underline cursor-pointer"
+            >
+              Clear results
+            </button>
+          </div>
+          {(() => {
+            const rated = sessionResults.reduce(
+              (total, result) => total + Object.keys(result.ratings).length,
+              0,
+            );
+            const skipped = sessionResults.reduce(
+              (total, result) => total + result.skipped.length,
+              0,
+            );
+            const again = sessionResults.reduce(
+              (total, result) =>
+                total + Object.values(result.ratings).filter((rating) => rating === 1).length,
+              0,
+            );
+            const hard = sessionResults.reduce(
+              (total, result) =>
+                total + Object.values(result.ratings).filter((rating) => rating === 2).length,
+              0,
+            );
+            const weakCards = sessionResults
+              .flatMap((result) =>
+                result.cardIds
+                  .filter((id) => (result.ratings[id] ?? 3) <= 2)
+                  .map((id) => cardsById.get(id))
+                  .filter((card): card is ReviewCard => Boolean(card)),
+              )
+              .filter(
+                (card, index, all) => all.findIndex((item) => item.id === card.id) === index,
+              );
+            const accuracy =
+              rated > 0 ? Math.round(((rated - again - hard) / rated) * 100) : null;
+
+            return (
+              <>
+                <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
+                  {sessionResults.length} block{sessionResults.length === 1 ? '' : 's'} ·{' '}
+                  {rated} rated · {skipped} skipped · Again: {again} · Hard: {hard}
+                  {accuracy === null ? '' : ` · Accuracy: ${accuracy}%`}
+                </p>
+
+                {weakCards.length > 0 ? (
+                  <ul className="mt-3 space-y-2">
+                    {weakCards.map((card) => (
+                      <li
+                        key={card.id}
+                        className="rounded-lg bg-[var(--color-surface-subtle)] px-3 py-2"
+                      >
+                        <RichCardText
+                          text={card.front}
+                          className="text-sm font-medium text-[var(--color-ink)]"
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-3 text-sm text-[var(--color-ink-muted)]">
+                    No Again or Hard cards in this session. Nice work.
+                  </p>
+                )}
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => retryWeak(weakCards.map((card) => card.id))}
+                    disabled={weakCards.length === 0}
+                    className="inline-flex min-h-[42px] items-center rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  >
+                    Review {weakCards.length} weak card{weakCards.length === 1 ? '' : 's'} again
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearSessionResults}
+                    className="rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold"
+                  >
+                    Clear results
+                  </button>
+                </div>
+              </>
+            );
+          })()}
+        </section>
+      )}
+
       {!plan ? (
         <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-8 text-center">
           <h2 className="font-serif-display text-2xl text-[var(--color-ink)]">
@@ -606,6 +725,7 @@ function CramSession({
   onComplete,
   onExit,
   onRetryWeak,
+  onBlockComplete,
   submitReview,
 }: {
   block: CramBlock;
@@ -613,6 +733,7 @@ function CramSession({
   onComplete: () => void;
   onExit: () => void;
   onRetryWeak: (cardIds: string[]) => void;
+  onBlockComplete: (summary: CramBlockSummary) => void;
   submitReview: ReturnType<typeof useSubmitReview>;
 }) {
   const [index, setIndex] = useState(0);
@@ -622,6 +743,20 @@ function CramSession({
   const [ratings, setRatings] = useState<Partial<Record<string, 1 | 2 | 3 | 4>>>({});
   const [skipped, setSkipped] = useState<string[]>([]);
   const card = cards[index];
+  const blockReported = useRef(false);
+
+  useEffect(() => {
+    if (!done || blockReported.current) return;
+    blockReported.current = true;
+    onBlockComplete({
+      blockId: block.id,
+      blockTitle: block.title,
+      cardIds: cards.map((item) => item.id),
+      ratings: ratings as Record<string, 1 | 2 | 3 | 4>,
+      skipped,
+      completedAt: new Date().toISOString(),
+    });
+  }, [done, block.id, block.title, cards, ratings, skipped, onBlockComplete]);
 
   const skip = () => {
     if (!card || submitReview.isPending) return;
