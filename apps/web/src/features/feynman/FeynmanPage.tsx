@@ -84,6 +84,7 @@ export function FeynmanPage() {
   const [passCount, setPassCount] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
   const [history, setHistory] = useState<FeynmanHistoryEntry[]>(readHistory);
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
 
   const feynmanMutation = useFeynmanReview();
   const createCard = useCreateCard();
@@ -274,6 +275,12 @@ export function FeynmanPage() {
       writeHistory(next);
       return next;
     });
+  }
+
+  function clearHistory() {
+    setHistory([]);
+    writeHistory([]);
+    setConfirmClearHistory(false);
   }
 
   const scoreTone =
@@ -753,9 +760,38 @@ export function FeynmanPage() {
           <div className="feynman-card rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-[var(--color-ink)]">Recent notes</h2>
-              <span className="font-mono-tabular text-xs text-[var(--color-ink-muted)]">
-                {history.length} saved
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-mono-tabular text-xs text-[var(--color-ink-muted)]">
+                  {history.length} saved
+                </span>
+                {history.length > 0 &&
+                  (confirmClearHistory ? (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={clearHistory}
+                        className="text-xs font-semibold text-[var(--color-danger)] underline cursor-pointer"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearHistory(false)}
+                        className="text-xs text-[var(--color-ink-muted)] underline cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearHistory(true)}
+                      className="text-xs font-semibold text-[var(--color-ink-muted)] underline cursor-pointer"
+                    >
+                      Clear history
+                    </button>
+                  ))}
+              </div>
             </div>
 
             {history.length === 0 ? (
