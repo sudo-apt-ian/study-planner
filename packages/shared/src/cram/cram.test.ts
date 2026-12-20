@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildCramFallbackPlan, buildCramPlan } from './cram.js';
+import {
+  buildCramFallbackPlan,
+  buildCramPlan,
+  filterCardsByTags,
+} from './cram.js';
 import type { ReviewCard } from '../types/domain.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -108,5 +112,26 @@ describe('buildCramPlan', () => {
     expect(plan.blocks[0]!.breakAfterMinutes).toBe(0);
     expect(plan.blocks[0]!.cardIds).toHaveLength(5);
     expect(plan.uncoveredCardCount).toBe(3);
+  });
+
+  it('filters cards by any selected tag, case-insensitively', () => {
+    const cards = [
+      makeCard(0, 2, 2.8, 2, 'bio'),
+      makeCard(0, 2, 2.8, 2, 'chem'),
+      makeCard(0, 2, 2.8, 2, 'both'),
+    ];
+    cards[0]!.tags = ['Biology'];
+    cards[1]!.tags = ['Chemistry'];
+    cards[2]!.tags = ['biology', 'Chemistry'];
+
+    expect(filterCardsByTags(cards, ['biology']).map((card) => card.id)).toEqual([
+      'bio',
+      'both',
+    ]);
+    expect(filterCardsByTags(cards, ['CHEMISTRY']).map((card) => card.id)).toEqual([
+      'chem',
+      'both',
+    ]);
+    expect(filterCardsByTags(cards, [])).toBe(cards);
   });
 });

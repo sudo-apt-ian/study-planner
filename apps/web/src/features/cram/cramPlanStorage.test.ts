@@ -28,12 +28,24 @@ const saved = {
   examAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
   hours: 0.25,
   plan,
+  selectedTags: [],
   savedAt: new Date().toISOString(),
 };
 
 describe('parseSavedCramPlan', () => {
   it('returns a valid saved plan', () => {
     expect(parseSavedCramPlan(JSON.stringify(saved))).toEqual(saved);
+  });
+
+  it('preserves selected tags and defaults older saved plans', () => {
+    const withTags = parseSavedCramPlan(
+      JSON.stringify({ ...saved, selectedTags: ['biology', 'Chemistry'] }),
+    );
+    expect(withTags?.selectedTags).toEqual(['biology', 'Chemistry']);
+
+    const legacy = { ...saved };
+    delete (legacy as { selectedTags?: string[] }).selectedTags;
+    expect(parseSavedCramPlan(JSON.stringify(legacy))?.selectedTags).toEqual([]);
   });
 
   it('rejects malformed data', () => {

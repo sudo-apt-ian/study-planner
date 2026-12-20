@@ -1,6 +1,7 @@
 import {
   buildCramFallbackPlan,
   buildCramPlan,
+  filterCardsByTags,
   type CramBlock,
   type CramPlan,
   type ReviewCard,
@@ -42,6 +43,9 @@ export function CramModePage() {
   const [restoredPlan] = useState(loadSavedCramPlan);
   const [examAt, setExamAt] = useState(restoredPlan?.examAt ?? defaultExamAt);
   const [hours, setHours] = useState(restoredPlan?.hours ?? 2);
+  const [selectedTags, setSelectedTags] = useState<string[]>(
+    restoredPlan?.selectedTags ?? [],
+  );
   const [plan, setPlan] = useState<CramPlan | null>(restoredPlan?.plan ?? null);
   const [activeBlock, setActiveBlock] = useState<CramBlock | null>(null);
   const [restored, setRestored] = useState(Boolean(restoredPlan));
@@ -52,10 +56,41 @@ export function CramModePage() {
     () => new Map(cards.map((card) => [card.id, card])),
     [cards],
   );
+  const filteredCards = useMemo(
+    () => filterCardsByTags(cards, selectedTags),
+    [cards, selectedTags],
+  );
+  const tagOptions = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const card of cards) {
+      for (const tag of card.tags) {
+        const key = tag.toLowerCase();
+        if (!labels.has(key)) labels.set(key, tag);
+      }
+    }
+    return Array.from(labels.entries()).sort(([a], [b]) => a.localeCompare(b));
+  }, [cards]);
+
+  const toggleTag = (tag: string) => {
+    setSelectedTags((current) =>
+      current.includes(tag)
+        ? current.filter((value) => value !== tag)
+        : [...current, tag],
+    );
+    setPlan(null);
+    setActiveBlock(null);
+    setRestored(false);
+    clearCramPlanStorage();
+    setActionError(null);
+  };
 
   const startFallback = () => {
     setActionError(null);
-    const nextPlan = buildCramFallbackPlan(cards, new Date());
+    if (filteredCards.length === 0) {
+      setActionError('No due cards match the selected topics.');
+      return;
+    }
+    const nextPlan = buildCramFallbackPlan(filteredCards, new Date());
     const nextHours = 0.25;
     setHours(nextHours);
     setPlan(nextPlan);
@@ -66,6 +101,7 @@ export function CramModePage() {
       examAt,
       hours: nextHours,
       plan: nextPlan,
+      selectedTags,
       savedAt: new Date().toISOString(),
     });
   };
@@ -97,9 +133,13 @@ export function CramModePage() {
       setActionError('Enter how many hours you have available.');
       return;
     }
+    if (filteredCards.length === 0) {
+      setActionError('No due cards match the selected topics.');
+      return;
+    }
 
     const nextPlan = buildCramPlan({
-      cards,
+      cards: filteredCards,
       hoursAvailable: hours,
       now: new Date(),
     });
@@ -111,6 +151,7 @@ export function CramModePage() {
       examAt,
       hours,
       plan: nextPlan,
+      selectedTags,
       savedAt: new Date().toISOString(),
     });
   };
@@ -216,6 +257,44 @@ export function CramModePage() {
           </label>
         </div>
 
+        <fieldset className="mt-4">
+          <legend className="text-sm font-medium">Focus topics</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => toggleTag('__all__')}
+              aria-pressed={selectedTags.length === 0}
+              className={`min-h-[38px] rounded-full border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                selectedTags.length === 0
+                  ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white'
+                  : 'border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)]'
+              }`}
+            >
+              All topics
+            </button>
+            {tagOptions.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => toggleTag(key)}
+                aria-pressed={selectedTags.includes(key)}
+                className={`min-h-[38px] rounded-full border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                  selectedTags.includes(key)
+                    ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white'
+                    : 'border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {tagOptions.length === 0 && (
+            <p className="mt-2 text-xs text-[var(--color-ink-muted)]">
+              No tags on your due cards.
+            </p>
+          )}
+        </fieldset>
+
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
             type="submit"
@@ -282,7 +361,9 @@ export function CramModePage() {
                 </h2>
                 <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
                   Exam: {new Date(examAt).toLocaleString()} · {hours} hours available ·{' '}
-                  {plan.coveredCardCount} of {cards.length} due cards covered
+                  {selectedTags.length > 0
+                    ? `${plan.coveredCardCount} of ${filteredCards.length} matching due cards covered`
+                    : `${plan.coveredCardCount} of ${cards.length} due cards covered`}
                 </p>
               </div>
               <button

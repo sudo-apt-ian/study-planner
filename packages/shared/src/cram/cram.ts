@@ -84,6 +84,17 @@ function buildBlock(
   };
 }
 
+export function filterCardsByTags(
+  cards: ReviewCard[],
+  tags: string[],
+): ReviewCard[] {
+  if (tags.length === 0) return cards;
+  const wanted = new Set(tags.map((tag) => tag.toLowerCase()));
+  return cards.filter((card) =>
+    card.tags.some((tag) => wanted.has(tag.toLowerCase())),
+  );
+}
+
 export function buildCramFallbackPlan(
   cards: ReviewCard[],
   now?: Date,

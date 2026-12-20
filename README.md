@@ -104,6 +104,7 @@ flowchart LR
 - Includes a **10-minute fallback** plan: one 10-minute block with a 5-card cap and no break.
 - Supports keyboard controls in the session: `Space` flips, and `1`–`4` rate after flipping.
 - Persists the current exam/plan locally and restores it when you return before the exam; **Start fresh** clears it.
+- Filter by card tags/topics before planning; selections are saved with the plan.
 - If cards do not fit, the plan says how many were left out and focuses on the highest-risk cards first.
 - Uses the existing due-card queue and review submission flow, so it needs a real database for end-to-end verification.
 

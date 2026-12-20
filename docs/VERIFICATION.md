@@ -14,9 +14,9 @@ Latest result: **all pass**.
 
 - `typecheck`: shared, API, and web TypeScript projects exit 0.
 - `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
-- `test`: **82 tests**
-  - 5 Cram planner tests (`packages/shared/src/cram/cram.test.ts`): priority ordering, time limits, mixed check, empty queues, and the ten-minute fallback
-  - 2 Cram storage tests (`apps/web/src/features/cram/cramPlanStorage.test.ts`): valid plan parsing and malformed-data rejection
+- `test`: **84 tests**
+  - 6 Cram planner tests (`packages/shared/src/cram/cram.test.ts`): priority ordering, time limits, mixed check, empty queues, the ten-minute fallback, and tag filtering
+  - 3 Cram storage tests (`apps/web/src/features/cram/cramPlanStorage.test.ts`): valid plan parsing, tag/legacy handling, and malformed-data rejection
   - 15 SM-2 scheduler edge-case tests (`packages/shared/src/sm2/index.test.ts`)
   - 13 stats helper tests (`packages/shared/src/stats/overview.test.ts`): date ranges, streaks, accuracy, and zero-fill behavior
   - 3 quiz scoring tests (`packages/shared/src/quiz/scoring.test.ts`): wrong answers, speed bonuses, and the 50-point floor
@@ -124,6 +124,7 @@ With the API and web running (and a real database for full coverage):
 36. Open **Cram** and enter an exam ~2 hours out with 1 hour available. Confirm the plan shows one priority sprint plus a mixed check, lists the expected due cards, and stays within the hour. Start a block, rate each card `1`–`4` by button or keyboard, and confirm the next card/progress counter and the completion state. Exit and confirm you return to the plan.
 37. Use **10-minute fallback** and confirm it builds a single 10-minute block with a 5-card cap, no break, and a warning when cards are left out. Regenerate with a short window and confirm the emergency-block warning; with no due cards, confirm the plan says there are no cards to review.
 38. Generate a Cram plan, reload the Cram page, and confirm it restores with the “Restored your last Cram plan” banner. Confirm **Start fresh** clears the saved plan and returns to the empty state. Reload again after generating a new plan to confirm the new plan replaces the old one.
+39. Select a topic tag, generate a plan, and confirm only matching cards are planned and the summary says “matching due cards.” Reload and confirm the selected topics and plan restore together. Clear the selection and confirm the plan clears.
 
 ## Headless end-to-end result
 
@@ -133,6 +134,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Pomodoro:** start (25:00 → 24:59), pause remained stable across two samples, and reset returned to 25:00.
 - **Cram:** the ten-minute fallback builds a single 10-minute block with a 5-card cap; pressing `Space` on the first card revealed the answer and the live region announced “Card 1 of 5. Answer shown.”
 - **Cram persistence:** generating a plan and reloading restored the plan with the “Restored your last Cram plan” banner; **Start fresh** cleared it and a reload stayed on the empty state.
+- **Cram topic filter:** selecting **biology** generated a 7-card plan with “7 of 7 matching due cards covered”; reloading restored the biology selection and plan together.
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.

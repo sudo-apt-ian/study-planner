@@ -7,6 +7,7 @@ export interface SavedCramPlan {
   examAt: string;
   hours: number;
   plan: CramPlan;
+  selectedTags: string[];
   savedAt: string;
 }
 
@@ -61,6 +62,9 @@ export function parseSavedCramPlan(raw: string | null): SavedCramPlan | null {
       examAt: value.examAt,
       hours: value.hours,
       plan: value.plan,
+      selectedTags: Array.isArray(value.selectedTags)
+        ? value.selectedTags.filter((tag): tag is string => typeof tag === 'string')
+        : [],
       savedAt: typeof value.savedAt === 'string' ? value.savedAt : new Date().toISOString(),
     };
   } catch {
