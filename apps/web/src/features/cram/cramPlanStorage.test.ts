@@ -3,12 +3,15 @@ import type { CramPlan } from '@study-planner/shared';
 import {
   addCramHistoryEntry,
   addCramSessionHistoryEntry,
+  buildCramHistoryBundle,
   loadCramHistory,
   loadCramSessionHistory,
   parseCramActiveBlockState,
   parseCramHistoryEntry,
   parseCramSessionBlockResult,
   parseCramSessionHistoryEntry,
+  parseCramHistoryBundle,
+  mergeCramHistoryBundle,
   parseSavedCramPlan,
   removeCramHistoryEntry,
   removeCramSessionHistoryEntry,
@@ -224,5 +227,76 @@ describe('remove history entries', () => {
       'session-2',
     ]);
     expect(loadCramSessionHistory().map((entry) => entry.id)).toEqual(['session-2']);
+  });
+});
+
+describe('Cram history bundle', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          store.set(key, value);
+        },
+        removeItem: (key: string) => {
+          store.delete(key);
+        },
+        clear: () => store.clear(),
+      },
+    } as unknown as Window);
+  });
+
+  it('builds and parses a history bundle round trip', () => {
+    const historyEntry = (id: string): CramHistoryEntry => ({
+      id,
+      createdAt: new Date().toISOString(),
+      version: 1,
+      examAt: saved.examAt,
+      hours: 2,
+      plan,
+      selectedTags: [],
+      savedAt: saved.savedAt,
+    });
+    const block: CramSessionBlockResult = {
+      blockId: 'block-1',
+      blockTitle: 'Priority sprint',
+      cardIds: ['card-1'],
+      ratings: { 'card-1': 1 },
+      skipped: [],
+      completedAt: new Date().toISOString(),
+    };
+    const sessionEntry: CramSessionHistoryEntry = {
+      id: 'session-1',
+      savedAt: new Date().toISOString(),
+      examAt: saved.examAt,
+      hours: 2,
+      blocks: [block],
+      plan,
+      selectedTags: [],
+    };
+    addCramHistoryEntry(historyEntry('plan-1'));
+    addCramSessionHistoryEntry(sessionEntry);
+
+    const bundle = buildCramHistoryBundle();
+    expect(parseCramHistoryBundle(JSON.parse(JSON.stringify(bundle)))).toEqual(bundle);
+  });
+
+  it('merges imported entries without duplicating existing ones', () => {
+    const historyEntry = (id: string): CramHistoryEntry => ({
+      id,
+      createdAt: new Date().toISOString(),
+      version: 1,
+      examAt: saved.examAt,
+      hours: 2,
+      plan,
+      selectedTags: [],
+      savedAt: saved.savedAt,
+    });
+    addCramHistoryEntry(historyEntry('plan-1'));
+    const bundle = buildCramHistoryBundle();
+    const merged = mergeCramHistoryBundle(bundle);
+
+    expect(merged.recentPlans.map((entry) => entry.id)).toEqual(['plan-1']);
   });
 });

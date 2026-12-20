@@ -138,6 +138,7 @@ With the API and web running (and a real database for full coverage):
 51. Create a recent plan and a past session, then use each entry’s trash control. Confirm the confirmation dialog appears, **Delete** removes only that entry, and the remaining list entries stay intact. Confirm **Clear history** still empties each list.
 53. Save two past sessions. Confirm **Past sessions** shows the aggregate counts (`2 sessions`, `2 blocks`, rated/skipped totals) and an average accuracy when ratings exist.
 54. Start a block, skip one card, and reload. Confirm a **Resume Cram block?** prompt shows the current card, skip count, and elapsed time. Use **Resume block** to continue at that card, then reload and use **Discard block** to clear the saved progress and return to the plan.
+55. Export **History backup**, clear the local history, reload, import the JSON file, and confirm the plans/sessions are merged back with an import notice.
 
 ## Headless end-to-end result
 
@@ -160,6 +161,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Cram session summary copy:** after completing an 8-card block with all cards skipped, **Copy summary** produced text with `1 block · 0 rated · 8 skipped · Again: 0 · Hard: 0` and a `- Priority sprint: 0 rated, 8 skipped` line.
 - **Cram per-entry delete:** with two recent plans and one past session, deleting a recent plan left one recent entry; deleting the past session removed the **Past sessions** section while the remaining recent plan stayed intact.
 - **Cram past-session totals:** after saving two all-skip blocks, **Past sessions** showed `2 sessions`, `2 blocks`, `0 rated`, and `13 skipped`; average accuracy is omitted when no ratings exist.
+- **Cram history backup:** export produced a bundle with one recent plan; after clearing local history and reloading, importing the file restored that plan and showed `Imported 1 plan(s) and 0 session(s).`
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.

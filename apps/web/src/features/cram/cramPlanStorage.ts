@@ -508,3 +508,64 @@ export function clearCramActiveBlockStorage(): void {
     // Ignore storage failures; clearing is best-effort.
   }
 }
+
+export interface CramHistoryBundle {
+  version: 1;
+  exportedAt: string;
+  recentPlans: CramHistoryEntry[];
+  pastSessions: CramSessionHistoryEntry[];
+}
+
+export function buildCramHistoryBundle(): CramHistoryBundle {
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    recentPlans: loadCramHistory(),
+    pastSessions: loadCramSessionHistory(),
+  };
+}
+
+export function parseCramHistoryBundle(value: unknown): CramHistoryBundle | null {
+  if (!isRecord(value)) return null;
+  if (
+    value.version !== 1 ||
+    typeof value.exportedAt !== 'string' ||
+    Number.isNaN(Date.parse(value.exportedAt)) ||
+    !Array.isArray(value.recentPlans) ||
+    !Array.isArray(value.pastSessions)
+  ) {
+    return null;
+  }
+
+  const recentPlans = value.recentPlans
+    .map(parseCramHistoryEntry)
+    .filter((entry): entry is CramHistoryEntry => entry !== null);
+  const pastSessions = value.pastSessions
+    .map(parseCramSessionHistoryEntry)
+    .filter((entry): entry is CramSessionHistoryEntry => entry !== null);
+
+  return {
+    version: 1,
+    exportedAt: value.exportedAt,
+    recentPlans,
+    pastSessions,
+  };
+}
+
+export function mergeCramHistoryBundle(bundle: CramHistoryBundle): {
+  recentPlans: CramHistoryEntry[];
+  pastSessions: CramSessionHistoryEntry[];
+} {
+  const recentPlans = (() => {
+      let list = loadCramHistory();
+      for (const entry of bundle.recentPlans) list = addCramHistoryEntry(entry);
+      return list;
+    })();
+    const pastSessions = (() => {
+      let list = loadCramSessionHistory();
+      for (const entry of bundle.pastSessions) list = addCramSessionHistoryEntry(entry);
+      return list;
+    })();
+
+  return { recentPlans, pastSessions };
+}

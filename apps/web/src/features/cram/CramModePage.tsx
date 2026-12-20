@@ -27,6 +27,9 @@ import {
   loadCramSessionHistory,
   loadCramSessionResults,
   loadSavedCramPlan,
+  buildCramHistoryBundle,
+  mergeCramHistoryBundle,
+  parseCramHistoryBundle,
   removeCramHistoryEntry,
   removeCramSessionHistoryEntry,
   saveCramActiveBlockState,
@@ -109,6 +112,7 @@ export function CramModePage() {
     CramSessionHistoryEntry | null
   >(null);
   const pendingDelete = pendingHistoryDelete ?? pendingSessionDelete;
+  const historyFileRef = useRef<HTMLInputElement>(null);
 
   const cards = queue.data?.cards ?? [];
   const cardsById = useMemo(
@@ -343,6 +347,47 @@ export function CramModePage() {
     setPendingHistoryDelete(null);
     setPendingSessionDelete(null);
   };
+
+  const exportHistory = () => {
+    const bundle = buildCramHistoryBundle();
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `study-planner-cram-history-${new Date()
+      .toISOString()
+      .slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setLoadedNotice('Cram history exported.');
+  };
+
+  const importHistory = async (file: File) => {
+    try {
+      const raw = await file.text();
+      const bundle = parseCramHistoryBundle(JSON.parse(raw) as unknown);
+      if (!bundle) {
+        setLoadedNotice('Import failed: invalid history file.');
+        return;
+      }
+      const merged = mergeCramHistoryBundle(bundle);
+      setHistory(merged.recentPlans);
+      setSessionHistory(merged.pastSessions);
+      setLoadedNotice(
+        `Imported ${bundle.recentPlans.length} plan(s) and ${bundle.pastSessions.length} session(s).`,
+      );
+    } catch {
+      setLoadedNotice('Import failed: could not read history file.');
+    } finally {
+      if (historyFileRef.current) historyFileRef.current.value = '';
+    }
+  };
+
+  const openHistoryImport = () => historyFileRef.current?.click();
 
   const loadPastSession = (entry: CramSessionHistoryEntry) => {
     if (!entry.plan) return;
@@ -1054,6 +1099,46 @@ export function CramModePage() {
           </ul>
         </section>
       )}
+
+      <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold text-[var(--color-ink)]">
+              History backup
+            </h2>
+            <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+              Export recent plans and past sessions as JSON, or import a bundle and
+              merge it with what is stored here.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={exportHistory}
+              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold"
+            >
+              Export history
+            </button>
+            <button
+              type="button"
+              onClick={openHistoryImport}
+              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold"
+            >
+              Import history
+            </button>
+          </div>
+        </div>
+        <input
+          ref={historyFileRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void importHistory(file);
+          }}
+        />
+      </section>
 
       {!plan ? (
         <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-8 text-center">
