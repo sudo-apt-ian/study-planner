@@ -112,6 +112,7 @@ export function CramModePage() {
     CramSessionHistoryEntry | null
   >(null);
   const pendingDelete = pendingHistoryDelete ?? pendingSessionDelete;
+  const [pendingClearAll, setPendingClearAll] = useState(false);
   const historyFileRef = useRef<HTMLInputElement>(null);
 
   const cards = queue.data?.cards ?? [];
@@ -346,6 +347,22 @@ export function CramModePage() {
   const cancelDeleteEntry = () => {
     setPendingHistoryDelete(null);
     setPendingSessionDelete(null);
+  };
+
+  const clearAllCramData = () => {
+    clearPlan();
+    clearSessionResults();
+    clearCramHistoryStorage();
+    setHistory([]);
+    clearCramSessionHistoryStorage();
+    setSessionHistory([]);
+    clearCramActiveBlockStorage();
+    setActiveBlockState(null);
+    setResumePrompt(null);
+    setPendingHistoryDelete(null);
+    setPendingSessionDelete(null);
+    setPendingClearAll(false);
+    setLoadedNotice('All Cram data cleared.');
   };
 
   const exportHistory = () => {
@@ -838,6 +855,17 @@ export function CramModePage() {
         />
       )}
 
+      {pendingClearAll && (
+        <ConfirmDialog
+          title="Clear all Cram data?"
+          description="This removes the current plan, active block, session results, recent plans, and past sessions. This cannot be undone."
+          confirmLabel="Clear all"
+          tone="danger"
+          onCancel={() => setPendingClearAll(false)}
+          onConfirm={clearAllCramData}
+        />
+      )}
+
       {history.length > 0 && (
         <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1125,6 +1153,13 @@ export function CramModePage() {
               className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold"
             >
               Import history
+            </button>
+            <button
+              type="button"
+              onClick={() => setPendingClearAll(true)}
+              className="rounded-lg border border-[var(--color-danger-border)] px-3 py-2 text-xs font-semibold text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]"
+            >
+              Clear all data
             </button>
           </div>
         </div>
