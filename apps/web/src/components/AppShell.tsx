@@ -15,6 +15,7 @@ import {
   Users,
   Volume2,
   WifiOff,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
@@ -39,6 +40,7 @@ const NAV_ITEMS = [
   { to: '/decks', label: 'Decks', icon: Layers },
   { to: '/groups', label: 'Groups', icon: Users },
   { to: '/review', label: 'Review', icon: BookOpen },
+  { to: '/cram', label: 'Cram', icon: Zap },
   { to: '/feynman', label: 'Feynman', icon: GraduationCap },
   { to: '/pomodoro', label: 'Pomodoro', icon: Clock },
   { to: '/stats', label: 'Stats', icon: BarChart3 },

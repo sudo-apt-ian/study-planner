@@ -25,7 +25,7 @@ Built as an interview-ready TypeScript monorepo with a strict shared contract be
 ```mermaid
 flowchart LR
   subgraph Client["apps/web (React 19 + Vite + Tailwind v4)"]
-    UI["Feature Modules\n(auth, decks, review, pomodoro, stats)"]
+    UI["Feature Modules\n(auth, decks, review, cram, pomodoro, stats)"]
     TQ["TanStack Query Cache"]
     UI --> TQ
   end
@@ -34,6 +34,7 @@ flowchart LR
     TYPES["Domain Types"]
     ZOD["Zod Schemas"]
     SM2["Pure SM-2 Engine"]
+    CRAM["Cram planner"]
   end
 
   subgraph Server["apps/api (Node + Express 5 + TypeScript)"]
@@ -95,14 +96,22 @@ flowchart LR
 - 3D flip animation and full keyboard control (`Space` to flip, `1` Again, `2` Hard, `3` Good, `4` Easy).
 - Every review is logged in an append-only `reviews` table for analytics.
 
-### 3. Pomodoro Focus Timer
+### 3. Cram Mode (exam tomorrow)
+- Enter exam date/time and available hours; the planner fits 25-minute priority sprints with 5-minute breaks.
+- Sorts due cards by overdue time, new/learning status, ease factor, and short intervals, then fills blocks down to the available time.
+- Adds a mixed-check block when time remains and uses the first card in each block as the starting priority.
+- **Start block** opens that block’s cards for retrieval practice; ratings submit through the normal review API.
+- If cards do not fit, the plan says how many were left out and focuses on the highest-risk cards first.
+- Uses the existing due-card queue and review submission flow, so it needs a real database for end-to-end verification.
+
+### 4. Pomodoro Focus Timer
 - Default **25m focus / 5m short break / 15m long break** after 4 rounds (all customizable).
 - Start, pause, reset, and skip controls.
 - Linked to a deck/subject and persisted to `study_sessions` upon completion.
 - **Drift-free timing**: calculates remaining time from `endTimestamp - Date.now()` rather than decrementing inside `setInterval`, so backgrounded browser tabs stay exact.
 - Sound chime and optional Browser Notification when a session ends.
 
-### 4. Progress Stats Dashboard
+### 5. Progress Stats Dashboard
 - **Cards reviewed per day** (bar chart)
 - **Accuracy over time** (% rated Good/Easy vs Again)
 - **Study time per day/week** from logged Pomodoro sessions
@@ -110,7 +119,7 @@ flowchart LR
 - **Activity calendar heatmap** (GitHub-style)
 - **7-day review forecast** of upcoming due cards
 
-### 5. Group Study & Quiz Battles
+### 6. Group Study & Quiz Battles
 - Create a group, share an 8-character invite code, and join from the Groups page; ownership transfers automatically if the host leaves.
 - A host starts a quiz from one of their decks (5–20 questions). Each question is multiple choice, with distractors drawn from the group’s cards.
 - Members answer the current question in a live room (2-second polling). Correct answers score up to 100 points, with faster answers earning more; wrong answers score zero.
@@ -144,6 +153,7 @@ Study Planner/
 │           ├── schemas/api.ts            # Shared Zod validation schemas
 │           ├── schemas/groups.ts         # Group/quiz Zod schemas
 │           ├── quiz/scoring.ts           # Quiz speed/correctness scoring
+│           ├── cram/cram.ts               # Deterministic exam-cram planner + tests
 │           └── sm2/                      # Pure SM-2 engine + tests
 └── apps/
     ├── api/
@@ -176,7 +186,7 @@ Study Planner/
             ├── index.css                 # Tailwind v4 + semantic design tokens
             ├── lib/                      # apiFetch client, RFC 4180 CSV util
             ├── components/               # AppShell, shared UI primitives
-            └── features/                 # auth, decks, groups, review, pomodoro, stats
+            └── features/                 # auth, decks, groups, review, cram, pomodoro, stats
 ```
 
 ---

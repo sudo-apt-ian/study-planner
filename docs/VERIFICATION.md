@@ -14,7 +14,8 @@ Latest result: **all pass**.
 
 - `typecheck`: shared, API, and web TypeScript projects exit 0.
 - `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
-- `test`: **75 tests**
+- `test`: **79 tests**
+  - 4 Cram planner tests (`packages/shared/src/cram/cram.test.ts`): priority ordering, time limits, mixed check, and empty queues
   - 15 SM-2 scheduler edge-case tests (`packages/shared/src/sm2/index.test.ts`)
   - 13 stats helper tests (`packages/shared/src/stats/overview.test.ts`): date ranges, streaks, accuracy, and zero-fill behavior
   - 3 quiz scoring tests (`packages/shared/src/quiz/scoring.test.ts`): wrong answers, speed bonuses, and the 50-point floor
@@ -68,6 +69,7 @@ The dashboard was rendered in headless Chrome against a mocked `/api/stats/overv
 ### Accessibility fixes included in this pass
 
 - Pomodoro settings modal: initial focus on the close button, `Tab`/`Shift+Tab` focus trap, `Escape` to close, and focus restoration to the Settings button on close.
+- Cram Mode: form controls and the Start block button need a keyboard pass; the card front/answer and rating buttons should be reachable in order, with the flip state announced or visually obvious.
 - Review screen: a polite live region announces the current card position; the inactive 3D face is `aria-hidden` so screen readers do not read both sides of the card.
 - Charts: `role="img"` with descriptive labels, plus a visually available daily data table; the heatmap exposes a summary label.
 
@@ -114,10 +116,12 @@ With the API and web running (and a real database for full coverage):
 29. On a narrow/mobile viewport during an active question, confirm a sticky bar shows question number, remaining time (or “No timer”), and answered count. Confirm it stays visible while scrolling the leaderboard/answers and does not overlap interactive controls.
 30. Start a quiz with a reveal delay, let everyone answer, wait past the reveal time, then attempt a late answer from a client. Confirm the API rejects it as revealed and the score/leaderboard does not change.
 31. Finish a group quiz as host. Confirm the other members receive an unread **Quiz finished** notification in the bell, and that the host does not receive a duplicate self-notification.
-32. Build the web app and confirm lazy route chunks are emitted for GroupDetailPage, GroupsPage, ReviewPage, PomodoroPage, and StatsPage, with a Suspense loading fallback. Confirm the initial main bundle stays below 500 kB and the build does not emit the large-chunk warning.
+32. Build the web app and confirm lazy route chunks are emitted for CramModePage, GroupDetailPage, GroupsPage, ReviewPage, PomodoroPage, and StatsPage, with a Suspense loading fallback. The CramModePage chunk should be about 16 kB raw; note that the pre-existing main chunk is still about 556 kB and still emits Vite’s large-chunk warning.
 33. With a real `DATABASE_URL`, run the API test suite and confirm the migration/RLS integration test passes: migrations complete, `011_enable_rls_quiz_teams.sql` is recorded, and `quiz_teams.relrowsecurity` is true. Without a database, confirm this test skips rather than passing silently.
 34. Open or push a GitHub Actions run and confirm the CI job starts Postgres 16, runs typecheck, build, migrations `001`–`011`, then the full test suite with the migration/RLS gate enabled.
 35. Confirm CSRF protection: a cookie-authenticated `POST` without `X-CSRF-Token` (or with a mismatched token) returns `403 CSRF_MISSING`; a request with the `sp_csrf` cookie and matching header succeeds. Confirm login/register fetch `/api/auth/csrf` when needed, refresh the CSRF cookie after login, and logout clears both cookies. Confirm `Authorization: Bearer` requests skip the CSRF check.
+36. Open **Cram** and enter an exam ~2 hours out with 1 hour available. Confirm the plan shows one priority sprint plus a mixed check, lists the expected due cards, and stays within the hour. Start a block, rate each card `1`–`4`, and confirm the next card/progress counter and the completion state. Exit and confirm you return to the plan.
+37. Regenerate with a short window (e.g. 10 minutes) and confirm the plan uses a single emergency block and a warning when cards are left out. With no due cards, confirm the plan says there are no cards to review.
 
 ## Headless end-to-end result
 

@@ -1,0 +1,471 @@
+import {
+  buildCramPlan,
+  type CramBlock,
+  type CramPlan,
+  type ReviewCard,
+} from '@study-planner/shared';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, Clock, Sparkles, TimerReset, Zap } from 'lucide-react';
+import { RichCardText } from '@/lib/cardText';
+import { useReviewQueue, useSubmitReview } from '../reviews/reviewsApi';
+
+function toDateTimeLocal(value: Date): string {
+  const pad = (part: number) => part.toString().padStart(2, '0');
+  return (
+    `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T` +
+    `${pad(value.getHours())}:${pad(value.getMinutes())}`
+  );
+}
+
+function defaultExamAt(): string {
+  const date = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  date.setHours(9, 0, 0, 0);
+  return toDateTimeLocal(date);
+}
+
+function formatClock(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return `${hours}:${mins.toString().padStart(2, '0')}`;
+}
+
+export function CramModePage() {
+  const queue = useReviewQueue();
+  const submitReview = useSubmitReview();
+  const [examAt, setExamAt] = useState(defaultExamAt);
+  const [hours, setHours] = useState(2);
+  const [plan, setPlan] = useState<CramPlan | null>(null);
+  const [activeBlock, setActiveBlock] = useState<CramBlock | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const cards = queue.data?.cards ?? [];
+  const cardsById = useMemo(
+    () => new Map(cards.map((card) => [card.id, card])),
+    [cards],
+  );
+
+  const generatePlan = (event: FormEvent) => {
+    event.preventDefault();
+    setActionError(null);
+
+    const examDate = new Date(examAt);
+    if (Number.isNaN(examDate.getTime())) {
+      setActionError('Choose a valid exam date and time.');
+      return;
+    }
+    if (examDate.getTime() <= Date.now()) {
+      setActionError('The exam time must be in the future.');
+      return;
+    }
+    if (!Number.isFinite(hours) || hours <= 0) {
+      setActionError('Enter how many hours you have available.');
+      return;
+    }
+
+    const nextPlan = buildCramPlan({
+      cards,
+      hoursAvailable: hours,
+      now: new Date(),
+    });
+    setPlan(nextPlan);
+    setActiveBlock(null);
+  };
+
+  const startBlock = (block: CramBlock) => {
+    const blockCards = block.cardIds
+      .map((id) => cardsById.get(id))
+      .filter((card): card is NonNullable<typeof card> => Boolean(card));
+    if (blockCards.length === 0) {
+      setActionError('This block has no cards available.');
+      return;
+    }
+    setActionError(null);
+    setActiveBlock({ ...block, cardIds: blockCards.map((card) => card.id) });
+  };
+
+  if (queue.isLoading) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-4">
+        <div className="h-9 w-64 animate-pulse rounded-lg bg-[var(--color-surface-subtle)]" />
+        <div className="h-40 animate-pulse rounded-2xl bg-[var(--color-surface-subtle)]" />
+        <div className="h-64 animate-pulse rounded-2xl bg-[var(--color-surface-subtle)]" />
+      </div>
+    );
+  }
+
+  if (queue.isError) {
+    return (
+      <div
+        role="alert"
+        className="mx-auto max-w-xl rounded-2xl border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-6 text-sm text-[var(--color-danger)]"
+      >
+        Could not load your due cards. Check your connection and try again.
+      </div>
+    );
+  }
+
+  if (activeBlock && plan) {
+    const sessionCards = activeBlock.cardIds
+      .map((id) => cardsById.get(id))
+      .filter((card): card is NonNullable<typeof card> => Boolean(card));
+
+    return (
+      <CramSession
+        key={activeBlock.id}
+        block={activeBlock}
+        cards={sessionCards}
+        onComplete={() => setActiveBlock(null)}
+        onExit={() => setActiveBlock(null)}
+        submitReview={submitReview}
+      />
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <Link
+            to="/review"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Review
+          </Link>
+          <h1 className="mt-2 flex items-center gap-2 font-serif-display text-4xl text-[var(--color-ink)]">
+            <Zap className="h-7 w-7 text-[var(--color-focus-amber)]" aria-hidden="true" />
+            Cram Mode
+          </h1>
+        </div>
+        <div className="flex items-center gap-2 rounded-full border border-[var(--color-border)] px-3 py-1.5 text-xs text-[var(--color-ink-muted)]">
+          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+          {queue.data?.dueCount ?? 0} due cards
+        </div>
+      </div>
+
+      <form
+        onSubmit={generatePlan}
+        className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 sm:p-6"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="space-y-1.5 text-sm font-medium">
+            Exam date/time
+            <input
+              type="datetime-local"
+              required
+              value={examAt}
+              onChange={(event) => setExamAt(event.target.value)}
+              className="min-h-[44px] w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+            />
+          </label>
+          <label className="space-y-1.5 text-sm font-medium">
+            Hours available
+            <input
+              type="number"
+              required
+              min={0.25}
+              step={0.25}
+              value={hours}
+              onChange={(event) => setHours(Number(event.target.value))}
+              className="min-h-[44px] w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+            />
+          </label>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
+          >
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            Generate cram plan
+          </button>
+          <span className="text-xs text-[var(--color-ink-muted)]">
+            Uses your due cards first; skips cards that do not fit.
+          </span>
+        </div>
+      </form>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--color-danger)]"
+        >
+          {actionError}
+        </div>
+      )}
+
+      {!plan ? (
+        <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-8 text-center">
+          <h2 className="font-serif-display text-2xl text-[var(--color-ink)]">
+            Make a plan for the next block
+          </h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-[var(--color-ink-muted)]">
+            Cram Mode will prioritize overdue, new, and low-ease cards, then fit as
+            many as your available hours allow.
+          </p>
+        </div>
+      ) : (
+        <section className="space-y-4">
+          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-serif-display text-2xl text-[var(--color-ink)]">
+                  {plan.blocks.length} block{plan.blocks.length === 1 ? '' : 's'} planned
+                </h2>
+                <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
+                  Exam: {new Date(examAt).toLocaleString()} · {hours} hours available ·{' '}
+                  {plan.coveredCardCount} of {cards.length} due cards covered
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPlan(null)}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
+              >
+                <TimerReset className="h-3.5 w-3.5" aria-hidden="true" />
+                Regenerate
+              </button>
+            </div>
+            {plan.warning && (
+              <p className="mt-3 rounded-lg bg-[var(--color-focus-amber-soft)] px-3 py-2 text-xs text-[var(--color-focus-amber)]">
+                {plan.warning}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            {plan.blocks.map((block, index) => {
+              const blockCards = block.cardIds
+                .map((id) => cardsById.get(id))
+                .filter((card): card is NonNullable<typeof card> => Boolean(card));
+              return (
+                <article
+                  key={block.id}
+                  className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-[var(--color-surface-subtle)] px-2 py-1 text-xs font-semibold text-[var(--color-ink-muted)]">
+                          Block {index + 1}
+                        </span>
+                        <span className="rounded-full bg-[var(--color-accent-soft)] px-2 py-1 text-xs font-semibold text-[var(--color-accent)]">
+                          {block.kind === 'mixed' ? 'Mixed check' : 'Priority sprint'}
+                        </span>
+                        <span className="text-xs text-[var(--color-ink-muted)]">
+                          {formatClock(block.startMinute)}–
+                          {formatClock(block.endMinute)} · {block.studyMinutes} min
+                          {block.breakAfterMinutes > 0
+                            ? ` · ${block.breakAfterMinutes} min break`
+                            : ''}
+                        </span>
+                      </div>
+                      <h3 className="mt-2 text-lg font-semibold text-[var(--color-ink)]">
+                        {block.title}
+                      </h3>
+                      <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+                        {block.reason} · {block.cardIds.length} cards
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => startBlock(block)}
+                      disabled={blockCards.length === 0}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--color-accent)] px-3 py-2 text-xs font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                    >
+                      Start block
+                    </button>
+                  </div>
+                  {blockCards.length > 0 && (
+                    <div className="mt-3 rounded-xl border border-[var(--color-border)] p-3">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-ink-muted)]">
+                        First card
+                      </p>
+                      <RichCardText
+                        text={blockCards[0]!.front}
+                        className="mt-1 text-sm font-medium text-[var(--color-ink)]"
+                      />
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/review"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2.5 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)]"
+            >
+              Open normal review
+            </Link>
+            <Link
+              to="/stats"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+            >
+              View stats
+            </Link>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function CramSession({
+  block,
+  cards,
+  onComplete,
+  onExit,
+  submitReview,
+}: {
+  block: CramBlock;
+  cards: ReviewCard[];
+  onComplete: () => void;
+  onExit: () => void;
+  submitReview: ReturnType<typeof useSubmitReview>;
+}) {
+  const [index, setIndex] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const card = cards[index];
+
+  if (!card) {
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-8 text-center">
+        <h2 className="font-serif-display text-2xl">That block is complete.</h2>
+        <button
+          type="button"
+          onClick={onComplete}
+          className="mt-4 rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-white"
+        >
+          Back to plan
+        </button>
+      </div>
+    );
+  }
+
+  if (done) {
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-8 text-center space-y-4">
+        <h2 className="font-serif-display text-3xl">Block complete</h2>
+        <p className="text-sm text-[var(--color-ink-muted)]">
+          You finished {block.cardIds.length} card{block.cardIds.length === 1 ? '' : 's'} in this block.
+        </p>
+        <div className="flex justify-center gap-2">
+          <button
+            type="button"
+            onClick={onComplete}
+            className="rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-white"
+          >
+            Back to plan
+          </button>
+          <button
+            type="button"
+            onClick={onExit}
+            className="rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold"
+          >
+            Choose another block
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  async function rate(rating: 1 | 2 | 3 | 4) {
+    if (!card || submitReview.isPending) return;
+    setError(null);
+    try {
+      await submitReview.mutateAsync({ cardId: card.id, rating });
+      if (index + 1 >= cards.length) {
+        setDone(true);
+      } else {
+        setIndex((value) => value + 1);
+        setFlipped(false);
+      }
+    } catch {
+      setError('Could not save that review. Try again.');
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onExit}
+          className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Exit block
+        </button>
+        <div className="text-sm text-[var(--color-ink-muted)]">
+          Block {block.title} · {index + 1} / {cards.length}
+        </div>
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--color-danger)]"
+        >
+          {error}
+        </div>
+      )}
+
+      <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 sm:p-8">
+        <div className="flex items-center justify-between gap-3 text-xs font-medium uppercase tracking-wider text-[var(--color-ink-muted)]">
+          <span>Front</span>
+          <span>{card.deckName}</span>
+        </div>
+        <div className="py-10 text-center">
+          <RichCardText
+            text={card.front}
+            className="font-serif-display text-2xl leading-snug text-[var(--color-ink)] sm:text-3xl"
+          />
+        </div>
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => setFlipped((value) => !value)}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold"
+          >
+            Show answer
+          </button>
+        </div>
+      </div>
+
+      {flipped && (
+        <div className="rounded-2xl border border-[var(--color-accent)]/35 bg-[var(--color-accent-soft)] p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">
+            Answer
+          </p>
+          <div className="mt-2 text-base leading-relaxed text-[var(--color-ink)]">
+            <RichCardText text={card.back} />
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { rating: 1 as const, label: 'Again' },
+              { rating: 2 as const, label: 'Hard' },
+              { rating: 3 as const, label: 'Good' },
+              { rating: 4 as const, label: 'Easy' },
+            ].map((option) => (
+              <button
+                key={option.rating}
+                type="button"
+                disabled={submitReview.isPending}
+                onClick={() => void rate(option.rating)}
+                className="min-h-[52px] rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] disabled:opacity-60 cursor-pointer"
+              >
+                {option.rating}. {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
