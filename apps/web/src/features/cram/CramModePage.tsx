@@ -201,6 +201,64 @@ export function CramModePage() {
     setSessionNotice('Session saved.');
   };
 
+  const buildSessionSummaryText = () => {
+    const rated = sessionResults.reduce(
+      (total, result) => total + Object.keys(result.ratings).length,
+      0,
+    );
+    const skipped = sessionResults.reduce(
+      (total, result) => total + result.skipped.length,
+      0,
+    );
+    const again = sessionResults.reduce(
+      (total, result) =>
+        total + Object.values(result.ratings).filter((rating) => rating === 1).length,
+      0,
+    );
+    const hard = sessionResults.reduce(
+      (total, result) =>
+        total + Object.values(result.ratings).filter((rating) => rating === 2).length,
+      0,
+    );
+    const accuracy = rated > 0 ? Math.round(((rated - again - hard) / rated) * 100) : null;
+
+    return [
+      'Cram session summary',
+      `Exam: ${new Date(examAt).toLocaleString()}`,
+      `Time available: ${formatDuration(hours * 60)}`,
+      `${sessionResults.length} block${sessionResults.length === 1 ? '' : 's'} · ${rated} rated · ${skipped} skipped · Again: ${again} · Hard: ${hard}${
+        accuracy === null ? '' : ` · Accuracy: ${accuracy}%`
+      }`,
+      ...sessionResults.map(
+        (result) =>
+          `- ${result.blockTitle}: ${Object.keys(result.ratings).length} rated, ${result.skipped.length} skipped`,
+      ),
+    ].join('\n');
+  };
+
+  const copySessionSummary = async () => {
+    const text = buildSessionSummaryText();
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand('copy');
+        textarea.remove();
+        if (!copied) throw new Error('copy failed');
+      }
+      setSessionNotice('Summary copied.');
+    } catch {
+      setSessionNotice('Could not copy summary.');
+    }
+  };
+
   const clearSessionHistory = () => {
     clearCramSessionHistoryStorage();
     setSessionHistory([]);
@@ -763,6 +821,13 @@ export function CramModePage() {
                     className="inline-flex min-h-[42px] items-center rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                   >
                     Review {weakCards.length} weak card{weakCards.length === 1 ? '' : 's'} again
+                  </button>
+                  <button
+                    type="button"
+                    onClick={copySessionSummary}
+                    className="rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold"
+                  >
+                    Copy summary
                   </button>
                   <button
                     type="button"
