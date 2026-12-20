@@ -1,6 +1,9 @@
 import type { CramBlock, CramPlan } from '@study-planner/shared';
 
 export const CRAM_PLAN_STORAGE_KEY = 'study-planner:cram-plan:v1';
+export const CRAM_HISTORY_STORAGE_KEY = 'study-planner:cram-history:v1';
+
+const MAX_CRAM_HISTORY = 5;
 
 export interface SavedCramPlan {
   version: 1;
@@ -9,6 +12,11 @@ export interface SavedCramPlan {
   plan: CramPlan;
   selectedTags: string[];
   savedAt: string;
+}
+
+export interface CramHistoryEntry extends SavedCramPlan {
+  id: string;
+  createdAt: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -101,6 +109,85 @@ export function saveCramPlan(saved: SavedCramPlan): void {
 export function clearCramPlanStorage(): void {
   try {
     window.localStorage.removeItem(CRAM_PLAN_STORAGE_KEY);
+  } catch {
+    // Ignore storage failures; clearing is best-effort.
+  }
+}
+
+function isCramHistoryEntry(value: unknown): value is CramHistoryEntry {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    typeof value.createdAt === 'string' &&
+    isCramPlan(value.plan) &&
+    typeof value.examAt === 'string' &&
+    typeof value.hours === 'number' &&
+    Number.isFinite(value.hours) &&
+    value.hours > 0 &&
+    Array.isArray(value.selectedTags) &&
+    value.selectedTags.every((tag) => typeof tag === 'string')
+  );
+}
+
+export function parseCramHistoryEntry(value: unknown): CramHistoryEntry | null {
+  if (!isCramHistoryEntry(value)) return null;
+  const saved = parseSavedCramPlan(JSON.stringify(value));
+  if (!saved) return null;
+  return { ...saved, id: value.id, createdAt: value.createdAt };
+}
+
+export function loadCramHistory(): CramHistoryEntry[] {
+  if (typeof window === 'undefined') return [];
+
+  try {
+    const raw = window.localStorage.getItem(CRAM_HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+
+    const now = Date.now();
+    return parsed
+      .map(parseCramHistoryEntry)
+      .filter((entry): entry is CramHistoryEntry =>
+        entry !== null && new Date(entry.examAt).getTime() > now,
+      )
+      .slice(0, MAX_CRAM_HISTORY);
+  } catch {
+    return [];
+  }
+}
+
+function historySignature(entry: CramHistoryEntry): string {
+  return [
+    entry.examAt,
+    entry.hours,
+    entry.selectedTags.join(','),
+    entry.plan.blocks.map((block) => block.cardIds.join(',')).join('|'),
+  ].join('::');
+}
+
+export function addCramHistoryEntry(entry: CramHistoryEntry): CramHistoryEntry[] {
+  const next = [entry, ...loadCramHistory().filter((item) => item.id !== entry.id)];
+  const unique = next.filter(
+    (item, index) =>
+      next.findIndex((candidate) => historySignature(candidate) === historySignature(item)) ===
+    index,
+  );
+  const trimmed = unique.slice(0, MAX_CRAM_HISTORY);
+
+  try {
+    window.localStorage.setItem(CRAM_HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
+  } catch {
+    // History is best-effort; the current plan still works.
+  }
+
+  return trimmed;
+}
+
+export function clearCramHistoryStorage(): void {
+  try {
+    window.localStorage.removeItem(CRAM_HISTORY_STORAGE_KEY);
   } catch {
     // Ignore storage failures; clearing is best-effort.
   }

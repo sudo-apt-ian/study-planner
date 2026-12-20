@@ -13,9 +13,13 @@ import { ArrowLeft, Clock, Sparkles, TimerReset, Zap } from 'lucide-react';
 import { RichCardText } from '@/lib/cardText';
 import { useReviewQueue, useSubmitReview } from '../reviews/reviewsApi';
 import {
+  addCramHistoryEntry,
+  clearCramHistoryStorage,
   clearCramPlanStorage,
+  loadCramHistory,
   loadSavedCramPlan,
   saveCramPlan,
+  type CramHistoryEntry,
 } from './cramPlanStorage';
 
 function toDateTimeLocal(value: Date): string {
@@ -60,6 +64,8 @@ export function CramModePage() {
   const [plan, setPlan] = useState<CramPlan | null>(restoredPlan?.plan ?? null);
   const [activeBlock, setActiveBlock] = useState<CramBlock | null>(null);
   const [restored, setRestored] = useState(Boolean(restoredPlan));
+  const [history, setHistory] = useState<CramHistoryEntry[]>(loadCramHistory);
+  const [loadedNotice, setLoadedNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const cards = queue.data?.cards ?? [];
@@ -120,6 +126,7 @@ export function CramModePage() {
       selectedTags,
       savedAt: new Date().toISOString(),
     });
+    recordPlan(nextPlan, nextHours);
   };
 
   const clearPlan = () => {
@@ -129,7 +136,42 @@ export function CramModePage() {
     setHours(2);
     setExamAt(defaultExamAt());
     setRestored(false);
+    setLoadedNotice(null);
     setActionError(null);
+  };
+
+  const recordPlan = (nextPlan: CramPlan, nextHours: number) => {
+    const now = new Date().toISOString();
+    const entry: CramHistoryEntry = {
+      version: 1,
+      examAt,
+      hours: nextHours,
+      plan: nextPlan,
+      selectedTags,
+      savedAt: now,
+      id: `${now}-${Math.random().toString(36).slice(2)}`,
+      createdAt: now,
+    };
+    setHistory(addCramHistoryEntry(entry));
+  };
+
+  const loadRecentPlan = (entry: CramHistoryEntry) => {
+    setExamAt(entry.examAt);
+    setHours(entry.hours);
+    setSelectedTags(entry.selectedTags);
+    setPlan(entry.plan);
+    setActiveBlock(null);
+    setRestored(false);
+    setLoadedNotice('Loaded a recent plan.');
+    setActionError(null);
+    saveCramPlan({
+      version: 1,
+      examAt: entry.examAt,
+      hours: entry.hours,
+      plan: entry.plan,
+      selectedTags: entry.selectedTags,
+      savedAt: new Date().toISOString(),
+    });
   };
 
   const generatePlan = (event: FormEvent) => {
@@ -176,6 +218,7 @@ export function CramModePage() {
       selectedTags,
       savedAt: new Date().toISOString(),
     });
+    recordPlan(nextPlan, hours);
   };
 
   const startBlock = (block: CramBlock) => {
@@ -379,6 +422,61 @@ export function CramModePage() {
             Start fresh
           </button>
         </div>
+      )}
+
+      {loadedNotice && (
+        <div
+          role="status"
+          className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-4 py-3 text-sm text-[var(--color-ink)]"
+        >
+          {loadedNotice}
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-[var(--color-ink)]">Recent plans</h2>
+            <button
+              type="button"
+              onClick={() => {
+                clearCramHistoryStorage();
+                setHistory([]);
+              }}
+              className="text-xs font-semibold text-[var(--color-ink-muted)] underline cursor-pointer"
+            >
+              Clear history
+            </button>
+          </div>
+          <ul className="mt-3 divide-y divide-[var(--color-border)]">
+            {history.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
+                <div>
+                  <p className="text-sm font-medium text-[var(--color-ink)]">
+                    {new Date(entry.examAt).toLocaleString()}
+                  </p>
+                  <p className="text-xs text-[var(--color-ink-muted)]">
+                    {entry.hours} hours ·{' '}
+                    {entry.selectedTags.length > 0
+                      ? entry.selectedTags.join(', ')
+                      : 'All topics'}{' '}
+                    · {entry.plan.blocks.length} blocks · {entry.plan.coveredCardCount} cards
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => loadRecentPlan(entry)}
+                  className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  Load
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {!plan ? (

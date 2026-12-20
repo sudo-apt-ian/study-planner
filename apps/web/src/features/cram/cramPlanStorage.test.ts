@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CramPlan } from '@study-planner/shared';
-import { parseSavedCramPlan } from './cramPlanStorage';
+import {
+  parseCramHistoryEntry,
+  parseSavedCramPlan,
+} from './cramPlanStorage';
 
 const plan: CramPlan = {
   totalStudyMinutes: 10,
@@ -46,6 +49,17 @@ describe('parseSavedCramPlan', () => {
     const legacy = { ...saved };
     delete (legacy as { selectedTags?: string[] }).selectedTags;
     expect(parseSavedCramPlan(JSON.stringify(legacy))?.selectedTags).toEqual([]);
+  });
+
+  it('parses valid history entries and rejects incomplete ones', () => {
+    const entry = {
+      ...saved,
+      id: 'plan-1',
+      createdAt: new Date().toISOString(),
+    };
+
+    expect(parseCramHistoryEntry(entry)).toEqual(entry);
+    expect(parseCramHistoryEntry({ ...saved, id: 'plan-1' })).toBeNull();
   });
 
   it('rejects malformed data', () => {
