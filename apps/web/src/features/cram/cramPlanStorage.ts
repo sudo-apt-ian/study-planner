@@ -568,6 +568,33 @@ export function parseCramHistoryBundle(value: unknown): CramHistoryBundle | null
   return parseCramHistoryBundleDetailed(value)?.bundle ?? null;
 }
 
+export interface CramPlanExport {
+  version: 1;
+  exportedAt: string;
+  plan: CramHistoryEntry;
+}
+
+export function buildCramPlanExport(entry: CramHistoryEntry): CramPlanExport {
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    plan: entry,
+  };
+}
+
+export function parseCramPlanExport(value: unknown): CramHistoryEntry | null {
+  if (!isRecord(value)) return null;
+  if (
+    value.version !== 1 ||
+    typeof value.exportedAt !== 'string' ||
+    Number.isNaN(Date.parse(value.exportedAt)) ||
+    !isRecord(value.plan)
+  ) {
+    return null;
+  }
+  return parseCramHistoryEntry(value.plan);
+}
+
 export function mergeCramHistoryBundle(bundle: CramHistoryBundle): {
   recentPlans: CramHistoryEntry[];
   pastSessions: CramSessionHistoryEntry[];

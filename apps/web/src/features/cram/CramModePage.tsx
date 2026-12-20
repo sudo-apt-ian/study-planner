@@ -29,8 +29,10 @@ import {
   loadSavedCramPlan,
   buildCramHistoryBundle,
   buildCramHistoryCsv,
+  buildCramPlanExport,
   mergeCramHistoryBundle,
   parseCramHistoryBundleDetailed,
+  parseCramPlanExport,
   removeCramHistoryEntry,
   removeCramSessionHistoryEntry,
   saveCramActiveBlockState,
@@ -117,6 +119,7 @@ export function CramModePage() {
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const historyFileRef = useRef<HTMLInputElement>(null);
+  const planFileRef = useRef<HTMLInputElement>(null);
 
   const cards = queue.data?.cards ?? [];
   const cardsById = useMemo(
@@ -412,6 +415,40 @@ export function CramModePage() {
     URL.revokeObjectURL(url);
     setLoadedNotice('Cram history CSV exported.');
   };
+
+  const exportPlan = (entry: CramHistoryEntry) => {
+    const payload = buildCramPlanExport(entry);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `study-planner-cram-plan-${entry.id}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setLoadedNotice('Cram plan exported.');
+  };
+
+  const importPlan = async (file: File) => {
+    try {
+      const parsed = parseCramPlanExport(JSON.parse(await file.text()) as unknown);
+      if (!parsed) {
+        setLoadedNotice('Import failed: invalid plan file.');
+        return;
+      }
+      setHistory(addCramHistoryEntry(parsed));
+      setLoadedNotice(`Imported plan for ${new Date(parsed.examAt).toLocaleString()}.`);
+    } catch {
+      setLoadedNotice('Import failed: could not read plan file.');
+    } finally {
+      if (planFileRef.current) planFileRef.current.value = '';
+    }
+  };
+
+  const openPlanImport = () => planFileRef.current?.click();
 
   const importHistory = async (file: File) => {
     try {
@@ -945,6 +982,13 @@ export function CramModePage() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => exportPlan(entry)}
+                    className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    Export
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setPendingHistoryDelete(entry)}
                     aria-label={`Delete recent plan for ${new Date(
                       entry.examAt,
@@ -1285,6 +1329,13 @@ export function CramModePage() {
             </button>
             <button
               type="button"
+              onClick={openPlanImport}
+              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold"
+            >
+              Import plan
+            </button>
+            <button
+              type="button"
               onClick={() => setPendingClearAll(true)}
               className="rounded-lg border border-[var(--color-danger-border)] px-3 py-2 text-xs font-semibold text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]"
             >
@@ -1300,6 +1351,16 @@ export function CramModePage() {
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) void importHistory(file);
+          }}
+        />
+        <input
+          ref={planFileRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void importPlan(file);
           }}
         />
       </section>

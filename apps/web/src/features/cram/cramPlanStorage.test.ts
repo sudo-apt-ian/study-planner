@@ -14,6 +14,8 @@ import {
   parseCramHistoryBundleDetailed,
   mergeCramHistoryBundle,
   buildCramHistoryCsv,
+  buildCramPlanExport,
+  parseCramPlanExport,
   parseSavedCramPlan,
   removeCramHistoryEntry,
   removeCramSessionHistoryEntry,
@@ -300,6 +302,26 @@ describe('Cram history bundle', () => {
     const merged = mergeCramHistoryBundle(bundle);
 
     expect(merged.recentPlans.map((entry) => entry.id)).toEqual(['plan-1']);
+  });
+
+  it('round-trips a single plan export and rejects malformed plans', () => {
+    const historyEntry = (id: string): CramHistoryEntry => ({
+      id,
+      createdAt: new Date().toISOString(),
+      version: 1,
+      examAt: saved.examAt,
+      hours: 2,
+      plan,
+      selectedTags: [],
+      savedAt: saved.savedAt,
+    });
+    addCramHistoryEntry(historyEntry('plan-1'));
+    const entry = loadCramHistory()[0];
+    if (!entry) throw new Error('expected a recent plan');
+    const exported = buildCramPlanExport(entry);
+
+    expect(parseCramPlanExport(exported)).toEqual(entry);
+    expect(parseCramPlanExport({ ...exported, plan: { id: 'broken' } })).toBeNull();
   });
 
   it('reports skipped invalid entries', () => {
