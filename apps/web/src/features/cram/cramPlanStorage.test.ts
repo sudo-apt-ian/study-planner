@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CramPlan } from '@study-planner/shared';
 import {
+  parseCramActiveBlockState,
   parseCramHistoryEntry,
   parseCramSessionBlockResult,
   parseCramSessionHistoryEntry,
@@ -106,6 +107,25 @@ describe('parseSavedCramPlan', () => {
     ).toBeNull();
     expect(
       parseCramSessionHistoryEntry({ ...entry, blocks: [{ ...block, blockId: '' }] }),
+    ).toBeNull();
+  });
+
+  it('parses valid active-block states and rejects out-of-range indices', () => {
+    const block = plan.blocks[0]!;
+    const state = {
+      block,
+      index: 0,
+      ratings: {},
+      skipped: [],
+      elapsed: 12,
+      paused: false,
+      updatedAt: new Date().toISOString(),
+    };
+
+    expect(parseCramActiveBlockState(state)).toEqual(state);
+    expect(parseCramActiveBlockState({ ...state, index: block.cardIds.length })).toBeNull();
+    expect(
+      parseCramActiveBlockState({ ...state, ratings: { 'card-1': 5 } }),
     ).toBeNull();
   });
 

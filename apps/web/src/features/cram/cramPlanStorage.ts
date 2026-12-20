@@ -397,3 +397,92 @@ export function clearCramSessionHistoryStorage(): void {
     // Ignore storage failures; clearing is best-effort.
   }
 }
+
+export interface CramActiveBlockState {
+  block: CramBlock;
+  index: number;
+  ratings: Record<string, 1 | 2 | 3 | 4>;
+  skipped: string[];
+  elapsed: number;
+  paused: boolean;
+  updatedAt: string;
+}
+
+export const CRAM_ACTIVE_BLOCK_STORAGE_KEY = 'study-planner:cram-active-block:v1';
+
+export function parseCramActiveBlockState(
+  value: unknown,
+): CramActiveBlockState | null {
+  if (!isRecord(value)) return null;
+  const block = value.block;
+  if (!isCramBlock(block)) return null;
+
+  const index = value.index;
+  const ratingsValue = value.ratings;
+  const skippedValue = value.skipped;
+  const elapsed = value.elapsed;
+  const paused = value.paused;
+  const updatedAt = value.updatedAt;
+
+  if (
+      typeof index !== 'number' ||
+      !Number.isInteger(index) ||
+    index < 0 ||
+    index >= block.cardIds.length ||
+    !isRecord(ratingsValue) ||
+    !Array.isArray(skippedValue) ||
+    !skippedValue.every((id) => typeof id === 'string') ||
+    typeof elapsed !== 'number' ||
+    !Number.isFinite(elapsed) ||
+    elapsed < 0 ||
+    typeof paused !== 'boolean' ||
+    typeof updatedAt !== 'string' ||
+    Number.isNaN(Date.parse(updatedAt))
+  ) {
+    return null;
+  }
+
+  const ratings: Record<string, 1 | 2 | 3 | 4> = {};
+  for (const [cardId, rating] of Object.entries(ratingsValue)) {
+    if (rating !== 1 && rating !== 2 && rating !== 3 && rating !== 4) return null;
+    ratings[cardId] = rating;
+  }
+
+  return {
+    block,
+    index,
+    ratings,
+    skipped: [...skippedValue],
+    elapsed,
+    paused,
+    updatedAt,
+  };
+}
+
+export function loadCramActiveBlockState(): CramActiveBlockState | null {
+  if (typeof window === 'undefined') return null;
+
+  try {
+    const raw = window.localStorage.getItem(CRAM_ACTIVE_BLOCK_STORAGE_KEY);
+    if (!raw) return null;
+    return parseCramActiveBlockState(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+export function saveCramActiveBlockState(state: CramActiveBlockState): void {
+  try {
+    window.localStorage.setItem(CRAM_ACTIVE_BLOCK_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Resume state is best-effort; the current session still works.
+  }
+}
+
+export function clearCramActiveBlockStorage(): void {
+  try {
+    window.localStorage.removeItem(CRAM_ACTIVE_BLOCK_STORAGE_KEY);
+  } catch {
+    // Ignore storage failures; clearing is best-effort.
+  }
+}

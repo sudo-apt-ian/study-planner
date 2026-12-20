@@ -134,6 +134,7 @@ With the API and web running (and a real database for full coverage):
 46. Use **Save session**, reload, and confirm **Past sessions** lists the snapshot. Use **Clear history** and confirm the list empties.
 47. Save a session, generate a different plan, then use **Load** on the saved past session. Confirm the old plan hours/blocks and session summary are restored.
 48. Start a block and watch the elapsed timer/progress bar. Use **Pause timer**, wait a few seconds, and confirm the elapsed time stops; use **Resume timer** and confirm it continues.
+49. Start a block, skip one card, and reload. Confirm it resumes on the next card with the skipped card and elapsed timer intact.
 
 ## Headless end-to-end result
 
@@ -152,6 +153,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Cram past sessions:** saving an 8-card skip block created a **Past sessions** entry; reloading restored it, and **Clear history** removes the list.
 - **Cram load past session:** after saving a 2-hour/3-block session and generating a 1-hour/2-block plan, **Load** on the past entry restored the 2-hour/3-block plan and its `1 block · 8 skipped` summary.
 - **Cram block timer:** starting a block showed `Elapsed 0:00:10 of 0:25`; pausing changed the button to **Resume timer** and the elapsed time stayed at 10 seconds while time continued to pass.
+- **Cram active-block resume:** after starting a block and skipping the first card, reload restored `Block Priority sprint · 2 / 8`, `Card 2 of 8`, and the elapsed timer with the skip intact.
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.

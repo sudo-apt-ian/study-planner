@@ -17,14 +17,18 @@ import {
   addCramSessionHistoryEntry,
   clearCramHistoryStorage,
   clearCramPlanStorage,
+  clearCramActiveBlockStorage,
   clearCramSessionHistoryStorage,
   clearCramSessionResultsStorage,
+  loadCramActiveBlockState,
   loadCramHistory,
   loadCramSessionHistory,
   loadCramSessionResults,
   loadSavedCramPlan,
+  saveCramActiveBlockState,
   saveCramPlan,
   saveCramSessionResults,
+  type CramActiveBlockState,
   type CramHistoryEntry,
   type CramSessionBlockResult,
   type CramSessionHistoryEntry,
@@ -79,7 +83,10 @@ export function CramModePage() {
     restoredPlan?.selectedTags ?? [],
   );
   const [plan, setPlan] = useState<CramPlan | null>(restoredPlan?.plan ?? null);
-  const [activeBlock, setActiveBlock] = useState<CramBlock | null>(null);
+  const [activeBlockState, setActiveBlockState] = useState<CramActiveBlockState | null>(
+    loadCramActiveBlockState,
+  );
+  const activeBlock = activeBlockState?.block ?? null;
   const [restored, setRestored] = useState(Boolean(restoredPlan));
   const [history, setHistory] = useState<CramHistoryEntry[]>(loadCramHistory);
   const [loadedNotice, setLoadedNotice] = useState<string | null>(null);
@@ -116,7 +123,8 @@ export function CramModePage() {
         : [...current, tag],
     );
     setPlan(null);
-    setActiveBlock(null);
+    setActiveBlockState(null);
+    clearCramActiveBlockStorage();
     setRestored(false);
     clearCramPlanStorage();
     setActionError(null);
@@ -136,7 +144,8 @@ export function CramModePage() {
     const nextHours = 0.25;
     setHours(nextHours);
     setPlan(nextPlan);
-    setActiveBlock(null);
+    setActiveBlockState(null);
+    clearCramActiveBlockStorage();
     setSessionResults([]);
     clearCramSessionResultsStorage();
     setRestored(false);
@@ -152,6 +161,8 @@ export function CramModePage() {
   };
 
   const handleBlockComplete = (summary: CramBlockSummary) => {
+    setActiveBlockState(null);
+    clearCramActiveBlockStorage();
     setSessionResults((previous) => {
       const next = [
         ...previous.filter((item) => item.blockId !== summary.blockId),
@@ -195,7 +206,8 @@ export function CramModePage() {
     setHours(entry.hours);
     setSelectedTags(entry.selectedTags ?? []);
     setPlan(entry.plan);
-    setActiveBlock(null);
+    setActiveBlockState(null);
+    clearCramActiveBlockStorage();
     setSessionResults(entry.blocks);
     setRestored(false);
     setLoadedNotice('Loaded a past session.');
@@ -214,7 +226,8 @@ export function CramModePage() {
   const clearPlan = () => {
     clearCramPlanStorage();
     setPlan(null);
-    setActiveBlock(null);
+    setActiveBlockState(null);
+    clearCramActiveBlockStorage();
     clearSessionResults();
     setHours(2);
     setExamAt(defaultExamAt());
@@ -243,7 +256,8 @@ export function CramModePage() {
     setHours(entry.hours);
     setSelectedTags(entry.selectedTags);
     setPlan(entry.plan);
-    setActiveBlock(null);
+    setActiveBlockState(null);
+    clearCramActiveBlockStorage();
     clearSessionResults();
     setRestored(false);
     setLoadedNotice('Loaded a recent plan.');
@@ -292,7 +306,8 @@ export function CramModePage() {
       now: new Date(),
     });
     setPlan(nextPlan);
-    setActiveBlock(null);
+    setActiveBlockState(null);
+    clearCramActiveBlockStorage();
     clearSessionResults();
     setRestored(false);
     saveCramPlan({
@@ -315,24 +330,44 @@ export function CramModePage() {
       return;
     }
     setActionError(null);
-    setActiveBlock({ ...block, cardIds: blockCards.map((card) => card.id) });
+    const state: CramActiveBlockState = {
+      block: { ...block, cardIds: blockCards.map((card) => card.id) },
+      index: 0,
+      ratings: {},
+      skipped: [],
+      elapsed: 0,
+      paused: false,
+      updatedAt: new Date().toISOString(),
+    };
+    setActiveBlockState(state);
+    saveCramActiveBlockState(state);
   };
 
   const retryWeak = (cardIds: string[]) => {
     if (cardIds.length === 0) return;
     const studyMinutes = Math.min(30, Math.max(10, cardIds.length * 2));
     setActionError(null);
-    setActiveBlock({
-      id: `weak-${Date.now()}`,
-      title: 'Weak card review',
-      kind: 'mixed',
-      cardIds,
-      studyMinutes,
-      breakAfterMinutes: 0,
-      startMinute: 0,
-      endMinute: studyMinutes,
-      reason: 'Cards you struggled with',
-    });
+    const state: CramActiveBlockState = {
+      block: {
+        id: `weak-${Date.now()}`,
+        title: 'Weak card review',
+        kind: 'mixed',
+        cardIds,
+        studyMinutes,
+        breakAfterMinutes: 0,
+        startMinute: 0,
+        endMinute: studyMinutes,
+        reason: 'Cards you struggled with',
+      },
+      index: 0,
+      ratings: {},
+      skipped: [],
+      elapsed: 0,
+      paused: false,
+      updatedAt: new Date().toISOString(),
+    };
+    setActiveBlockState(state);
+    saveCramActiveBlockState(state);
   };
 
   if (queue.isLoading) {
@@ -365,9 +400,16 @@ export function CramModePage() {
       <CramSession
         key={activeBlock.id}
         block={activeBlock}
+        initialState={activeBlockState}
         cards={sessionCards}
-        onComplete={() => setActiveBlock(null)}
-        onExit={() => setActiveBlock(null)}
+        onComplete={() => {
+          setActiveBlockState(null);
+          clearCramActiveBlockStorage();
+        }}
+        onExit={() => {
+          setActiveBlockState(null);
+          clearCramActiveBlockStorage();
+        }}
         onRetryWeak={retryWeak}
         onBlockComplete={handleBlockComplete}
         submitReview={submitReview}
@@ -870,6 +912,7 @@ export function CramModePage() {
 function CramSession({
   block,
   cards,
+  initialState,
   onComplete,
   onExit,
   onRetryWeak,
@@ -878,22 +921,25 @@ function CramSession({
 }: {
   block: CramBlock;
   cards: ReviewCard[];
+  initialState: CramActiveBlockState | null;
   onComplete: () => void;
   onExit: () => void;
   onRetryWeak: (cardIds: string[]) => void;
   onBlockComplete: (summary: CramBlockSummary) => void;
   submitReview: ReturnType<typeof useSubmitReview>;
 }) {
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(initialState?.index ?? 0);
   const [flipped, setFlipped] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [ratings, setRatings] = useState<Partial<Record<string, 1 | 2 | 3 | 4>>>({});
-  const [skipped, setSkipped] = useState<string[]>([]);
+  const [ratings, setRatings] = useState<Partial<Record<string, 1 | 2 | 3 | 4>>>(
+    initialState?.ratings ?? {},
+  );
+  const [skipped, setSkipped] = useState<string[]>(initialState?.skipped ?? []);
   const card = cards[index];
   const blockReported = useRef(false);
-  const [elapsed, setElapsed] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [elapsed, setElapsed] = useState(initialState?.elapsed ?? 0);
+  const [paused, setPaused] = useState(initialState?.paused ?? false);
   const blockSeconds = block.studyMinutes * 60;
   const progress = Math.min(100, Math.round((elapsed / blockSeconds) * 100));
 
@@ -915,6 +961,19 @@ function CramSession({
     const id = window.setInterval(() => setElapsed((value) => value + 1), 1000);
     return () => window.clearInterval(id);
   }, [done, paused]);
+
+  useEffect(() => {
+    if (done) return;
+    saveCramActiveBlockState({
+      block,
+      index,
+      ratings: ratings as Record<string, 1 | 2 | 3 | 4>,
+      skipped,
+      elapsed,
+      paused,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [block, index, ratings, skipped, elapsed, paused, done]);
 
   const skip = () => {
     if (!card || submitReview.isPending) return;
