@@ -83,7 +83,14 @@ function isFeynmanHistoryEntry(value: unknown): value is FeynmanHistoryEntry {
   );
 }
 
-function parseFeynmanHistoryExport(value: unknown): FeynmanHistoryEntry[] | null {
+interface FeynmanHistoryParseResult {
+  entries: FeynmanHistoryEntry[];
+  skipped: number;
+}
+
+function parseFeynmanHistoryExportDetailed(
+  value: unknown,
+): FeynmanHistoryParseResult | null {
   if (typeof value !== 'object' || value === null) return null;
   const candidate = value as Partial<FeynmanHistoryExport>;
   if (
@@ -94,8 +101,15 @@ function parseFeynmanHistoryExport(value: unknown): FeynmanHistoryEntry[] | null
   ) {
     return null;
   }
-  if (!candidate.entries.every(isFeynmanHistoryEntry)) return null;
-  return candidate.entries;
+
+  const entries = candidate.entries
+    .map((entry) => (isFeynmanHistoryEntry(entry) ? entry : null))
+    .filter((entry): entry is FeynmanHistoryEntry => entry !== null);
+
+  return {
+    entries,
+    skipped: candidate.entries.length - entries.length,
+  };
 }
 
 export function FeynmanPage() {
@@ -346,21 +360,27 @@ export function FeynmanPage() {
 
   const importFeynmanHistory = async (file: File) => {
     try {
-      const imported = parseFeynmanHistoryExport(
+      const parsed = parseFeynmanHistoryExportDetailed(
         JSON.parse(await file.text()) as unknown,
       );
-      if (!imported) {
+      if (!parsed) {
         toast({ tone: 'error', message: 'Invalid Feynman history file.' });
         return;
       }
-      const merged = [...history, ...imported]
+      const merged = [...history, ...parsed.entries]
         .filter(
           (entry, index, all) => all.findIndex((item) => item.id === entry.id) === index,
         )
         .slice(0, 8);
       setHistory(merged);
       writeHistory(merged);
-      toast({ message: `Imported ${imported.length} Feynman note(s).` });
+      const skippedText =
+        parsed.skipped === 0
+          ? ''
+          : ` · skipped ${parsed.skipped} invalid ${parsed.skipped === 1 ? 'entry' : 'entries'}`;
+      toast({
+        message: `Imported ${parsed.entries.length} Feynman note(s).${skippedText}`,
+      });
     } catch {
       toast({ tone: 'error', message: 'Could not read Feynman history file.' });
     } finally {
