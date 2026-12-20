@@ -134,6 +134,7 @@ flowchart LR
 - **Current & longest study streak**
 - **Activity calendar heatmap** (GitHub-style)
 - **7-day review forecast** of upcoming due cards
+- **Local practice summary:** saved Cram sessions and Feynman notes are summarized on this page, including Cram blocks/rated/skipped/accuracy and the average Feynman score.
 
 ### 6. Group Study & Quiz Battles
 - Create a group, share an 8-character invite code, and join from the Groups page; ownership transfers automatically if the host leaves.

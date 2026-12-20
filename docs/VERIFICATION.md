@@ -150,6 +150,7 @@ With the API and web running (and a real database for full coverage):
 64. Open the command palette with Ctrl+K, search `Cram`, select **Open Cram Mode (exam prep)**, and confirm the app navigates to `/cram`.
 65. Seed two Feynman notes, use **Export notes**, clear localStorage, reload, then use **Import notes** with the exported file. Verify the count returns to `2 saved` and the success toast appears.
 66. Import a Feynman export containing one valid pair plus one malformed entry. Verify two notes restore and the toast reports `skipped 1 invalid entry`.
+67. Seed one Cram session with two blocks (3 ratings, 1 skipped) and two Feynman notes, then open **Stats**. Verify the **Cram & Feynman activity** section shows `1` Cram session / `2` blocks, `3` rated / `1 skipped · 67% Good/Easy`, `2` Feynman notes / `Average score 85%`, and `3` total practice.
 
 ## Headless end-to-end result
 
@@ -184,6 +185,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Command palette Cram action:** Ctrl+K opened the palette, searching `Cram` showed **Open Cram Mode (exam prep)**, and selecting it navigated to `/cram`.
 - **Feynman notes export/import:** **Export notes** produced a payload with `entries.length === 2`; after clearing localStorage and reloading, **Import notes** restored both notes and showed `Imported 2 Feynman note(s).`
 - **Feynman import skip report:** importing an export with two valid notes and one malformed entry restored both notes and showed `Imported 2 Feynman note(s). · skipped 1 invalid entry`.
+- **Stats local practice summary:** with one Cram session (2 blocks, 3 ratings, 1 skipped) and two Feynman notes, the **Cram & Feynman activity** section showed `1` Cram session / `2` blocks, `3` rated / `1 skipped · 67% Good/Easy`, `2` Feynman notes / `Average score 85%`, and `3` total practice.
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.

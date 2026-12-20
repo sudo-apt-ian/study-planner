@@ -5,12 +5,14 @@ import {
   CalendarDays,
   Clock,
   Flame,
+  GraduationCap,
   Layers,
   type LucideIcon,
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { gsap, MOTION_CONDITIONS, useGSAP } from '@/lib/gsap';
+import { loadCramSessionHistory, type CramSessionHistoryEntry } from '../cram/cramPlanStorage';
 import { useStatsOverview } from './statsApi';
 import {
   AccuracyChart,
@@ -30,6 +32,71 @@ function formatMinutes(minutes: number): string {
   const rest = minutes % 60;
 
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+}
+
+const FEYMAN_HISTORY_STORAGE_KEY = 'lirip.feynman.history';
+
+interface LocalPracticeTotals {
+  cramSessions: number;
+  cramBlocks: number;
+  cramRated: number;
+  cramSkipped: number;
+  cramGoodEasy: number;
+  feynmanNotes: number;
+  feynmanAverage: number;
+}
+
+function readLocalPractice(): LocalPracticeTotals {
+  let cramSessions: CramSessionHistoryEntry[] = [];
+  try {
+    cramSessions = loadCramSessionHistory();
+  } catch {
+    cramSessions = [];
+  }
+
+  let feynmanEntries: unknown[] = [];
+  try {
+    const raw = window.localStorage.getItem(FEYMAN_HISTORY_STORAGE_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) feynmanEntries = parsed;
+    }
+  } catch {
+    feynmanEntries = [];
+  }
+
+  const cramBlocks = cramSessions.reduce(
+    (total, session) => total + session.blocks.length,
+    0,
+  );
+  const cramRatings = cramSessions.flatMap((session) =>
+    session.blocks.flatMap((block) => Object.values(block.ratings)),
+  );
+  const cramSkipped = cramSessions.reduce(
+    (total, session) => total + session.blocks.reduce((sum, block) => sum + block.skipped.length, 0),
+    0,
+  );
+  const cramGoodEasy = cramRatings.filter((rating) => rating >= 3).length;
+
+  const feynmanScores = feynmanEntries
+    .filter(
+      (entry): entry is { score: number } =>
+        typeof entry === 'object' && entry !== null && typeof (entry as { score?: unknown }).score === 'number',
+    )
+    .map((entry) => entry.score);
+
+  return {
+    cramSessions: cramSessions.length,
+    cramBlocks,
+    cramRated: cramRatings.length,
+    cramSkipped,
+    cramGoodEasy,
+    feynmanNotes: feynmanScores.length,
+    feynmanAverage:
+      feynmanScores.length > 0
+        ? Math.round(feynmanScores.reduce((sum, score) => sum + score, 0) / feynmanScores.length)
+        : 0,
+  };
 }
 
 function AnimatedCounter({
@@ -235,10 +302,16 @@ export function StatsPage() {
   const hasAnimatedRef = useRef(false);
 
   const stats = statsQuery.data;
+  const hasCards = Boolean(stats && stats.totals.cards.total > 0);
+  const localPractice = readLocalPractice();
+  const localPracticeTotal = localPractice.cramSessions + localPractice.feynmanNotes;
+  const cramAccuracy =
+    localPractice.cramRated > 0
+      ? Math.round((localPractice.cramGoodEasy / localPractice.cramRated) * 100)
+      : 0;
   const hasAnyActivity = Boolean(
     stats && (stats.totals.reviews.total > 0 || stats.totals.focus.minutes > 0),
-  );
-  const hasCards = Boolean(stats && stats.totals.cards.total > 0);
+  ) || localPracticeTotal > 0;
   const showDashboard = Boolean(stats && (hasAnyActivity || hasCards));
 
   useGSAP(
@@ -367,6 +440,54 @@ export function StatsPage() {
               to="/review"
             />
           </section>
+
+          {(localPractice.cramSessions > 0 || localPractice.feynmanNotes > 0) && (
+            <section
+              aria-label="Cram and Feynman activity"
+              className="stat-panel rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold text-[var(--color-ink)]">
+                    Cram &amp; Feynman activity
+                  </h2>
+                  <p className="text-xs text-[var(--color-ink-muted)]">
+                    Saved locally on this device
+                  </p>
+                </div>
+                <GraduationCap
+                  className="hidden h-5 w-5 text-[var(--color-ink-muted)] sm:block"
+                  aria-hidden="true"
+                />
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <SummaryCard
+                  icon={BookOpen}
+                  label="Cram sessions"
+                  value={formatNumber(localPractice.cramSessions)}
+                  detail={`${formatNumber(localPractice.cramBlocks)} blocks`}
+                />
+                <SummaryCard
+                  icon={Layers}
+                  label="Cram rated"
+                  value={formatNumber(localPractice.cramRated)}
+                  detail={`${formatNumber(localPractice.cramSkipped)} skipped · ${cramAccuracy}% Good/Easy`}
+                />
+                <SummaryCard
+                  icon={GraduationCap}
+                  label="Feynman notes"
+                  value={formatNumber(localPractice.feynmanNotes)}
+                  detail={`Average score ${localPractice.feynmanAverage}%`}
+                />
+                <SummaryCard
+                  icon={Clock}
+                  label="Total practice"
+                  value={formatNumber(localPracticeTotal)}
+                  detail={`${localPractice.cramSessions} Cram sessions · ${localPractice.feynmanNotes} notes`}
+                />
+              </div>
+            </section>
+          )}
 
           <section aria-label="Review charts" className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <div className="stat-panel rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
