@@ -11,6 +11,7 @@ import {
   Play,
   Search,
   Sun,
+  Timer,
   Users,
   VolumeX,
 } from 'lucide-react';
@@ -73,6 +74,13 @@ export function CommandPalette({ open, onClose, onOpenShortcuts }: CommandPalett
         section: 'Navigate',
         icon: GraduationCap,
         run: () => navigate('/feynman'),
+      },
+      {
+        id: 'nav-cram',
+        label: 'Open Cram Mode (exam prep)',
+        section: 'Navigate',
+        icon: Timer,
+        run: () => navigate('/cram'),
       },
       {
         id: 'nav-pomodoro',

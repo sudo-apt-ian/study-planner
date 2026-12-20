@@ -147,6 +147,7 @@ With the API and web running (and a real database for full coverage):
 61. Import a JSON bundle containing one valid entry and one invalid entry. Confirm the notice reports `Imported ... · skipped 1 invalid entry` and only the valid entry appears.
 62. Export a recent plan with **Export**, clear Recent plans, reload, then use **Import plan** with that file. Confirm the notice and the plan reappear in Recent plans.
 63. Seed two Feynman recent notes, use **Clear history** → **Confirm**, and verify the count resets to `0 saved` and the empty-state message appears.
+64. Open the command palette with Ctrl+K, search `Cram`, select **Open Cram Mode (exam prep)**, and confirm the app navigates to `/cram`.
 
 ## Headless end-to-end result
 
@@ -178,6 +179,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Cram import skip report:** importing a bundle with one valid plan and one broken entry showed `Imported 1 plan(s) and 0 session(s). · skipped 1 invalid entry`, and only the valid plan appeared.
 - **Cram single-plan export/import:** **Export** on a recent plan produced a JSON payload with `plan.plan.blocks.length === 3`; after clearing Recent plans and reloading, **Import plan** restored it and showed `Imported plan for 12/22/2026, 9:00:00 AM.`
 - **Feynman clear history:** with two seeded recent notes, **Clear history** → **Confirm** changed the count to `0 saved` and showed the empty-state message.
+- **Command palette Cram action:** Ctrl+K opened the palette, searching `Cram` showed **Open Cram Mode (exam prep)**, and selecting it navigated to `/cram`.
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.
