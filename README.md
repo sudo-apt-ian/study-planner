@@ -104,6 +104,7 @@ flowchart LR
 - Skip any card with **Skip card** or `S`; skipped cards are counted in the block summary.
 - The **Session summary** aggregates ratings, skips, accuracy, and weak cards across blocks, with an option to review all of them again.
 - Session results are stored in the browser and restored on reload; **Clear results** removes them.
+- **Save session** stores a past-session snapshot with block totals, accuracy, and weak-card count.
 - After a block, Again/Hard cards are listed with a **Review weak cards again** action.
 - Includes a **10-minute fallback** plan: one 10-minute block with a 5-card cap and no break.
 - Supports keyboard controls in the session: `Space` flips, and `1`–`4` rate after flipping.

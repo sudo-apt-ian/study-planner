@@ -3,6 +3,7 @@ import type { CramPlan } from '@study-planner/shared';
 import {
   parseCramHistoryEntry,
   parseCramSessionBlockResult,
+  parseCramSessionHistoryEntry,
   parseSavedCramPlan,
 } from './cramPlanStorage';
 
@@ -78,6 +79,29 @@ describe('parseSavedCramPlan', () => {
       parseCramSessionBlockResult({ ...result, ratings: { 'card-1': 5 } }),
     ).toBeNull();
     expect(parseCramSessionBlockResult({ ...result, skipped: 'card-2' })).toBeNull();
+  });
+
+  it('parses valid session history entries and rejects malformed blocks', () => {
+    const block = {
+      blockId: 'block-1',
+      blockTitle: 'Priority sprint',
+      cardIds: ['card-1'],
+      ratings: { 'card-1': 1 },
+      skipped: [],
+      completedAt: new Date().toISOString(),
+    };
+    const entry = {
+      id: 'session-1',
+      savedAt: new Date().toISOString(),
+      examAt: new Date(Date.now() + 86_400_000).toISOString(),
+      hours: 2,
+      blocks: [block],
+    };
+
+    expect(parseCramSessionHistoryEntry(entry)).toEqual(entry);
+    expect(
+      parseCramSessionHistoryEntry({ ...entry, blocks: [{ ...block, blockId: '' }] }),
+    ).toBeNull();
   });
 
   it('rejects malformed data', () => {

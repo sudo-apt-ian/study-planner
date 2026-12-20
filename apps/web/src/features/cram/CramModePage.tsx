@@ -14,16 +14,20 @@ import { RichCardText } from '@/lib/cardText';
 import { useReviewQueue, useSubmitReview } from '../reviews/reviewsApi';
 import {
   addCramHistoryEntry,
+  addCramSessionHistoryEntry,
   clearCramHistoryStorage,
   clearCramPlanStorage,
+  clearCramSessionHistoryStorage,
   clearCramSessionResultsStorage,
   loadCramHistory,
+  loadCramSessionHistory,
   loadCramSessionResults,
   loadSavedCramPlan,
   saveCramPlan,
   saveCramSessionResults,
   type CramHistoryEntry,
   type CramSessionBlockResult,
+  type CramSessionHistoryEntry,
 } from './cramPlanStorage';
 
 type CramBlockSummary = CramSessionBlockResult;
@@ -73,6 +77,8 @@ export function CramModePage() {
   const [history, setHistory] = useState<CramHistoryEntry[]>(loadCramHistory);
   const [loadedNotice, setLoadedNotice] = useState<string | null>(null);
   const [sessionResults, setSessionResults] = useState<CramBlockSummary[]>(loadCramSessionResults);
+  const [sessionHistory, setSessionHistory] = useState<CramSessionHistoryEntry[]>(loadCramSessionHistory);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const cards = queue.data?.cards ?? [];
@@ -152,6 +158,26 @@ export function CramModePage() {
   const clearSessionResults = () => {
     setSessionResults([]);
     clearCramSessionResultsStorage();
+  };
+
+  const saveSession = () => {
+    if (sessionResults.length === 0) return;
+    const now = new Date().toISOString();
+    const entry: CramSessionHistoryEntry = {
+      id: `${now}-${Math.random().toString(36).slice(2)}`,
+      savedAt: now,
+      examAt,
+      hours,
+      blocks: sessionResults,
+    };
+    setSessionHistory(addCramSessionHistoryEntry(entry));
+    setSessionNotice('Session saved.');
+  };
+
+  const clearSessionHistory = () => {
+    clearCramSessionHistoryStorage();
+    setSessionHistory([]);
+    setSessionNotice('Session history cleared.');
   };
 
   const clearPlan = () => {
@@ -462,6 +488,15 @@ export function CramModePage() {
         </div>
       )}
 
+      {sessionNotice && (
+        <div
+          role="status"
+          className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-4 py-3 text-sm text-[var(--color-ink)]"
+        >
+          {sessionNotice}
+        </div>
+      )}
+
       {history.length > 0 && (
         <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -591,6 +626,13 @@ export function CramModePage() {
                   </button>
                   <button
                     type="button"
+                    onClick={saveSession}
+                    className="rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold"
+                  >
+                    Save session
+                  </button>
+                  <button
+                    type="button"
                     onClick={clearSessionResults}
                     className="rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold"
                   >
@@ -600,6 +642,67 @@ export function CramModePage() {
               </>
             );
           })()}
+        </section>
+      )}
+
+      {sessionHistory.length > 0 && (
+        <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-[var(--color-ink)]">Past sessions</h2>
+            <button
+              type="button"
+              onClick={clearSessionHistory}
+              className="text-xs font-semibold text-[var(--color-ink-muted)] underline cursor-pointer"
+            >
+              Clear history
+            </button>
+          </div>
+          <ul className="mt-3 divide-y divide-[var(--color-border)]">
+            {sessionHistory.map((entry) => {
+              const rated = entry.blocks.reduce(
+                (total, block) => total + Object.keys(block.ratings).length,
+                0,
+              );
+              const skipped = entry.blocks.reduce(
+                (total, block) => total + block.skipped.length,
+                0,
+              );
+              const again = entry.blocks.reduce(
+                (total, block) =>
+                  total +
+                  Object.values(block.ratings).filter((rating) => rating === 1).length,
+                0,
+              );
+              const hard = entry.blocks.reduce(
+                (total, block) =>
+                  total +
+                  Object.values(block.ratings).filter((rating) => rating === 2).length,
+                0,
+              );
+              const weakCount = entry.blocks.reduce(
+                (total, block) =>
+                  total +
+                  block.cardIds.filter((id) => (block.ratings[id] ?? 3) <= 2).length,
+                0,
+              );
+              const accuracy =
+                rated > 0 ? Math.round(((rated - again - hard) / rated) * 100) : null;
+
+              return (
+                <li key={entry.id} className="py-2">
+                  <p className="text-sm font-medium text-[var(--color-ink)]">
+                    {new Date(entry.savedAt).toLocaleString()}
+                  </p>
+                  <p className="text-xs text-[var(--color-ink-muted)]">
+                    {new Date(entry.examAt).toLocaleString()} · {entry.hours} hours ·{' '}
+                    {entry.blocks.length} block{entry.blocks.length === 1 ? '' : 's'} ·{' '}
+                    {rated} rated · {skipped} skipped · Again: {again} · Hard: {hard}
+                    {accuracy === null ? '' : ` · Accuracy: ${accuracy}%`} · {weakCount} weak
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
 

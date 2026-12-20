@@ -29,8 +29,18 @@ export interface CramSessionBlockResult {
 }
 
 export const CRAM_SESSION_STORAGE_KEY = 'study-planner:cram-session:v1';
+export const CRAM_SESSION_HISTORY_STORAGE_KEY = 'study-planner:cram-session-history:v1';
+
+export interface CramSessionHistoryEntry {
+  id: string;
+  savedAt: string;
+  examAt: string;
+  hours: number;
+  blocks: CramSessionBlockResult[];
+}
 
 const MAX_CRAM_SESSION_RESULTS = 20;
+const MAX_CRAM_SESSION_HISTORY = 10;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -277,6 +287,89 @@ export function saveCramSessionResults(
 export function clearCramSessionResultsStorage(): void {
   try {
     window.localStorage.removeItem(CRAM_SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore storage failures; clearing is best-effort.
+  }
+}
+
+export function parseCramSessionHistoryEntry(
+  value: unknown,
+): CramSessionHistoryEntry | null {
+  if (!isRecord(value)) return null;
+  if (
+    typeof value.id !== 'string' ||
+    value.id.length === 0 ||
+    typeof value.savedAt !== 'string' ||
+    Number.isNaN(Date.parse(value.savedAt)) ||
+    typeof value.examAt !== 'string' ||
+    Number.isNaN(Date.parse(value.examAt)) ||
+    typeof value.hours !== 'number' ||
+    !Number.isFinite(value.hours) ||
+    value.hours <= 0 ||
+    !Array.isArray(value.blocks)
+  ) {
+    return null;
+  }
+
+  const blocks = value.blocks
+    .map(parseCramSessionBlockResult)
+    .filter((block): block is CramSessionBlockResult => block !== null);
+  if (blocks.length !== value.blocks.length) return null;
+
+  return {
+    id: value.id,
+    savedAt: value.savedAt,
+    examAt: value.examAt,
+    hours: value.hours,
+    blocks,
+  };
+}
+
+export function loadCramSessionHistory(): CramSessionHistoryEntry[] {
+  if (typeof window === 'undefined') return [];
+
+  try {
+    const raw = window.localStorage.getItem(CRAM_SESSION_HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+
+    const entries = parsed
+      .map(parseCramSessionHistoryEntry)
+      .filter((entry): entry is CramSessionHistoryEntry => entry !== null);
+    const byId = new Map<string, CramSessionHistoryEntry>();
+    for (const entry of entries) byId.set(entry.id, entry);
+    return [...byId.values()].slice(-MAX_CRAM_SESSION_HISTORY);
+  } catch {
+    return [];
+  }
+}
+
+export function addCramSessionHistoryEntry(
+  entry: CramSessionHistoryEntry,
+): CramSessionHistoryEntry[] {
+  const next = [entry, ...loadCramSessionHistory().filter((item) => item.id !== entry.id)];
+  const unique = next.filter(
+    (item, index) =>
+      next.findIndex((candidate) => candidate.savedAt === item.savedAt) === index,
+  );
+  const trimmed = unique.slice(0, MAX_CRAM_SESSION_HISTORY);
+
+  try {
+    window.localStorage.setItem(
+      CRAM_SESSION_HISTORY_STORAGE_KEY,
+      JSON.stringify(trimmed),
+    );
+  } catch {
+    // History is best-effort; the current session still works.
+  }
+
+  return trimmed;
+}
+
+export function clearCramSessionHistoryStorage(): void {
+  try {
+    window.localStorage.removeItem(CRAM_SESSION_HISTORY_STORAGE_KEY);
   } catch {
     // Ignore storage failures; clearing is best-effort.
   }
