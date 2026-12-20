@@ -1006,7 +1006,8 @@ export function CramModePage() {
                   {blockBreakdown.map((detail) => (
                     <li key={detail.result.blockId}>
                       Block {detail.index + 1}: {detail.result.blockTitle} ·{' '}
-                      {detail.blockRated} rated · {detail.blockSkipped} skipped · Again:{' '}
+                      {detail.result.cardIds.length} cards · {detail.blockRated} rated ·{' '}
+                      {detail.blockSkipped} skipped · Again:{' '}
                       {detail.blockAgain} · Hard: {detail.blockHard}
                       {detail.blockAccuracy === null
                         ? ''
@@ -1198,7 +1199,8 @@ export function CramModePage() {
                       {blockDetails.map((detail) => (
                         <li key={detail.block.blockId}>
                           Block {detail.index + 1}: {detail.block.blockTitle} ·{' '}
-                          {detail.blockRated} rated · {detail.blockSkipped} skipped · Again:{' '}
+                          {detail.block.cardIds.length} cards · {detail.blockRated} rated ·{' '}
+                          {detail.blockSkipped} skipped · Again:{' '}
                           {detail.blockAgain} · Hard: {detail.blockHard}
                           {detail.blockAccuracy === null
                             ? ''
