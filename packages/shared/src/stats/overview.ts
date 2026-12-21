@@ -16,6 +16,17 @@ function startOfUtcDay(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
+/** Returns every UTC calendar day in a Gregorian year as YYYY-MM-DD strings. */
+export function buildYearDays(year: number): string[] {
+  if (!Number.isInteger(year) || year < 1970 || year > 2100) return [];
+
+  const start = new Date(Date.UTC(year, 0, 1));
+  const end = new Date(Date.UTC(year + 1, 0, 1));
+  const days = Math.round((end.getTime() - start.getTime()) / 86_400_000);
+
+  return Array.from({ length: days }, (_, index) => toUtcDateString(addUtcDays(start, index)));
+}
+
 /** Returns the last `days` calendar days (including today) as UTC YYYY-MM-DD strings. */
 export function buildLastDays(days: number, today: Date = new Date()): string[] {
   if (days <= 0) return [];

@@ -14,12 +14,13 @@ Latest result: **all pass**.
 
 - `typecheck`: shared, API, and web TypeScript projects exit 0.
 - `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
-- `test`: **109 tests**
+- `test`: **113 tests**
   - 7 Cram planner tests (`packages/shared/src/cram/cram.test.ts`): priority ordering, time limits, mixed check, empty queues, the ten-minute fallback, tag filtering, and exam-time math
   - 6 Cram storage tests (`apps/web/src/features/cram/cramPlanStorage.test.ts`): valid plan parsing, tag/legacy handling, history parsing, session-result parsing, session-history parsing, and malformed-data rejection
   - 6 contribution-grid helper tests (`apps/web/src/features/stats/contributionGraph.test.ts`): level thresholds, 53-week placement, mid-month first labels, empty data, and active-day counts
+  - 4 year-day helper tests (`packages/shared/src/stats/overview.test.ts`): normal/leap-year lengths, century leap rules, and invalid/out-of-range years
   - 15 SM-2 scheduler edge-case tests (`packages/shared/src/sm2/index.test.ts`)
-  - 13 stats helper tests (`packages/shared/src/stats/overview.test.ts`): date ranges, streaks, accuracy, and zero-fill behavior
+  - 17 stats helper tests (`packages/shared/src/stats/overview.test.ts`): date ranges, year lengths, streaks, accuracy, and zero-fill behavior
   - 3 quiz scoring tests (`packages/shared/src/quiz/scoring.test.ts`): wrong answers, speed bonuses, and the 50-point floor
   - 5 create-quiz schema/settings tests (`packages/shared/src/schemas/groups.test.ts`): custom-only input, duplicate options, deck+custom rejection, settings defaults/clamping, and settings with custom quizzes
   - 2 quiz results aggregation tests (`packages/shared/src/quiz/results.test.ts`): question/player aggregation and unanswered questions
@@ -36,6 +37,7 @@ Run the built API and exercise it with a signed test token (no real database con
 - `POST /api/reviews` with a non-UUID `cardId` → `400 VALIDATION_ERROR`
 - `GET /api/reviews/queue?deckId=not-a-uuid` → `400 INVALID_DECK_ID`
 - `GET /api/stats/overview` without a session → `401 UNAUTHORIZED`
+- `GET /api/stats/contributions?year=2026` without a session → `401 UNAUTHORIZED`
 - `GET /api/groups` without a session → `401 UNAUTHORIZED`
 - `POST /api/groups/:groupId/quizzes/:quizId/review/add-missed` without a
   session → `401 UNAUTHORIZED` (verified against the built API on `:4010`)
@@ -61,7 +63,7 @@ real `DATABASE_URL` and migrations `003_groups_quizzes.sql` through
 
 ## UI verification
 
-The dashboard was rendered in headless Chrome against a mocked `/api/stats/overview` response with 14 daily points, 365 heatmap days, a 7-day forecast, and populated totals. The rendered DOM included:
+The dashboard was rendered in headless Chrome with 14 daily points, 365 heatmap days, a 7-day forecast, and populated totals. The rendered DOM included:
 
 - Both chart SVGs plus icon SVGs (12 `<svg>` elements total)
 - 365 interactive contribution buttons plus 6 empty placeholders (53 weeks × 7 days)
@@ -70,9 +72,9 @@ The dashboard was rendered in headless Chrome against a mocked `/api/stats/overv
 - Month labels (`Jan`–`Dec`), weekday labels (`Mon`/`Wed`/`Fri`), and an active-day count
 - Clicking an active day updates the detail line with reviews and focused minutes; the **Learn how we count contributions** toggle reveals the counting rule
 
-### Contribution graph local check
+### Contribution graph year-selector local check
 
-The Stats page was rendered against the local API with 19 seeded focus sessions and 2 reviews. The contribution graph showed 365 interactive day buttons plus 6 empty placeholders, 19 active days, `Jan`–`Dec` month labels, `Mon`/`Wed`/`Fri` weekday labels, and a selected-day detail of `Dec 1, 2026: 0 reviews · 20m focused`. The help toggle revealed the contribution definition. The 19 seeded sessions were removed afterward; the local DB was left with its pre-existing 2 reviews and 0 study sessions.
+The Stats page was rendered against the local API with 9 focus sessions in 2025 and 10 in 2026, plus 2 reviews. `GET /api/stats/contributions?year=YYYY` returned 365-day heatmaps for 2025 and 2026 with `availableYears: [2026, 2025]`. The UI showed both year buttons; 2026 showed **11 active days** and 365 contribution buttons; selecting 2025 showed **9 active days**; selecting 2026 returned to 11. An active-day click showed `Dec 1, 2026: 0 reviews · 15m focused`. The help toggle revealed the contribution definition. The seeded sessions were removed afterward; the local DB was left with its pre-existing 2 reviews and 0 study sessions.
 
 ### Accessibility fixes included in this pass
 
@@ -100,7 +102,7 @@ With the API and web running (and a real database for full coverage):
 5. Start/pause/reset the Pomodoro timer; confirm the countdown changes while running and stays stable while paused.
 6. Open Pomodoro settings, change values, save, and confirm the timer resets to the new focus duration.
 7. Complete a focus/break session and confirm it is logged (Today card and stats focus time).
-8. Open Stats and confirm the forecast and contribution graph reflect recent activity, including active-day count and per-day details.
+8. Open Stats and confirm the forecast and contribution graph reflect recent activity, including the year selector, active-day count, and per-day details.
 9. Create a group, copy its invite code, join from a second browser/account, create a quiz from a deck with at least 5 cards. Enable a 30-second timer, shuffle questions/options, and hide the leaderboard, then start/answer from both accounts. Confirm the countdown, server-rejected late answers (or host advance), shuffled options, hidden leaderboard during play, and reveal/leaderboard after finish. Repeat with defaults and confirm scoring, reveal, and host advance.
 10. Create a lobby quiz. Have both accounts mark ready; confirm the host sees “Waiting for 1 ready” until both are ready and Start is disabled, then both click ready, Start enables, and starting succeeds. Cancel readiness and confirm the host waits again. Check lobby member chips show online/last-seen and ready status; after 90s absence the label should move to last seen. Confirm active quizzes still poll every 2 seconds and finished quizzes stop polling.
 11. After finishing, confirm the review shows the wrong question with the correct answer and both players’ choices; add missed cards and confirm a “Quiz Misses” deck is created and `/review` contains the card; add missed again and confirm 0 added/no duplicate. Then leave the group and confirm membership/ownership behavior (or test host leave with an active quiz and confirm the host transfers).

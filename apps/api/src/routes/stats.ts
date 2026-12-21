@@ -1,6 +1,7 @@
 import {
   buildLastDays,
   buildNextDays,
+  buildYearDays,
   calculateAccuracy,
   calculateStreaks,
   fillDailyActivity,
@@ -48,12 +49,92 @@ interface StreakDayRow {
   day: string;
 }
 
+interface ContributionYearRow {
+  year: number;
+}
+
+interface ContributionHeatmapRow {
+  day: string;
+  reviews: number;
+  focus_minutes: number;
+}
+
 const startOfDay = (dateString: string): Date => new Date(`${dateString}T00:00:00.000Z`);
 const endOfDay = (dateString: string): Date =>
   new Date(`${dateString}T23:59:59.999Z`);
 
 export const statsRouter = Router();
 statsRouter.use(requireAuth);
+
+statsRouter.get('/contributions', async (req, res) => {
+  const userId = req.user!.id;
+  const currentYear = new Date().getUTCFullYear();
+  const requestedYear = Number(req.query.year);
+  const year =
+    Number.isInteger(requestedYear) && requestedYear >= 1970 && requestedYear <= 2100
+      ? requestedYear
+      : currentYear;
+
+  const [yearRows] = await Promise.all([
+    query<ContributionYearRow>(
+      `SELECT DISTINCT year FROM (
+         SELECT EXTRACT(YEAR FROM reviewed_at AT TIME ZONE 'UTC')::int AS year
+         FROM reviews
+         WHERE user_id = $1
+         UNION
+         SELECT EXTRACT(YEAR FROM started_at AT TIME ZONE 'UTC')::int AS year
+         FROM study_sessions
+         WHERE user_id = $1 AND mode = 'focus'
+       ) years
+       ORDER BY year DESC`,
+      [userId],
+    ),
+  ]);
+
+  const availableYears = Array.from(
+    new Set([...yearRows.rows.map((row) => Number(row.year)), currentYear]),
+  ).sort((left, right) => right - left);
+
+  const start = new Date(Date.UTC(year, 0, 1));
+  const end = new Date(Date.UTC(year + 1, 0, 1));
+
+  const [reviewRows, focusRows] = await Promise.all([
+    query<ContributionHeatmapRow>(
+      `SELECT TO_CHAR(reviewed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+              COUNT(*)::int AS reviews
+       FROM reviews
+       WHERE user_id = $1
+         AND reviewed_at >= $2
+         AND reviewed_at < $3
+       GROUP BY day`,
+      [userId, start, end],
+    ),
+    query<ContributionHeatmapRow>(
+      `SELECT TO_CHAR(started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+              COALESCE((SUM(duration_seconds) FILTER (WHERE mode = 'focus') / 60), 0)::int AS focus_minutes
+       FROM study_sessions
+       WHERE user_id = $1
+         AND started_at >= $2
+         AND started_at < $3
+         AND mode = 'focus'
+       GROUP BY day`,
+      [userId, start, end],
+    ),
+  ]);
+
+  const reviewsByDay = new Map(
+    reviewRows.rows.map((row) => [row.day, Number(row.reviews ?? 0)]),
+  );
+  const focusByDay = new Map(
+    focusRows.rows.map((row) => [row.day, Number(row.focus_minutes ?? 0)]),
+  );
+
+  res.json({
+    year,
+    availableYears,
+    heatmap: fillHeatmap(buildYearDays(year), reviewsByDay, focusByDay),
+  });
+});
 
 statsRouter.get('/overview', async (_req, res) => {
   const userId = _req.user!.id;

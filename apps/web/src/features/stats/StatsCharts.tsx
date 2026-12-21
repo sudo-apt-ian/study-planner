@@ -339,6 +339,40 @@ export function AccuracyChart({
   );
 }
 
+export function ContributionYearSelector({
+  years,
+  year,
+  onChange,
+}: {
+  years: number[];
+  year: number;
+  onChange: (year: number) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Contribution graph year"
+      className="flex max-w-full gap-1 overflow-x-auto"
+    >
+      {years.map((option) => (
+        <button
+          key={option}
+          type="button"
+          onClick={() => onChange(option)}
+          aria-pressed={option === year}
+          className={`shrink-0 rounded-md px-2 py-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
+            option === year
+              ? 'bg-[var(--color-accent)] text-[var(--color-surface)]'
+              : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)]'
+          }`}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
   const [selectedDay, setSelectedDay] = useState<HeatmapDay | null>(null);
   const [showHelp, setShowHelp] = useState(false);

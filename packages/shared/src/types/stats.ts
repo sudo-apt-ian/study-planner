@@ -16,6 +16,12 @@ export interface HeatmapDay {
   focusMinutes: number;
 }
 
+export interface ContributionYearData {
+  year: number;
+  availableYears: number[];
+  heatmap: HeatmapDay[];
+}
+
 export interface StatsOverview {
   generatedAt: string;
   totals: {

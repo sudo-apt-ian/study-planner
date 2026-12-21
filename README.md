@@ -68,7 +68,7 @@ flowchart LR
 | **C. Auth UI, Deck/Card CRUD & CSV** | Sign-in/register flow, `AuthProvider`, Deck grid (`new / learning / due` counts), Card CRUD, search & tag filters, RFC 4180 CSV parser/exporter with unit tests | Done |
 | **D.** Spaced Repetition (SM-2) & Review Screen | Pure SM-2 scheduler in `packages/shared` with comprehensive edge-case unit tests, `GET /api/reviews/queue` & transactional `POST /api/reviews`, 3D card flip animation, keyboard shortcuts (`Space`, `1–4`) | Done |
 | **E. Pomodoro Focus Timer** | Configurable Focus / Short Break / Long Break (4 rounds), deck linking, timestamp-based drift-free countdown (accurate in background tabs), Web Audio / Browser Notification alert, session persistence via `POST /api/sessions` | Done |
-| **F.** Progress Stats Dashboard | `GET /api/stats/overview` SQL aggregations, daily reviews bar chart, accuracy trend (% Good/Easy vs Again), Pomodoro focus time, current & longest study streaks, GitHub-style contribution graph with month/weekday labels, 7-day due forecast | Done |
+| **F.** Progress Stats Dashboard | `GET /api/stats/overview` SQL aggregations, daily reviews bar chart, accuracy trend (% Good/Easy vs Again), Pomodoro focus time, current & longest study streaks, year-selectable GitHub-style contribution graph with month/weekday labels, 7-day due forecast | Done |
 | **G.** Polish, Testing & Deployment | Accessibility fixes (modal focus trap, live regions, aria-hidden faces), verification notes, interview talking points, and a Vercel + Render/Railway + Supabase deployment guide | Done |
 | **H.** Group Study & Quiz Battles | Groups with invite codes, quiz snapshots from decks, 2-second polling rooms, correctness/speed scoring, live leaderboard, host start/advance/finish, play again, and ownership transfer on host leave | Done (build/typecheck/tests; live DB/group E2E pending) |
 
@@ -133,7 +133,7 @@ flowchart LR
 - **Accuracy over time** (% rated Good/Easy vs Again)
 - **Study time per day/week** from logged Pomodoro sessions
 - **Current & longest study streak**
-- **Contribution graph (GitHub-style)** with month/weekday labels, per-day reviews/focus detail, and an active-day count.
+- **Contribution graph (GitHub-style)** with month/weekday labels, per-day reviews/focus detail, an active-day count, and a year selector for years with activity.
 - **7-day review forecast** of upcoming due cards
 - **Local practice summary:** saved Cram sessions and Feynman notes are summarized on this page, including Cram blocks/rated/skipped/accuracy and the average Feynman score.
 
@@ -235,7 +235,7 @@ These are the operational and next-step plans, in priority order:
 ### Completed platform work
 
 - **Registration policy:** added `REGISTRATION_MODE=open|closed`, a public `/api/auth/registration-policy` endpoint, a server-side registration guard, auth-page toggle/hidden CTA, and a Google OAuth new-account guard. The default is `closed`; set `open` only when you want new email registrations.
-- **Contribution graph:** the Stats page now renders a 53-week GitHub-style graph from the last 365 days of reviews and focused Pomodoro time, with month/weekday labels, an active-day count, hover/focus/click day details, and a short explanation of how contributions are counted.
+- **Contribution graph:** the Stats page renders a 53-week GitHub-style graph from a selected year's 365/366 days of reviews and focused Pomodoro time. It includes month/weekday labels, an active-day count, hover/focus/click day details, a short explanation of how contributions are counted, and a year selector populated from the user's review/session history plus the current year.
 - **Admin accounts and roles:** added `users.role`, database-backed role checks, admin-only APIs, a protected `/admin` page, role promotion/demotion with last-admin protection, and an `npm run admin:create` bootstrap script. Admins can delete non-admin accounts from `/admin`; self-delete and last-admin deletion are blocked. The account `iancabral977@gmail.com` exists as admin. All non-admin accounts were deleted in a one-off cleanup, leaving only the admin account.
 
 ### Remaining platform work
@@ -369,10 +369,13 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `POST` | `/api/notifications/read-all` | Mark all notifications read |
 | `POST` | `/api/notifications/:id/read` | Mark one notification read |
 | `GET` | `/api/stats/overview` | Aggregated analytics, streaks, heatmap & forecast |
+| `GET` | `/api/stats/contributions?year=YYYY` | Year-specific contribution graph, available years, and a 365/366-day heatmap |
 
 `GET /api/reviews/queue` returns up to 200 due cards, soonest due first, plus `dueCount` — the total matching the optional `deckId` filter before the page limit. `POST /api/reviews` runs in one transaction: it locks the card row, applies the SM-2 update, and appends the `reviews` audit row together, so a failure leaves neither a partial card update nor a partial log.
 
 `GET /api/stats/overview` returns totals (cards due/new/learning, review accuracy and rating counts, focus minutes), current/longest streaks, a 14-day daily series, a 365-day heatmap, and a 7-day due forecast. Dates are UTC calendar days; a streak counts days with at least one focus session and stays alive if today has not happened yet.
+
+`GET /api/stats/contributions?year=YYYY` returns one UTC year's heatmap (365 days, or 366 in a leap year), the available years for the user, and the requested year. If `year` is omitted or invalid, the current UTC year is used. The available-years list includes every year with reviews or focus sessions plus the current year.
 
 Group quizzes generate a snapshot of questions and shuffled options when the host creates the lobby, so later deck edits do not change an in-flight quiz. Scoring lives in `calculateQuizPoints`: a correct answer starts at 100 and loses 1 point per second, with a 50-point floor; wrong answers score 0. The API hides the correct option/answer until every group member has answered, then reveals it and the per-person results. Clients poll the state endpoint every 2 seconds while a quiz is active; the host controls `next`/`finish`. All group routes require membership, and only the quiz host can start, advance, or finish.
 

@@ -13,11 +13,12 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { gsap, MOTION_CONDITIONS, useGSAP } from '@/lib/gsap';
 import { loadCramSessionHistory, type CramSessionHistoryEntry } from '../cram/cramPlanStorage';
-import { useStatsOverview } from './statsApi';
+import { useContributions, useStatsOverview } from './statsApi';
 import { countContributionDays } from './contributionGraph';
 import {
   AccuracyChart,
   ActivityHeatmap,
+  ContributionYearSelector,
   ReviewsBarChart,
   formatDateLabel,
 } from './StatsCharts';
@@ -303,7 +304,12 @@ export function StatsPage() {
   const hasAnimatedRef = useRef(false);
 
   const stats = statsQuery.data;
-  const contributionDays = stats ? countContributionDays(stats.heatmap) : 0;
+  const currentYear = new Date().getUTCFullYear();
+  const [contributionYear, setContributionYear] = useState(currentYear);
+  const contributionQuery = useContributions(contributionYear);
+  const contribution = contributionQuery.data;
+  const contributionDays = contribution ? countContributionDays(contribution.heatmap) : 0;
+  const availableYears = contribution?.availableYears ?? [currentYear];
   const hasCards = Boolean(stats && stats.totals.cards.total > 0);
   const localPractice = readLocalPractice();
   const localPracticeTotal = localPractice.cramSessions + localPractice.feynmanNotes;
@@ -539,21 +545,42 @@ export function StatsPage() {
                   Contribution graph
                 </h2>
                 <p className="text-xs text-[var(--color-ink-muted)]">
-                  Last 365 days · reviews and focused time
+                  {contributionYear} · reviews and focused time
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="rounded-full bg-[var(--color-accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--color-accent)]">
-                  {contributionDays} active day{contributionDays === 1 ? '' : 's'}
-                </span>
-                <CalendarDays
-                  className="hidden h-5 w-5 text-[var(--color-ink-muted)] sm:block"
-                  aria-hidden="true"
+              <div className="flex flex-col items-start gap-2 sm:items-end">
+                <ContributionYearSelector
+                  years={availableYears}
+                  year={contributionYear}
+                  onChange={setContributionYear}
                 />
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-[var(--color-accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--color-accent)]">
+                    {contributionDays} active day{contributionDays === 1 ? '' : 's'}
+                  </span>
+                  <CalendarDays
+                    className="hidden h-5 w-5 text-[var(--color-ink-muted)] sm:block"
+                    aria-hidden="true"
+                  />
+                </div>
               </div>
             </div>
             <div className="mt-3">
-              <ActivityHeatmap data={stats.heatmap} />
+              {contributionQuery.isLoading ? (
+                <p className="py-10 text-center text-sm text-[var(--color-ink-muted)]">
+                  Loading contribution graph…
+                </p>
+              ) : contributionQuery.isError ? (
+                <p className="py-10 text-center text-sm text-[var(--color-ink-muted)]">
+                  Unable to load the contribution graph.
+                </p>
+              ) : contribution ? (
+                <ActivityHeatmap data={contribution.heatmap} />
+              ) : (
+                <p className="py-10 text-center text-sm text-[var(--color-ink-muted)]">
+                  Loading contribution graph…
+                </p>
+              )}
             </div>
           </section>
 

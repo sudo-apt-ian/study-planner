@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildLastDays,
   buildNextDays,
+  buildYearDays,
   calculateAccuracy,
   calculateStreaks,
   fillDailyActivity,
@@ -29,6 +30,33 @@ describe('buildLastDays / buildNextDays', () => {
   it('returns an empty list for a non-positive count', () => {
     expect(buildLastDays(0, TODAY)).toEqual([]);
     expect(buildNextDays(-1, TODAY)).toEqual([]);
+  });
+});
+
+describe('buildYearDays', () => {
+  it('builds 365 days for a normal year', () => {
+    const days = buildYearDays(2025);
+    expect(days).toHaveLength(365);
+    expect(days[0]).toBe('2025-01-01');
+    expect(days.at(-1)).toBe('2025-12-31');
+  });
+
+  it('builds 366 days for a leap year and includes February 29', () => {
+    const days = buildYearDays(2024);
+    expect(days).toHaveLength(366);
+    expect(days).toContain('2024-02-29');
+    expect(days.at(-1)).toBe('2024-12-31');
+  });
+
+  it('treats century years without a leap day correctly', () => {
+    expect(buildYearDays(2100)).toHaveLength(365);
+    expect(buildYearDays(2000)).toHaveLength(366);
+  });
+
+  it('returns an empty list for invalid or unsupported years', () => {
+    expect(buildYearDays(1969)).toEqual([]);
+    expect(buildYearDays(2101)).toEqual([]);
+    expect(buildYearDays(2025.5)).toEqual([]);
   });
 });
 
