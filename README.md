@@ -68,7 +68,7 @@ flowchart LR
 | **C. Auth UI, Deck/Card CRUD & CSV** | Sign-in/register flow, `AuthProvider`, Deck grid (`new / learning / due` counts), Card CRUD, search & tag filters, RFC 4180 CSV parser/exporter with unit tests | Done |
 | **D.** Spaced Repetition (SM-2) & Review Screen | Pure SM-2 scheduler in `packages/shared` with comprehensive edge-case unit tests, `GET /api/reviews/queue` & transactional `POST /api/reviews`, 3D card flip animation, keyboard shortcuts (`Space`, `1–4`) | Done |
 | **E. Pomodoro Focus Timer** | Configurable Focus / Short Break / Long Break (4 rounds), deck linking, timestamp-based drift-free countdown (accurate in background tabs), Web Audio / Browser Notification alert, session persistence via `POST /api/sessions` | Done |
-| **F.** Progress Stats Dashboard | `GET /api/stats/overview` SQL aggregations, daily reviews bar chart, accuracy trend (% Good/Easy vs Again), Pomodoro focus time, current & longest study streaks, GitHub-style calendar heatmap, 7-day due forecast | Done |
+| **F.** Progress Stats Dashboard | `GET /api/stats/overview` SQL aggregations, daily reviews bar chart, accuracy trend (% Good/Easy vs Again), Pomodoro focus time, current & longest study streaks, GitHub-style contribution graph with month/weekday labels, 7-day due forecast | Done |
 | **G.** Polish, Testing & Deployment | Accessibility fixes (modal focus trap, live regions, aria-hidden faces), verification notes, interview talking points, and a Vercel + Render/Railway + Supabase deployment guide | Done |
 | **H.** Group Study & Quiz Battles | Groups with invite codes, quiz snapshots from decks, 2-second polling rooms, correctness/speed scoring, live leaderboard, host start/advance/finish, play again, and ownership transfer on host leave | Done (build/typecheck/tests; live DB/group E2E pending) |
 
@@ -133,7 +133,7 @@ flowchart LR
 - **Accuracy over time** (% rated Good/Easy vs Again)
 - **Study time per day/week** from logged Pomodoro sessions
 - **Current & longest study streak**
-- **Activity calendar heatmap** (GitHub-style)
+- **Contribution graph (GitHub-style)** with month/weekday labels, per-day reviews/focus detail, and an active-day count.
 - **7-day review forecast** of upcoming due cards
 - **Local practice summary:** saved Cram sessions and Feynman notes are summarized on this page, including Cram blocks/rated/skipped/accuracy and the average Feynman score.
 
@@ -235,6 +235,7 @@ These are the operational and next-step plans, in priority order:
 ### Completed platform work
 
 - **Registration policy:** added `REGISTRATION_MODE=open|closed`, a public `/api/auth/registration-policy` endpoint, a server-side registration guard, auth-page toggle/hidden CTA, and a Google OAuth new-account guard. The default is `closed`; set `open` only when you want new email registrations.
+- **Contribution graph:** the Stats page now renders a 53-week GitHub-style graph from the last 365 days of reviews and focused Pomodoro time, with month/weekday labels, an active-day count, hover/focus/click day details, and a short explanation of how contributions are counted.
 - **Admin accounts and roles:** added `users.role`, database-backed role checks, admin-only APIs, a protected `/admin` page, role promotion/demotion with last-admin protection, and an `npm run admin:create` bootstrap script. Admins can delete non-admin accounts from `/admin`; self-delete and last-admin deletion are blocked. The account `iancabral977@gmail.com` exists as admin. All non-admin accounts were deleted in a one-off cleanup, leaving only the admin account.
 
 ### Remaining platform work

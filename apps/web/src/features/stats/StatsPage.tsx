@@ -14,6 +14,7 @@ import { Link } from 'react-router-dom';
 import { gsap, MOTION_CONDITIONS, useGSAP } from '@/lib/gsap';
 import { loadCramSessionHistory, type CramSessionHistoryEntry } from '../cram/cramPlanStorage';
 import { useStatsOverview } from './statsApi';
+import { countContributionDays } from './contributionGraph';
 import {
   AccuracyChart,
   ActivityHeatmap,
@@ -302,6 +303,7 @@ export function StatsPage() {
   const hasAnimatedRef = useRef(false);
 
   const stats = statsQuery.data;
+  const contributionDays = stats ? countContributionDays(stats.heatmap) : 0;
   const hasCards = Boolean(stats && stats.totals.cards.total > 0);
   const localPractice = readLocalPractice();
   const localPracticeTotal = localPractice.cramSessions + localPractice.feynmanNotes;
@@ -446,20 +448,20 @@ export function StatsPage() {
               aria-label="Cram and Feynman activity"
               className="stat-panel rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold text-[var(--color-ink)]">
-                    Cram &amp; Feynman activity
-                  </h2>
-                  <p className="text-xs text-[var(--color-ink-muted)]">
-                    Saved locally on this device
-                  </p>
-                </div>
-                <GraduationCap
-                  className="hidden h-5 w-5 text-[var(--color-ink-muted)] sm:block"
-                  aria-hidden="true"
-                />
+              <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[var(--color-ink)]">
+                  Cram &amp; Feynman activity
+                </h2>
+                <p className="text-xs text-[var(--color-ink-muted)]">
+                  Saved locally on this device
+                </p>
               </div>
+              <GraduationCap
+                className="hidden h-5 w-5 text-[var(--color-ink-muted)] sm:block"
+                aria-hidden="true"
+              />
+            </div>
               <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <SummaryCard
                   icon={BookOpen}
@@ -531,17 +533,24 @@ export function StatsPage() {
           </section>
 
           <section className="stat-panel rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-[var(--color-ink)]">Activity</h2>
+                <h2 className="text-base font-semibold text-[var(--color-ink)]">
+                  Contribution graph
+                </h2>
                 <p className="text-xs text-[var(--color-ink-muted)]">
-                  Last 365 days · reviews and focus time
+                  Last 365 days · reviews and focused time
                 </p>
               </div>
-              <CalendarDays
-                className="hidden h-5 w-5 text-[var(--color-ink-muted)] sm:block"
-                aria-hidden="true"
-              />
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-[var(--color-accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--color-accent)]">
+                  {contributionDays} active day{contributionDays === 1 ? '' : 's'}
+                </span>
+                <CalendarDays
+                  className="hidden h-5 w-5 text-[var(--color-ink-muted)] sm:block"
+                  aria-hidden="true"
+                />
+              </div>
             </div>
             <div className="mt-3">
               <ActivityHeatmap data={stats.heatmap} />

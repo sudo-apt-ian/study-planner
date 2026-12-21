@@ -1,5 +1,10 @@
 import type { DailyActivity, HeatmapDay } from '@study-planner/shared';
 import { useState } from 'react';
+import {
+  buildContributionGrid,
+  contributionLevel,
+  countContributionDays,
+} from './contributionGraph';
 
 const CHART_WIDTH = 720;
 const CHART_HEIGHT = 240;
@@ -336,6 +341,7 @@ export function AccuracyChart({
 
 export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
   const [selectedDay, setSelectedDay] = useState<HeatmapDay | null>(null);
+  const [showHelp, setShowHelp] = useState(false);
 
   if (data.length === 0) {
     return (
@@ -345,62 +351,82 @@ export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
     );
   }
 
-  const startDow = new Date(`${data[0]!.date}T00:00:00.000Z`).getUTCDay();
-  const weekCount = 53;
-  const weeks: Array<Array<HeatmapDay | null>> = Array.from({ length: weekCount }, () =>
-    Array.from({ length: 7 }, () => null),
-  );
-
-  data.forEach((day, index) => {
-    const offset = index + startDow;
-    const week = Math.floor(offset / 7);
-    const row = offset % 7;
-
-    if (week < weekCount && row < 7) {
-      weeks[week]![row] = day;
-    }
-  });
+  const grid = buildContributionGrid(data);
+  const activeDays = countContributionDays(data);
 
   return (
     <div>
       <div className="scrollbar-subtle overflow-x-auto pb-2">
-        <div
-          role="img"
-          aria-label="Activity heatmap for the last 365 days"
-          className="flex min-w-[680px] gap-[3px]"
-        >
-          {weeks.map((week, weekIndex) => (
-            <div key={weekIndex} className="flex flex-col gap-[3px]">
-              {week.map((day, rowIndex) => {
-                if (!day) {
-                  return (
-                    <span
-                      key={`empty-${weekIndex}-${rowIndex}`}
-                      className="h-[11px] w-[11px] rounded-[2px]"
-                      style={{ backgroundColor: 'var(--heat-0)' }}
-                    />
-                  );
-                }
-
-                const score = day.reviews * 2 + Math.floor(day.focusMinutes / 10);
-                const level =
-                  score === 0 ? 0 : score <= 2 ? 1 : score <= 4 ? 2 : score <= 7 ? 3 : 4;
-
+        <div className="min-w-[940px]">
+          <div
+            role="group"
+            aria-label="Contribution graph for the last 365 days"
+            className="flex"
+          >
+            <div className="w-7 shrink-0" aria-hidden="true" />
+            <div className="flex gap-[3px]">
+              {Array.from({ length: 53 }, (_, weekIndex) => {
+                const label = grid.monthLabels.find((item) => item.weekIndex === weekIndex);
                 return (
-                  <button
-                    key={day.date}
-                    type="button"
-                    onClick={() => setSelectedDay(day)}
-                    onMouseEnter={() => setSelectedDay(day)}
-                    title={`${formatDateLabel(day.date, { year: true })}: ${day.reviews} reviews, ${day.focusMinutes} min focused`}
-                    aria-label={`${formatDateLabel(day.date, { year: true })}: ${day.reviews} reviews, ${day.focusMinutes} minutes focused`}
-                    className="h-[11px] w-[11px] rounded-[2px] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-ink)]"
-                    style={{ backgroundColor: HEATMAP_LEVEL_VARS[level] ?? 'var(--heat-0)' }}
-                  />
+                  <div
+                    key={weekIndex}
+                    className="w-[14px] shrink-0 text-[10px] font-medium leading-none text-[var(--color-ink-muted)]"
+                  >
+                    {label?.label ?? ''}
+                  </div>
                 );
               })}
             </div>
-          ))}
+          </div>
+
+          <div className="flex">
+            <div className="w-7 shrink-0">
+              {Array.from({ length: 7 }, (_, row) => {
+                const label = grid.weekdayLabels.find((item) => item.row === row);
+                return (
+                  <div
+                    key={row}
+                    className="flex h-[14px] items-center text-[10px] leading-none text-[var(--color-ink-muted)]"
+                  >
+                    {label?.label ?? ''}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex gap-[3px]">
+              {grid.weeks.map((week, weekIndex) => (
+                <div key={weekIndex} className="flex flex-col gap-[3px]">
+                  {week.map((day, rowIndex) => {
+                    if (!day) {
+                      return (
+                        <span
+                          key={`empty-${weekIndex}-${rowIndex}`}
+                          className="h-[14px] w-[14px] rounded-[3px]"
+                          style={{ backgroundColor: 'var(--heat-0)' }}
+                        />
+                      );
+                    }
+
+                    const level = contributionLevel(day.reviews, day.focusMinutes);
+
+                    return (
+                      <button
+                        key={day.date}
+                        type="button"
+                        onClick={() => setSelectedDay(day)}
+                        onMouseEnter={() => setSelectedDay(day)}
+                        onFocus={() => setSelectedDay(day)}
+                        title={`${formatDateLabel(day.date, { year: true })}: ${day.reviews} reviews, ${day.focusMinutes} min focused`}
+                        aria-label={`${formatDateLabel(day.date, { year: true })}: ${day.reviews} reviews, ${day.focusMinutes} minutes focused`}
+                        className="h-[14px] w-[14px] rounded-[3px] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-ink)]"
+                        style={{ backgroundColor: HEATMAP_LEVEL_VARS[level] ?? 'var(--heat-0)' }}
+                      />
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -422,6 +448,27 @@ export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
           <span>More</span>
         </div>
       </div>
+
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
+        <button
+          type="button"
+          onClick={() => setShowHelp((value) => !value)}
+          className="font-medium text-[var(--color-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+          aria-expanded={showHelp}
+        >
+          {showHelp ? 'Hide' : 'Learn how we count contributions'}
+        </button>
+        <span className="text-[var(--color-ink-muted)]">
+          {activeDays} active day{activeDays === 1 ? '' : 's'}
+        </span>
+      </div>
+
+      {showHelp && (
+        <p className="mt-2 max-w-3xl text-xs text-[var(--color-ink-muted)]">
+          A contribution is any day with at least one review or a focused Pomodoro session. Reviews
+          and focus minutes are counted on UTC calendar days.
+        </p>
+      )}
     </div>
   );
 }
