@@ -211,5 +211,5 @@ This is a local verification with a mocked backend, not a CI browser pipeline.
 - Group/quiz end-to-end behavior has not been driven in a browser here; the manual checklist above is the verification path against a real Supabase database.
 - Group rooms poll every 2 seconds while active and every 3 seconds while in the lobby, rather than using WebSockets; a client opened while offline will catch up on the next poll, but there is no sub-second live push.
 - The end-to-end checks above are local and use a mocked API; they are not wired into a CI browser runner yet.
-- Dependency audit: production dependencies are clean (`npm audit --omit=dev`: 0 vulnerabilities) after upgrading Zod to `4.6.7`. A full `npm audit` reports 3 dev-only Vitest/Tinypool advisories (Vitest 5.1.2 would be a breaking upgrade); they do not affect production dependencies.
+- Tooling audit: upgraded Vitest to `5.1.2` across all workspaces, which removed the last three audit findings; full `npm audit` now reports **0 vulnerabilities**. Added per-workspace Vitest configs that exclude `dist` so compiled test copies are not run. With the production database, `npm test` is **101 passed / 0 failed**; without a database, the integration test skips.
 - The stats endpoint's date ranges are UTC-based; users in other timezones may see day boundaries shifted by a few hours.
