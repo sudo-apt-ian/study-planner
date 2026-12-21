@@ -144,6 +144,48 @@ flowchart LR
 - The leaderboard updates after every answer. Once everyone has answered, the correct answer and each person’s choice/points are revealed; the host advances to the next question or ends the quiz. “Play again” starts a new quiz from the same deck.
 - The room uses polling rather than WebSockets so it works on Vercel’s serverless function; this keeps the deployment stateless and simple.
 
+### 7. Feynman Technique
+- Write an explanation from memory, self-score it, and repeat through passes until it passes; recent notes are stored locally.
+- **Recent notes** supports loading a note, per-note delete, clear history with confirmation, and JSON export/import.
+- Import skips invalid entries and reports how many were skipped; export includes all recent notes.
+- The Stats page summarizes Feynman note count and average score alongside Cram activity.
+
+---
+
+## All Plans
+
+This README contains the full plan inventory. The detailed sections remain the source of truth.
+
+| Plan | Status | Detail |
+| --- | --- | --- |
+| Whole-system build milestones A–H | Done; live DB/group E2E pending | Whole-System Build Plan & Milestones |
+| Runtime QA for migrations `003`–`007` and the two-account group checklist | Next | Improvement Plan, item 1 |
+| Group quiz history & replay | Implemented; live QA pending | Group quiz history & replay |
+| Team quiz mode | Implemented; live QA pending | Idea 3 — More quiz modes, including teams |
+| Sudden-death quiz mode | Planned | Idea 3 / roadmap P3 |
+| Mixed deck + custom quizzes and shared/host question bank | Implemented | Idea 2 — Host-authored questions and question reuse |
+| SSE/WebSockets or reduced polling | Implemented (reduced polling); SSE deferred | Idea 4 — Better live feel |
+| Email/push notifications | Planned (browser notifications implemented) | Roadmap P6 |
+| More achievement/streak/challenge rules | Planned | Roadmap P7 |
+| Post-quiz review + “Study what I missed” | Implemented; live QA pending | Idea 1 |
+| Host-authored questions and question reuse | Implemented; live QA pending | Idea 2 |
+| More quiz modes, including teams | Implemented (teams); sudden death planned | Idea 3 |
+| Better live feel: ready state, presence, lighter updates | Implemented; SSE deferred | Idea 4 |
+| Social and engagement features | Implemented; more rules planned | Idea 5 |
+| Host results dashboard | Implemented; live QA pending | Idea 6 |
+| Admin accounts and roles | Planned | New platform work below |
+| Account-backed Cram history and server sync | Planned | New platform work below |
+| Offline-first review queue & background sync (PWA + IndexedDB) | Backlog | Small Improvements / Backlog |
+| Daily study goals and scheduled review reminders | Backlog | Small Improvements / Backlog |
+| Markdown/code-block flashcards | Backlog | Small Improvements / Backlog |
+| Deck sharing / public read-only deck links | Backlog | Small Improvements / Backlog |
+| Dark mode theme toggle | Backlog | Small Improvements / Backlog |
+
+### New platform work
+
+- **Admin accounts and roles:** add a user role (for example `member` / `admin`), an admin guard on privileged API routes, a minimal admin UI or seeded bootstrap account, and tests that non-admins cannot access admin actions. Do not assume an admin exists today; there is currently no role column or seeded admin.
+- **Account-backed Cram history:** move recent plans and past sessions off device-local storage into authenticated, per-user storage with a schema/API for Cram plans and session results, migration/import from the existing JSON bundle, and merge/conflict behavior. Keep local history as a fallback or offline cache until live database QA passes.
+
 ---
 
 ## Tech Stack
