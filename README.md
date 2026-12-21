@@ -181,17 +181,21 @@ This README contains the full plan inventory. The detailed sections remain the s
 | Better live feel: ready state, presence, lighter updates | Implemented; SSE deferred | Idea 4 |
 | Social and engagement features | Implemented; more rules planned | Idea 5 |
 | Host results dashboard | Implemented; live QA pending | Idea 6 |
-| Admin accounts and roles | Implemented; account created | New platform work below / Admin Accounts and Roles |
-| Account-backed Cram history and server sync | Planned | New platform work below |
+| Admin accounts and roles | Implemented; account created | Admin Accounts and Roles |
+| Admin account deletion/cleanup | Completed one-off; no UI delete action | Admin Accounts and Roles |
+| Account-backed Cram history and server sync | Planned | Remaining platform work below |
 | Offline-first review queue & background sync (PWA + IndexedDB) | Backlog | Small Improvements / Backlog |
 | Daily study goals and scheduled review reminders | Backlog | Small Improvements / Backlog |
 | Markdown/code-block flashcards | Backlog | Small Improvements / Backlog |
 | Deck sharing / public read-only deck links | Backlog | Small Improvements / Backlog |
 | Dark mode theme toggle | Backlog | Small Improvements / Backlog |
 
-### New platform work
+### Completed platform work
 
-- **Admin accounts and roles:** add a user role (for example `member` / `admin`), an admin guard on privileged API routes, a minimal admin UI or seeded bootstrap account, and tests that non-admins cannot access admin actions. Do not assume an admin exists today; there is currently no role column or seeded admin.
+- **Admin accounts and roles:** added `users.role`, database-backed role checks, admin-only APIs, a protected `/admin` page, role promotion/demotion with last-admin protection, and an `npm run admin:create` bootstrap script. The account `iancabral977@gmail.com` exists as admin. All non-admin accounts were deleted in a one-off cleanup, leaving only the admin account.
+
+### Remaining platform work
+
 - **Account-backed Cram history:** move recent plans and past sessions off device-local storage into authenticated, per-user storage with a schema/API for Cram plans and session results, migration/import from the existing JSON bundle, and merge/conflict behavior. Keep local history as a fallback or offline cache until live database QA passes.
 
 ---
