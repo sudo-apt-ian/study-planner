@@ -157,6 +157,8 @@ With the API and web running (and a real database for full coverage):
 71. Log in with the admin account, confirm the **Admin** navigation item appears, open **/admin**, and verify the account list and role selector. Change another account’s role and confirm the table updates; attempt to demote the last admin and confirm the API/UI rejects it.
 72. Log in as a normal account, confirm the **Admin** navigation item is absent, directly open **/admin**, and verify the app redirects to **/decks** with no admin page content.
 73. Log in as an admin, open **/admin**, click **Delete** on a non-admin account, confirm in the dialog, and verify the row disappears and login for that email returns `INVALID_CREDENTIALS`. Verify the admin’s own delete button is disabled and the last admin cannot be deleted.
+74. With `REGISTRATION_MODE=open`, call `GET /api/auth/registration-policy` and confirm `allowRegistration: true`. Open `/auth`, confirm **Create an account** is visible, register a new account, and confirm login/use succeeds.
+75. Set `REGISTRATION_MODE=closed`, restart the API, and confirm the policy endpoint returns `allowRegistration: false`. Open `/auth` and confirm **Create an account** is hidden and **Registration is closed.** is shown; confirm `POST /api/auth/register` returns `403 REGISTRATION_CLOSED` and the existing admin can still sign in. If Google OAuth is configured, confirm a brand-new Google account is redirected with `authError=registration_closed` while an existing linked account can still sign in.
 
 ## Headless end-to-end result
 
@@ -200,6 +202,9 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Deck JSON export:** **Export deck** produced a payload with `deck.name === 'Biology'` and `cards.length === 10`.
 - **Deck export parser:** valid JSON parses and normalizes cards; malformed metadata, invalid colors/tags, missing text, and non-object payloads are rejected.
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
+- **Registration policy — closed:** with `REGISTRATION_MODE=closed`, `GET /api/auth/registration-policy` returned `{ mode: "closed", allowRegistration: false }`, `POST /api/auth/register` returned `403 REGISTRATION_CLOSED`, `/auth` hid **Create an account** and showed **Registration is closed.**, and admin login still succeeded.
+- **Registration policy — open:** with `REGISTRATION_MODE=open`, the policy endpoint returned `allowRegistration: true`, `/auth` showed **Create an account**, and the UI registration flow created an account and landed on `/decks`; the test account was deleted through the admin API. Direct open-mode registration returned `201`.
+- **Google OAuth new-account guard:** the callback checks the registration policy before inserting a new Google user, but this path was not runtime-tested without configured Google credentials.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.
 

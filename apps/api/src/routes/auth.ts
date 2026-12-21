@@ -19,6 +19,7 @@ import {
   verifyOAuthState,
 } from '../lib/googleOAuth.js';
 import { requireAuth } from '../middleware/auth.js';
+import { checkRegistrationAllowed } from '../lib/registrationPolicy.js';
 import {
   clearCsrfCookie,
   issueCsrfCookie,
@@ -86,6 +87,13 @@ authRouter.get('/csrf', (_req, res) => {
 authRouter.get('/providers', (_req, res) => {
   res.json({
     google: env.GOOGLE_OAUTH_ENABLED,
+  });
+});
+
+authRouter.get('/registration-policy', (_req, res) => {
+  res.json({
+    mode: env.REGISTRATION_MODE,
+    allowRegistration: env.REGISTRATION_MODE === 'open',
   });
 });
 
@@ -185,6 +193,12 @@ authRouter.get('/google/callback', async (req, res) => {
         );
         user = linked.rows[0]!;
       } else {
+        const registrationGuard = checkRegistrationAllowed(env.REGISTRATION_MODE);
+        if (!registrationGuard.allowed) {
+          res.redirect('/?authError=registration_closed');
+          return;
+        }
+
         const inserted = await query<PublicUserRow>(
           `INSERT INTO users (email, name, google_id, avatar_url, password_hash)
            VALUES ($1, $2, $3, $4, NULL)
@@ -206,6 +220,11 @@ authRouter.get('/google/callback', async (req, res) => {
 });
 
 authRouter.post('/register', validateBody(registerSchema), async (req, res) => {
+  const registrationGuard = checkRegistrationAllowed(env.REGISTRATION_MODE);
+  if (!registrationGuard.allowed) {
+    throw new AppError(403, registrationGuard.code, registrationGuard.message);
+  }
+
   const { name, email, password } = req.body as { name: string; email: string; password: string };
 
   const existing = await query<{ id: string }>(

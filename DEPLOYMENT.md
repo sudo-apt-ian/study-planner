@@ -59,6 +59,7 @@ That runs `node dist/index.js`.
 | `NODE_ENV` | Yes | `production` |
 | `DATABASE_URL` | Yes | Supabase Session Pooler URI |
 | `JWT_SECRET` | Yes | Random value, at least 32 characters (`openssl rand -base64 48`) |
+| `REGISTRATION_MODE` | No | `open` (default) or `closed` for the registration policy |
 | `CORS_ORIGIN` | Yes | Exact web origin, e.g. `https://study-planner.vercel.app` (no trailing slash) |
 | `PORT` | Usually no | Let the platform inject it; the API reads `process.env.PORT` and defaults to `4000` |
 
@@ -104,6 +105,7 @@ Environment variables for Production/Preview:
 
 - `DATABASE_URL` — Supabase Session Pooler URI.
 - `JWT_SECRET` — random value, at least 32 characters.
+- `REGISTRATION_MODE` — `open` (default) or `closed` to allow/deny new email registrations.
 - `NODE_ENV` — `production`.
 - `CORS_ORIGIN` — the Vercel domain (optional; the API also adds `VERCEL_URL`/`VERCEL_PROJECT_PRODUCTION_URL` to allowed origins).
 

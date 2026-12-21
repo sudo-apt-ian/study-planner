@@ -15,7 +15,13 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   google_unverified_email: 'Your Google account email must be verified to sign in.',
   google_not_configured: 'Google sign-in is not configured on this server yet.',
   google_failed: 'Could not complete Google sign-in. Please try again.',
+  registration_closed: 'Registration is closed. Please sign in or contact an administrator.',
 };
+
+interface RegistrationPolicy {
+  mode: 'open' | 'closed';
+  allowRegistration: boolean;
+}
 
 function GoogleMark() {
   return (
@@ -86,6 +92,16 @@ export function AuthPage() {
     retry: false,
   });
 
+  const registrationPolicyQuery = useQuery({
+    queryKey: ['auth', 'registration-policy'],
+    queryFn: () => apiFetch<RegistrationPolicy>('/auth/registration-policy'),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+  const policyLoaded = !registrationPolicyQuery.isLoading && !registrationPolicyQuery.isError;
+  const registrationOpen = policyLoaded && registrationPolicyQuery.data?.allowRegistration === true;
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const authError = params.get('authError');
@@ -101,6 +117,10 @@ export function AuthPage() {
     e.preventDefault();
     setError(null);
 
+    if (mode === 'register' && !registrationOpen) {
+      setError('Registration is closed. Please sign in or contact an administrator.');
+      return;
+    }
     if (mode === 'register' && !name.trim()) {
       setError('Please enter your name.');
       return;
@@ -300,16 +320,24 @@ export function AuthPage() {
           {mode === 'login' ? (
             <>
               New here?{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('register');
-                  setError(null);
-                }}
-                className="inline-flex min-h-[44px] items-center px-1 font-semibold text-[var(--color-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] rounded cursor-pointer"
-              >
-                Create an account
-              </button>
+              {policyLoaded ? (
+                registrationOpen ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('register');
+                      setError(null);
+                    }}
+                    className="inline-flex min-h-[44px] items-center px-1 font-semibold text-[var(--color-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] rounded cursor-pointer"
+                  >
+                    Create an account
+                  </button>
+                ) : (
+                  <span>Registration is closed.</span>
+                )
+              ) : (
+                <span>Checking registration...</span>
+              )}
             </>
           ) : (
             <>

@@ -17,6 +17,7 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   DATABASE_URL: optionalString,
   JWT_SECRET: z.string().min(16).default('dev-only-secret-change-in-production'),
+  REGISTRATION_MODE: z.enum(['open', 'closed']).default('open'),
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
   GOOGLE_REDIRECT_URI: optionalUrl,

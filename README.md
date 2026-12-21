@@ -195,7 +195,7 @@ This README contains the full plan inventory. The detailed sections remain the s
 
 These are the operational and next-step plans, in priority order:
 
-1. **Account policy / registration control** — Public registration is currently open. Decide whether the app is private-only or open. For a private beta, add an invite code, admin-created accounts, or a registration toggle; keep admin account creation/bootstrap documented.
+1. **Account policy / registration control** — Implemented via `REGISTRATION_MODE=open` (default) or `closed`. Set the production mode deliberately and document it. Invite codes and admin-created account flows remain future options.
 2. **Runtime/integration QA for group and quiz flows** — Stand up a real Postgres/Supabase branch, apply `001`–`012`, seed two accounts, and run the critical create/join → ready → start → answer → finish → results/export path. Add Postgres integration tests, a two-account browser smoke test, and CI coverage. This blocks trust in ready/presence, notifications, leaderboards, results/export, teams, and replay against real data.
 3. **Operational basics** — Database backups and a restore test, error monitoring/health alerts, auth rate limiting, and security headers/CSP. Verify recovery from a bad deploy or migration.
 4. **Performance** — Split the 602 kB main chunk (vendor/route chunks or manual chunking) and re-run the build/lazy-chunk check. Do this after the beta flow is stable.
@@ -228,12 +228,13 @@ These are the operational and next-step plans, in priority order:
 | Markdown/code-block flashcards | Backlog | Small Improvements / Backlog |
 | Deck sharing / public read-only deck links | Backlog | Small Improvements / Backlog |
 | Dark mode theme toggle | Backlog | Small Improvements / Backlog |
-| Account policy / registration control | Planned (currently open) | Recommended next plans |
+| Account policy / registration control | Implemented (`open` default; `closed` via env) | Registration policy |
 | Backups/restore, error monitoring, rate limiting, CSP/headers | Planned | Recommended next plans |
 | Bundle splitting / vendor chunks | Backlog | Recommended next plans |
 
 ### Completed platform work
 
+- **Registration policy:** added `REGISTRATION_MODE=open|closed`, a public `/api/auth/registration-policy` endpoint, a server-side registration guard, auth-page toggle/hidden CTA, and a Google OAuth new-account guard. The default is `open`; set `closed` for private-only use.
 - **Admin accounts and roles:** added `users.role`, database-backed role checks, admin-only APIs, a protected `/admin` page, role promotion/demotion with last-admin protection, and an `npm run admin:create` bootstrap script. Admins can delete non-admin accounts from `/admin`; self-delete and last-admin deletion are blocked. The account `iancabral977@gmail.com` exists as admin. All non-admin accounts were deleted in a one-off cleanup, leaving only the admin account.
 
 ### Remaining platform work
@@ -336,6 +337,7 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | --- | --- | --- |
 | `GET` | `/api/health` | Service health check |
 | `GET` | `/api/auth/csrf` | Issue/read a double-submit CSRF cookie and token |
+| `GET` | `/api/auth/registration-policy` | Public registration mode (`open`/`closed`) without revealing secrets |
 | `POST` | `/api/auth/register` | Create account & set `HttpOnly` JWT cookie + CSRF cookie |
 | `POST` | `/api/auth/login` | Authenticate & set `HttpOnly` JWT cookie + CSRF cookie |
 | `POST` | `/api/auth/logout` | Clear auth and CSRF cookies |
@@ -415,7 +417,16 @@ Copy `apps/api/.env.example` to `apps/api/.env` and fill in your values:
 | `CORS_ORIGIN` | `apps/api/.env` | Frontend origin (default `http://localhost:5173`) |
 | `DATABASE_URL` | `apps/api/.env` | PostgreSQL / Supabase Session Pooler connection URI |
 | `JWT_SECRET` | `apps/api/.env` | Random 32+ character secret for signing JWTs |
+| `REGISTRATION_MODE` | `apps/api/.env` | `open` (default) allows new accounts; `closed` allows sign-in/admin accounts only |
 | `VITE_API_URL` | `apps/web/.env` | Optional in dev (uses Vite proxy); set to deployed API URL in production |
+
+### Registration policy
+
+Set `REGISTRATION_MODE=open` to allow new email accounts, or `closed` to allow only sign-in and admin-created accounts. The policy is read by the API at request time and by the auth page through `GET /api/auth/registration-policy`.
+
+- `open`: `POST /api/auth/register` creates accounts and the auth page shows **Create an account**.
+- `closed`: `POST /api/auth/register` returns `403 REGISTRATION_CLOSED`; the auth page hides **Create an account** and shows **Registration is closed.** Existing users can still sign in, and Google sign-in can link existing accounts but cannot create new ones while closed.
+- Change the value in the API environment (`apps/api/.env` locally, or the Vercel API service settings in production), restart/redeploy, and confirm `/api/auth/registration-policy` shows the new mode.
 
 ### 3. Run database migrations
 ```bash
@@ -440,7 +451,7 @@ npm test
 ## Deployment Plan
 
 1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`), templates/custom questions (`004_quiz_templates.sql`), quiz modes/settings (`005_quiz_modes.sql`), and ready/presence (`006_ready_presence.sql`), and notifications (`007_notifications.sql`), and answer timestamps for reveal delays (`008_reveal_delay.sql`).
-2. **Vercel (web + serverless API)**: Import the repository with **Root Directory = repo root**, Framework Preset **Other**, Build Command `npm run build`, and Output Directory `apps/web/dist`. Add `DATABASE_URL`, `JWT_SECRET`, and `NODE_ENV=production` (plus optional `CORS_ORIGIN`). The committed `vercel.json` routes `/api/*` to the `api` service (`apps/api`, entrypoint `src/index.ts`); do **not** set `VITE_API_URL` for this setup. Vercel does not run migrations, so run them against Supabase before first use.
+2. **Vercel (web + serverless API)**: Import the repository with **Root Directory = repo root**, Framework Preset **Other**, Build Command `npm run build`, and Output Directory `apps/web/dist`. Add `DATABASE_URL`, `JWT_SECRET`, `NODE_ENV=production`, and optional `REGISTRATION_MODE=open|closed` (plus optional `CORS_ORIGIN`). The committed `vercel.json` routes `/api/*` to the `api` service (`apps/api`, entrypoint `src/index.ts`); do **not** set `VITE_API_URL` for this setup. Vercel does not run migrations, so run them against Supabase before first use.
 3. **Check the deploy**: `/api/health` → 200, `/api/health/db` → 200, sign up, create a group and a quiz, and confirm the live room/leaderboard. A 503 from `/api/health/db` means the DB URI or Supabase connection is wrong; a missing `users` table means the migration did not run.
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide, including Supabase pooler setup, environment variables, cookie/CORS notes, post-deploy smoke tests, and troubleshooting. The separate Render/Railway API + Vercel frontend option is still documented there for a split deployment; that setup requires `VITE_API_URL` and CORS.
