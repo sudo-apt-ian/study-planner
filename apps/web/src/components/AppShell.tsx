@@ -11,6 +11,7 @@ import {
   Pause,
   Play,
   Search,
+  Shield,
   Sun,
   Users,
   Volume2,
@@ -119,6 +120,10 @@ export function AppShell() {
     healthQuery.error instanceof ApiClientError && healthQuery.error.status === 503;
   const connectionDegraded = healthQuery.isError;
   const isBreak = timer.mode !== 'focus';
+  const navItems = [
+    ...NAV_ITEMS,
+    ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Admin', icon: Shield }] : []),
+  ];
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row">
@@ -294,7 +299,7 @@ export function AppShell() {
           </button>
 
           <nav className="flex flex-col gap-0.5">
-            {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+            {navItems.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -430,7 +435,7 @@ export function AppShell() {
         aria-label="Mobile navigation"
         className="fixed bottom-0 inset-x-0 z-30 grid grid-cols-6 border-t border-[var(--color-border)] bg-[var(--color-surface-elevated)]/95 backdrop-blur-sm md:hidden"
       >
-        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+        {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}

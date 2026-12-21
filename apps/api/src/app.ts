@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import { csrfProtection } from './middleware/csrf.js';
 import { AppError, errorHandler } from './middleware/errorHandler.js';
 import { aiRouter } from './routes/ai.js';
+import { adminRouter } from './routes/admin.js';
 import { authRouter } from './routes/auth.js';
 import { cardsRouter } from './routes/cards.js';
 import { decksRouter } from './routes/decks.js';
@@ -39,6 +40,7 @@ export function createApp() {
   app.use('/api', healthRouter);
   app.use('/api/ai', aiRouter);
   app.use('/api/auth', authRouter);
+  app.use('/api/admin', adminRouter);
   app.use('/api/decks', decksRouter);
 app.use('/api/groups', groupsRouter);
   app.use('/api/cards', cardsRouter);

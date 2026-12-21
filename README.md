@@ -151,6 +151,13 @@ flowchart LR
 - Import skips invalid entries and reports how many were skipped; export includes all recent notes.
 - The Stats page summarizes Feynman note count and average score alongside Cram activity.
 
+### 8. Admin Accounts and Roles
+- `users.role` is now a first-class field (`member` or `admin`), and every authenticated request checks the current role from the database rather than trusting the JWT.
+- Admin-only API: `GET /api/admin/users` lists accounts and `PATCH /api/admin/users/:id/role` changes a user’s role. The last admin cannot be demoted.
+- `/admin` is a protected page that lists accounts and lets an admin change roles; the Admin navigation item appears only for admin users.
+- Bootstrap/create an admin with `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optional `ADMIN_NAME`, then run `npm run admin:create -w @study-planner/api`. This upserts the account and sets its password and role.
+- The account `iancabral977@gmail.com` exists with the `admin` role and was verified through login, `/api/admin/users`, and the `/admin` UI.
+
 ---
 
 ## All Plans
@@ -174,7 +181,7 @@ This README contains the full plan inventory. The detailed sections remain the s
 | Better live feel: ready state, presence, lighter updates | Implemented; SSE deferred | Idea 4 |
 | Social and engagement features | Implemented; more rules planned | Idea 5 |
 | Host results dashboard | Implemented; live QA pending | Idea 6 |
-| Admin accounts and roles | Planned | New platform work below |
+| Admin accounts and roles | Implemented; account created | New platform work below / Admin Accounts and Roles |
 | Account-backed Cram history and server sync | Planned | New platform work below |
 | Offline-first review queue & background sync (PWA + IndexedDB) | Backlog | Small Improvements / Backlog |
 | Daily study goals and scheduled review reminders | Backlog | Small Improvements / Backlog |

@@ -6,6 +6,7 @@ import { ToastProvider } from '@/components/ToastProvider';
 import { AuthPage } from '@/features/auth/AuthPage';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { DecksPage } from '@/features/decks/DecksPage';
+import { AdminPage } from '@/features/admin/AdminPage';
 import { PomodoroProvider } from '@/features/pomodoro/PomodoroProvider';
 
 const GroupDetailPage = lazy(() =>
@@ -80,6 +81,7 @@ function AppRoutes() {
             <Route path="/feynman" element={<FeynmanPageLazy />} />
             <Route path="/pomodoro" element={<PomodoroPageLazy />} />
             <Route path="/stats" element={<StatsPageLazy />} />
+            <Route path="/admin" element={<AdminPage />} />
           </Route>
         </Routes>
       </Suspense>

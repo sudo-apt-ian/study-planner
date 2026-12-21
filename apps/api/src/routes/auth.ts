@@ -32,6 +32,7 @@ interface UserRow {
   name: string;
   password_hash: string | null;
   avatar_url: string | null;
+  role: 'member' | 'admin';
   created_at: Date;
 }
 
@@ -43,6 +44,7 @@ function mapUser(user: PublicUserRow) {
     email: user.email,
     name: user.name,
     avatarUrl: user.avatar_url ?? null,
+    role: user.role,
     createdAt: user.created_at.toISOString(),
   };
 }
@@ -154,7 +156,7 @@ authRouter.get('/google/callback', async (req, res) => {
     let user: PublicUserRow | undefined;
 
     const byGoogleId = await query<PublicUserRow>(
-      'SELECT id, email, name, avatar_url, created_at FROM users WHERE google_id = $1',
+      'SELECT id, email, name, avatar_url, created_at, role FROM users WHERE google_id = $1',
       [profile.sub],
     );
     user = byGoogleId.rows[0];
@@ -169,7 +171,7 @@ authRouter.get('/google/callback', async (req, res) => {
 
     if (!user) {
       const byEmail = await query<PublicUserRow>(
-        'SELECT id, email, name, avatar_url, created_at FROM users WHERE lower(email) = lower($1)',
+        'SELECT id, email, name, avatar_url, created_at, role FROM users WHERE lower(email) = lower($1)',
         [profile.email],
       );
 
@@ -234,7 +236,7 @@ authRouter.post('/login', validateBody(loginSchema), async (req, res) => {
   const { email, password } = req.body as { email: string; password: string };
 
   const { rows } = await query<UserRow>(
-    'SELECT id, email, name, password_hash, avatar_url, created_at FROM users WHERE lower(email) = lower($1)',
+    'SELECT id, email, name, password_hash, avatar_url, created_at, role FROM users WHERE lower(email) = lower($1)',
     [email],
   );
 
@@ -270,7 +272,7 @@ authRouter.post('/logout', (_req, res) => {
 
 authRouter.get('/me', requireAuth, async (req, res) => {
   const { rows } = await query<PublicUserRow>(
-    'SELECT id, email, name, avatar_url, created_at FROM users WHERE id = $1',
+    'SELECT id, email, name, avatar_url, created_at, role FROM users WHERE id = $1',
     [req.user!.id],
   );
 

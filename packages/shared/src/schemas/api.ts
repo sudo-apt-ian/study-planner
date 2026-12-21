@@ -11,6 +11,10 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
+export const updateUserRoleSchema = z.object({
+  role: z.enum(['member', 'admin']),
+});
+
 export const hexColorSchema = z
   .string()
   .regex(/^#[0-9A-Fa-f]{6}$/, 'Color must be a 6-digit hex code (e.g., #1B6B52)');
