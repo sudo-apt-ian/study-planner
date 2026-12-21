@@ -146,7 +146,8 @@ flowchart LR
 
 ### 7. Feynman Technique
 - Write an explanation from memory, self-score it, and repeat through passes until it passes; recent notes are stored locally.
-- **Recent notes** supports loading a note, per-note delete, clear history with confirmation, and JSON export/import.
+- **Recent notes** supports loading a note, editing it in place, per-note delete, clear history with confirmation, and JSON export/import.
+- Editing a recent note loads its topic and pass count into the composer; the next check updates that note, increments its pass count, and persists the change.
 - Import skips invalid entries and reports how many were skipped; export includes all recent notes.
 - The Stats page summarizes Feynman note count and average score alongside Cram activity.
 

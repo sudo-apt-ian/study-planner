@@ -152,6 +152,8 @@ With the API and web running (and a real database for full coverage):
 66. Import a Feynman export containing one valid pair plus one malformed entry. Verify two notes restore and the toast reports `skipped 1 invalid entry`.
 67. Seed one Cram session with two blocks (3 ratings, 1 skipped) and two Feynman notes, then open **Stats**. Verify the **Cram & Feynman activity** section shows `1` Cram session / `2` blocks, `3` rated / `1 skipped · 67% Good/Easy`, `2` Feynman notes / `Average score 85%`, and `3` total practice.
 68. Export the active deck with **Export deck**, then confirm the JSON contains the deck name and its card count. (Manual import: use **Import deck** with the exported file and verify the new deck and card count.)
+69. Save a Feynman note, open its **Edit** action, change the explanation, and re-check. Verify one recent note updates with the new score and pass count, the editing banner disappears, and the change persists after reload.
+70. Import a deck export with **Import deck** and verify a new deck and card count. (Manual browser check; the headless file picker does not attach files.)
 
 ## Headless end-to-end result
 
@@ -185,6 +187,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Feynman clear history:** with two seeded recent notes, **Clear history** → **Confirm** changed the count to `0 saved` and showed the empty-state message.
 - **Command palette Cram action:** Ctrl+K opened the palette, searching `Cram` showed **Open Cram Mode (exam prep)**, and selecting it navigated to `/cram`.
 - **Feynman notes export/import:** **Export notes** produced a payload with `entries.length === 2`; after clearing localStorage and reloading, **Import notes** restored both notes and showed `Imported 2 Feynman note(s).`
+- **Feynman edit-in-place:** seeded one note at `Score 80 · Pass #1`, edited its explanation, and re-checked. The UI showed `Score 95 · Pass #2`, the editing banner disappeared, and localStorage still contained exactly one entry updated to `score: 95, passes: 2`.
 - **Feynman import skip report:** importing an export with two valid notes and one malformed entry restored both notes and showed `Imported 2 Feynman note(s). · skipped 1 invalid entry`.
 - **Stats local practice summary:** with one Cram session (2 blocks, 3 ratings, 1 skipped) and two Feynman notes, the **Cram & Feynman activity** section showed `1` Cram session / `2` blocks, `3` rated / `1 skipped · 67% Good/Easy`, `2` Feynman notes / `Average score 85%`, and `3` total practice.
 - **Deck JSON export:** **Export deck** produced a payload with `deck.name === 'Biology'` and `cards.length === 10`.

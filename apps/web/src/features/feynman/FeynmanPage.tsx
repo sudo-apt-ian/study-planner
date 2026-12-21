@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   GraduationCap,
   Loader2,
+  Pencil,
   Plus,
   RotateCcw,
   Sparkles,
@@ -140,6 +141,7 @@ export function FeynmanPage() {
   const [passCount, setPassCount] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
   const [history, setHistory] = useState<FeynmanHistoryEntry[]>(readHistory);
+  const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
   const feynmanFileRef = useRef<HTMLInputElement>(null);
 
@@ -246,8 +248,25 @@ export function FeynmanPage() {
       const nextPasses = passCount + 1;
       setPassCount(nextPasses);
       setResult(feedback);
+      const editingId = editingHistoryId;
 
       setHistory((prev) => {
+        if (editingId) {
+          const updated = prev.map((entry) =>
+            entry.id === editingId
+              ? {
+                  ...entry,
+                  topic: cleanTopic,
+                  explanation: cleanExplanation,
+                  score: feedback.score,
+                  passes: nextPasses,
+                  updatedAt: new Date().toISOString(),
+                }
+              : entry,
+          );
+          writeHistory(updated);
+          return updated;
+        }
         const filtered = prev.filter(
           (entry) => entry.topic.toLowerCase() !== cleanTopic.toLowerCase(),
         );
@@ -265,6 +284,10 @@ export function FeynmanPage() {
         writeHistory(next);
         return next;
       });
+      if (editingId) {
+        setEditingHistoryId(null);
+        toast({ message: 'Feynman note updated.' });
+      }
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : 'Could not evaluate explanation. Please try again.',
@@ -313,6 +336,23 @@ export function FeynmanPage() {
     setPassCount(0);
     setSavedCardIndexes([]);
     setFormError(null);
+    setEditingHistoryId(null);
+  }
+
+  function handleEditHistory(entry: FeynmanHistoryEntry) {
+    setEditingHistoryId(entry.id);
+    setSourceCardId('');
+    setTopic(entry.topic);
+    setExplanation(entry.explanation);
+    setPassCount(entry.passes);
+    setResult(null);
+    setSavedCardIndexes([]);
+    setFormError(null);
+    textareaRef.current?.focus();
+  }
+
+  function handleCancelEdit() {
+    setEditingHistoryId(null);
   }
 
   function handleLoadHistory(entry: FeynmanHistoryEntry) {
@@ -338,6 +378,7 @@ export function FeynmanPage() {
     setHistory([]);
     writeHistory([]);
     setConfirmClearHistory(false);
+    setEditingHistoryId(null);
   }
 
   const exportFeynmanHistory = () => {
@@ -486,6 +527,19 @@ export function FeynmanPage() {
             onSubmit={handleSubmit}
             className="feynman-card rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 sm:p-6 space-y-5"
           >
+            {editingHistoryId && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-3 py-2 text-xs text-[var(--color-ink)]">
+                <span>Editing a recent note. Your next check will update that note.</span>
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  className="font-semibold underline cursor-pointer"
+                >
+                  Cancel edit
+                </button>
+              </div>
+            )}
+
             {decks.length > 0 && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5">
                 <label className="block space-y-1">
@@ -909,7 +963,14 @@ export function FeynmanPage() {
             ) : (
               <ul className="divide-y divide-[var(--color-border)]">
                 {history.map((entry) => (
-                  <li key={entry.id} className="flex items-center justify-between gap-2 py-2.5">
+                  <li
+                    key={entry.id}
+                    className={`flex items-center justify-between gap-2 py-2.5 ${
+                      entry.id === editingHistoryId
+                        ? 'rounded-lg bg-[var(--color-accent-soft)] px-2'
+                        : ''
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={() => handleLoadHistory(entry)}
@@ -921,16 +982,27 @@ export function FeynmanPage() {
                       <p className="text-[11px] text-[var(--color-ink-muted)]">
                         Score <span className="font-mono-tabular font-semibold">{entry.score}</span>{' '}
                         · Pass #{entry.passes}
+                        {entry.id === editingHistoryId ? ' · Editing' : ''}
                       </p>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteHistory(entry.id)}
-                      aria-label={`Remove ${entry.topic} from recent notes`}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--color-ink-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleEditHistory(entry)}
+                        aria-label={`Edit ${entry.topic}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--color-ink-muted)] hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)] cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteHistory(entry.id)}
+                        aria-label={`Remove ${entry.topic} from recent notes`}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--color-ink-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
