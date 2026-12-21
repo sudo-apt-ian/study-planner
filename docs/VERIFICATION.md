@@ -86,9 +86,9 @@ The Stats page was rendered against the local API with 9 focus sessions in 2025 
 ### Touch target and keyboard polish (local)
 
 - Added a keyboard skip link to `#main-content` in `AppShell`; a full reload + Tab then Enter moves focus from the skip link to `<main id="main-content">`, and the link is 44px tall when focused.
-- Brought interactive controls up to a 44px minimum: sidebar quick-jump/nav/sign-out, theme/help/ambient buttons, timer control, daily-goal edit/options, deck card actions, tag pills, retry/start buttons, Cram/Feynman/Admin/Groups/Pomodoro controls, and the Stats year selector (`2026` is now 64×44). The Feynman **Import notes** button is now 123×44.
+- Brought interactive controls up to a 44px minimum: sidebar quick-jump/nav/sign-out, theme/help/ambient buttons, timer control, daily-goal edit/options, deck card actions, tag pills, retry/start buttons, Cram/Feynman/Admin/Groups/Pomodoro controls, and the Stats year selector (`2026` is now 64×44). The Feynman **Import notes** button is now 123×44. The only deliberate exception is the compact 20×20 desktop heatmap cells, which use 44×44 hit areas on touch/mobile layouts.
 - The Decks page at 1280×900 and 390×844 shows zero contrast failures, zero sub-44 interactive targets, and no horizontal overflow. `/review`, `/groups`, and `/pomodoro` also passed the same audit; `/feynman` had one 38px control before this pass and now passes.
-- The contribution heatmap uses 14×14 visual grid cells (GitHub-style density graph) with date `aria-label`s and focus rings. This is a deliberate data-density tradeoff; a larger hit area would require a list/table fallback on narrow screens.
+- The contribution heatmap is 44×44 on touch/mobile (≤1099px), with a “Swipe the graph to explore days.” hint; wide mouse screens (≥1100px) use 20×20 cells to keep the desktop chart compact. At 390×844 all 365 day buttons measure 44×44, the help toggle is 44px tall, and the mobile `/stats` audit reports zero contrast failures, zero sub-44 interactive targets, and no horizontal overflow.
 - `impeccable detect` returns `[]` for `/auth` at 1280×900 and 390×844.
 
 ### Remaining manual a11y pass
@@ -96,7 +96,7 @@ The Stats page was rendered against the local API with 9 focus sessions in 2025 
 Run an automated scan (for example axe DevTools or `@axe-core/cli`) against `/decks`, `/review`, `/pomodoro`, and `/stats`, then test with a keyboard-only and screen-reader pass. Pay particular attention to:
 
 - Focus visibility on the custom 3D card and chart controls.
-- The 14×14 heatmap hit area on touch screens; consider a list/table fallback if this becomes a priority.
+- The 20×20 desktop heatmap cells are compact for mouse use; touch/mobile layouts use 44×44. Test a touch device at ≥1100px if compact desktop cells matter there.
 - Screen-reader order in the review session (flip → rate → next card).
 
 ## End-to-end manual checklist

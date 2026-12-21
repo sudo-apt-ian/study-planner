@@ -389,8 +389,11 @@ export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
   const activeDays = countContributionDays(data);
 
   return (
-    <div>
-      <div className="scrollbar-subtle overflow-x-auto pb-2">
+      <div>
+        <p className="mb-2 text-xs text-[var(--color-ink-muted)] min-[1100px]:hidden">
+          Swipe the graph to explore days.
+        </p>
+        <div className="scrollbar-subtle overflow-x-auto pb-2">
         <div className="min-w-[940px]">
           <div
             role="group"
@@ -404,7 +407,7 @@ export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
                 return (
                   <div
                     key={weekIndex}
-                    className="w-[14px] shrink-0 text-[10px] font-medium leading-none text-[var(--color-ink-muted)]"
+                    className="w-[44px] shrink-0 text-[10px] font-medium leading-none text-[var(--color-ink-muted)] min-[1100px]:w-[20px]"
                   >
                     {label?.label ?? ''}
                   </div>
@@ -420,7 +423,7 @@ export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
                 return (
                   <div
                     key={row}
-                    className="flex h-[14px] items-center text-[10px] leading-none text-[var(--color-ink-muted)]"
+                    className="flex h-[44px] items-center text-[10px] leading-none text-[var(--color-ink-muted)] min-[1100px]:h-[20px]"
                   >
                     {label?.label ?? ''}
                   </div>
@@ -435,7 +438,7 @@ export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
                       return (
                         <span
                           key={`empty-${weekIndex}-${rowIndex}`}
-                          className="h-[14px] w-[14px] rounded-[3px]"
+                          className="h-[44px] w-[44px] rounded-[3px] min-[1100px]:h-[20px] min-[1100px]:w-[20px]"
                           style={{ backgroundColor: 'var(--heat-0)' }}
                         />
                       );
@@ -452,7 +455,7 @@ export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
                         onFocus={() => setSelectedDay(day)}
                         title={`${formatDateLabel(day.date, { year: true })}: ${day.reviews} reviews, ${day.focusMinutes} min focused`}
                         aria-label={`${formatDateLabel(day.date, { year: true })}: ${day.reviews} reviews, ${day.focusMinutes} minutes focused`}
-                        className="h-[14px] w-[14px] rounded-[3px] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-ink)]"
+                        className="h-[44px] w-[44px] rounded-[3px] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-ink)] min-[1100px]:h-[20px] min-[1100px]:w-[20px]"
                         style={{ backgroundColor: HEATMAP_LEVEL_VARS[level] ?? 'var(--heat-0)' }}
                       />
                     );
@@ -487,7 +490,7 @@ export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
         <button
           type="button"
           onClick={() => setShowHelp((value) => !value)}
-          className="font-medium text-[var(--color-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+          className="inline-flex min-h-[44px] items-center font-medium text-[var(--color-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
           aria-expanded={showHelp}
         >
           {showHelp ? 'Hide' : 'Learn how we count contributions'}
