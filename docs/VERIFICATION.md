@@ -188,6 +188,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Feynman import skip report:** importing an export with two valid notes and one malformed entry restored both notes and showed `Imported 2 Feynman note(s). · skipped 1 invalid entry`.
 - **Stats local practice summary:** with one Cram session (2 blocks, 3 ratings, 1 skipped) and two Feynman notes, the **Cram & Feynman activity** section showed `1` Cram session / `2` blocks, `3` rated / `1 skipped · 67% Good/Easy`, `2` Feynman notes / `Average score 85%`, and `3` total practice.
 - **Deck JSON export:** **Export deck** produced a payload with `deck.name === 'Biology'` and `cards.length === 10`.
+- **Deck export parser:** valid JSON parses and normalizes cards; malformed metadata, invalid colors/tags, missing text, and non-object payloads are rejected.
 - **Settings modal:** initial focus on **Close settings**; Tab from the last control wrapped to **Close settings**, Shift+Tab from **Close settings** wrapped to **Save settings**, and Escape closed the dialog and restored focus to the Settings button.
 
 This is a local verification with a mocked backend, not a CI browser pipeline.
