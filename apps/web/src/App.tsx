@@ -82,6 +82,7 @@ function AppRoutes() {
             <Route path="/pomodoro" element={<PomodoroPageLazy />} />
             <Route path="/stats" element={<StatsPageLazy />} />
             <Route path="/admin" element={<AdminPage />} />
+            <Route path="/auth" element={<Navigate to="/decks" replace />} />
           </Route>
         </Routes>
       </Suspense>
