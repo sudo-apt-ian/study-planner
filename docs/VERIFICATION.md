@@ -155,6 +155,7 @@ With the API and web running (and a real database for full coverage):
 69. Save a Feynman note, open its **Edit** action, change the explanation, and re-check. Verify one recent note updates with the new score and pass count, the editing banner disappears, and the change persists after reload.
 70. Import a deck export with **Import deck** and verify a new deck and card count. (Manual browser check; the headless file picker does not attach files.)
 71. Log in with the admin account, confirm the **Admin** navigation item appears, open **/admin**, and verify the account list and role selector. Change another account’s role and confirm the table updates; attempt to demote the last admin and confirm the API/UI rejects it.
+72. Log in as a normal account, confirm the **Admin** navigation item is absent, directly open **/admin**, and verify the app redirects to **/decks** with no admin page content.
 
 ## Headless end-to-end result
 
@@ -190,6 +191,7 @@ A headless Chrome check driving the local app with a mocked API passed:
 - **Feynman notes export/import:** **Export notes** produced a payload with `entries.length === 2`; after clearing localStorage and reloading, **Import notes** restored both notes and showed `Imported 2 Feynman note(s).`
 - **Feynman edit-in-place:** seeded one note at `Score 80 · Pass #1`, edited its explanation, and re-checked. The UI showed `Score 95 · Pass #2`, the editing banner disappeared, and localStorage still contained exactly one entry updated to `score: 95, passes: 2`.
 - **Admin login and UI:** logged in as `iancabral977@gmail.com`, confirmed the **Admin** nav item, opened `/admin`, and saw the account management table with the admin account. The API returned `admin` on login and allowed `GET /api/admin/users`; a normal account received `403 FORBIDDEN`. Role promotion and demotion were also verified: the normal account promoted to `admin` accessed the admin API, then demoted to `member` received `403 FORBIDDEN`.
+- **Normal-user `/admin` guard:** logged in as `normal.admin.test@example.com`, confirmed no **Admin** nav item, directly opened `/admin`, and verified the app redirected to `/decks` with no account-management content.
 - **Feynman import skip report:** importing an export with two valid notes and one malformed entry restored both notes and showed `Imported 2 Feynman note(s). · skipped 1 invalid entry`.
 - **Stats local practice summary:** with one Cram session (2 blocks, 3 ratings, 1 skipped) and two Feynman notes, the **Cram & Feynman activity** section showed `1` Cram session / `2` blocks, `3` rated / `1 skipped · 67% Good/Easy`, `2` Feynman notes / `Average score 85%`, and `3` total practice.
 - **Deck JSON export:** **Export deck** produced a payload with `deck.name === 'Biology'` and `cards.length === 10`.
