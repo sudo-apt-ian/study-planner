@@ -215,7 +215,7 @@ export function PomodoroPage() {
                     type="button"
                     onClick={() => timer.selectMode(mode)}
                     aria-pressed={active}
-                    className={`min-h-[40px] rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
+                    className={`min-h-[44px] rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
                       active
                         ? modeIsBreak
                           ? 'bg-[var(--color-focus-amber-soft)] text-[var(--color-focus-amber)] shadow-sm'
@@ -401,7 +401,7 @@ export function PomodoroPage() {
                 <button
                   type="button"
                   onClick={() => timer.setAmbientSound('off')}
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] cursor-pointer"
                 >
                   <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
                   Mute
@@ -505,7 +505,7 @@ export function PomodoroPage() {
                 type="button"
                 onClick={() => setSettingsOpen(true)}
                 id="pomodoro-settings-open"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
               >
                 <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Settings

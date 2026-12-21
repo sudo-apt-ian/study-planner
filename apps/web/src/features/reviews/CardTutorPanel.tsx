@@ -112,7 +112,7 @@ export function CardTutorPanel({ cardId }: CardTutorPanelProps) {
                 disabled={explainMutation.isPending}
                 aria-pressed={selected}
                 onClick={() => void requestTutor(id, language)}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
                   selected
                     ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)] font-semibold'
                     : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-accent)]/50'
@@ -133,7 +133,7 @@ export function CardTutorPanel({ cardId }: CardTutorPanelProps) {
           <button
             type="button"
             onClick={() => handleLanguageToggle('en')}
-            className={`min-h-[30px] rounded-md px-2 py-1 transition-colors cursor-pointer ${
+            className={`min-h-[44px] rounded-md px-2 py-1 transition-colors cursor-pointer ${
               language === 'en'
                 ? 'bg-[var(--color-surface-elevated)] text-[var(--color-ink)] shadow-xs'
                 : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
@@ -144,7 +144,7 @@ export function CardTutorPanel({ cardId }: CardTutorPanelProps) {
           <button
             type="button"
             onClick={() => handleLanguageToggle('tl')}
-            className={`min-h-[30px] rounded-md px-2 py-1 transition-colors cursor-pointer ${
+            className={`min-h-[44px] rounded-md px-2 py-1 transition-colors cursor-pointer ${
               language === 'tl'
                 ? 'bg-[var(--color-surface-elevated)] text-[var(--color-ink)] shadow-xs'
                 : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'

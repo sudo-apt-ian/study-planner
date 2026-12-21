@@ -80,7 +80,7 @@ export function DailyGoalWidget() {
         <button
           type="button"
           onClick={() => setEditing((v) => !v)}
-          className="rounded-md px-2 py-1 text-[11px] font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] cursor-pointer"
+          className="min-h-[44px] rounded-md px-2 text-[11px] font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] cursor-pointer"
         >
           {editing ? 'Done' : 'Edit'}
         </button>
@@ -96,7 +96,7 @@ export function DailyGoalWidget() {
                 setGoal(opt);
                 setEditing(false);
               }}
-              className={`flex-1 rounded-md py-1 font-mono-tabular text-xs font-medium cursor-pointer ${
+              className={`min-h-[44px] flex-1 rounded-md font-mono-tabular text-xs font-medium cursor-pointer ${
                 goal === opt
                   ? 'bg-[var(--color-accent)] text-white'
                   : 'bg-[var(--color-surface-subtle)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'

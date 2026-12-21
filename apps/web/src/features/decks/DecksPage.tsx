@@ -311,7 +311,7 @@ export function DecksPage() {
           <button
             type="button"
             onClick={() => void decksQuery.refetch()}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--color-danger)] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--color-danger)] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Retry
@@ -370,7 +370,7 @@ export function DecksPage() {
                       type="button"
                       disabled={loadingStarterId !== null}
                       onClick={() => void handleLoadStarterDeck(template)}
-                      className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2 text-xs font-semibold text-[var(--color-ink)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2 text-xs font-semibold text-[var(--color-ink)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
                     >
                       {isLoadingThis ? (
                         <>
@@ -415,7 +415,7 @@ export function DecksPage() {
                           setSelectedDeckId(deck.id);
                           setSelectedTag(null);
                         }}
-                        className="flex min-h-[40px] flex-1 items-center gap-2.5 min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] rounded-md cursor-pointer"
+                        className="flex min-h-[44px] flex-1 items-center gap-2.5 min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] rounded-md cursor-pointer"
                       >
                         <span
                           className="h-3 w-3 rounded-full shrink-0"
@@ -432,7 +432,7 @@ export function DecksPage() {
                           type="button"
                           aria-label={`Edit ${deck.name}`}
                           onClick={() => setDeckModal({ open: true, deck })}
-                          className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                          className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
                         >
                           <Edit3 className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -440,7 +440,7 @@ export function DecksPage() {
                           type="button"
                           aria-label={`Delete ${deck.name}`}
                           onClick={() => setDeckToDelete(deck)}
-                          className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-danger)] cursor-pointer"
+                          className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-danger)] cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -472,14 +472,14 @@ export function DecksPage() {
                         type="button"
                         onClick={() => handleStartFocusReview(deck)}
                         title="Start a linked Pomodoro timer and review this deck"
-                        className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--color-focus-amber)] hover:bg-[var(--color-focus-amber-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-amber)] cursor-pointer"
+                        className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--color-focus-amber)] hover:bg-[var(--color-focus-amber-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-amber)] cursor-pointer"
                       >
                         <Timer className="h-3.5 w-3.5" aria-hidden="true" />
                         Focus
                       </button>
                       <Link
                         to={`/review?deckId=${deck.id}`}
-                        className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+                        className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                       >
                         <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                         Study
@@ -577,7 +577,7 @@ export function DecksPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedTag(null)}
-                      className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
+                      className={`min-h-[44px] min-w-[44px] rounded-full px-3 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
                         selectedTag === null
                           ? 'bg-[var(--color-ink)] text-[var(--color-surface)]'
                           : 'bg-[var(--color-surface-subtle)] text-[var(--color-ink-muted)]'
@@ -590,7 +590,7 @@ export function DecksPage() {
                         key={tag}
                         type="button"
                         onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
-                        className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
+                        className={`min-h-[44px] min-w-[44px] rounded-full px-3 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
                           selectedTag === tag
                             ? 'bg-[var(--color-accent)] text-white'
                             : 'bg-[var(--color-surface-subtle)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
@@ -614,7 +614,7 @@ export function DecksPage() {
                   <button
                     type="button"
                     onClick={() => void cardsQuery.refetch()}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--color-danger)] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--color-danger)] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     Retry
@@ -673,7 +673,7 @@ export function DecksPage() {
                             type="button"
                             aria-label="Edit card"
                             onClick={() => setCardModal({ open: true, card })}
-                            className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                            className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
                           >
                             <Edit3 className="h-4 w-4" aria-hidden="true" />
                           </button>
@@ -681,7 +681,7 @@ export function DecksPage() {
                             type="button"
                             aria-label="Delete card"
                             onClick={() => handleDeleteCard(card)}
-                            className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-danger)] cursor-pointer"
+                            className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-danger)] cursor-pointer"
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </button>

@@ -511,7 +511,7 @@ function ReviewSession({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to="/decks"
-          className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Decks
@@ -524,7 +524,7 @@ function ReviewSession({
               disabled={undoReview.isPending}
               onClick={() => void handleUndo()}
               title="Undo last rating (Z)"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] cursor-pointer disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] cursor-pointer disabled:opacity-50"
             >
               <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
               Undo
@@ -535,7 +535,7 @@ function ReviewSession({
             type="button"
             aria-pressed={typeMode}
             onClick={() => setTypeMode((v) => !v)}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               typeMode
                 ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
                 : 'border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
@@ -548,7 +548,7 @@ function ReviewSession({
           <Link
             to={`/feynman?deckId=${card.deckId}&cardId=${card.id}`}
             title="Practice teaching this card with the Feynman Technique"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink-muted)] hover:border-[var(--color-accent)]/50 hover:text-[var(--color-accent)]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink-muted)] hover:border-[var(--color-accent)]/50 hover:text-[var(--color-accent)]"
           >
             <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Feynman</span>
@@ -559,7 +559,7 @@ function ReviewSession({
             onClick={() => setEditingCard(card)}
             title="Quick edit card (E)"
             aria-label="Edit current flashcard"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] cursor-pointer"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] cursor-pointer"
           >
             <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Edit</span>
@@ -570,7 +570,7 @@ function ReviewSession({
               aria-label="Filter review queue by deck"
               value={deckId ?? ''}
               onChange={(e) => onSelectDeck(e.target.value || null)}
-              className="min-h-[40px] rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+              className="min-h-[44px] rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
             >
               <option value="">All due decks</option>
               {decks.map((d) => (

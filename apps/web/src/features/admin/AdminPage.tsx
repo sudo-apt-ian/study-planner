@@ -183,7 +183,7 @@ export function AdminPage() {
                             role: event.target.value as Role,
                           })
                         }
-                        className="min-h-[38px] rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] disabled:opacity-60 cursor-pointer"
+                        className="min-h-[44px] rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] disabled:opacity-60 cursor-pointer"
                       >
                         <option value="member">Member</option>
                         <option value="admin">Admin</option>
@@ -207,7 +207,7 @@ export function AdminPage() {
                               ? 'Cannot delete the last admin'
                               : 'Delete account'
                         }
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--color-danger-border)] px-2.5 text-xs font-semibold text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-danger-border)] px-2.5 text-xs font-semibold text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Delete
@@ -224,7 +224,7 @@ export function AdminPage() {
       <button
         type="button"
         onClick={() => navigate('/decks')}
-        className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 text-sm font-medium text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] cursor-pointer"
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 text-sm font-medium text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] cursor-pointer"
       >
         <UserPlus className="h-4 w-4" aria-hidden="true" />
         Back to decks

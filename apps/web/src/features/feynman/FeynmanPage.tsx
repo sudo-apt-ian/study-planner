@@ -461,7 +461,7 @@ export function FeynmanPage() {
           <button
             type="button"
             onClick={() => setLanguage('en')}
-            className={`min-h-[36px] rounded-lg px-3 py-1.5 transition-colors cursor-pointer ${
+            className={`min-h-[44px] rounded-lg px-3 py-1.5 transition-colors cursor-pointer ${
               language === 'en'
                 ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
                 : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
@@ -472,7 +472,7 @@ export function FeynmanPage() {
           <button
             type="button"
             onClick={() => setLanguage('tl')}
-            className={`min-h-[36px] rounded-lg px-3 py-1.5 transition-colors cursor-pointer ${
+            className={`min-h-[44px] rounded-lg px-3 py-1.5 transition-colors cursor-pointer ${
               language === 'tl'
                 ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
                 : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
@@ -553,7 +553,7 @@ export function FeynmanPage() {
                       setSourceCardId('');
                       if (e.target.value) setTargetDeckId(e.target.value);
                     }}
-                    className="min-h-[40px] w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+                    className="min-h-[44px] w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                   >
                     <option value="">Freeform topic (no linked card)</option>
                     {decks.map((d) => (
@@ -572,7 +572,7 @@ export function FeynmanPage() {
                     value={sourceCardId}
                     disabled={!sourceDeckId || sourceCards.length === 0}
                     onChange={(e) => setSourceCardId(e.target.value)}
-                    className="min-h-[40px] w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs text-[var(--color-ink)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+                    className="min-h-[44px] w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-xs text-[var(--color-ink)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                   >
                     <option value="">
                       {!sourceDeckId
@@ -744,7 +744,7 @@ export function FeynmanPage() {
                     textareaRef.current?.focus();
                     textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                   }}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] cursor-pointer"
                 >
                   Refine &amp; try Pass #{passCount + 1}
                 </button>
@@ -829,7 +829,7 @@ export function FeynmanPage() {
                         aria-label="Target deck for saved Feynman flashcards"
                         value={targetDeckId}
                         onChange={(e) => setTargetDeckId(e.target.value)}
-                        className="min-h-[38px] rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-medium text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+                        className="min-h-[44px] rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-medium text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                       >
                         {decks.map((d) => (
                           <option key={d.id} value={d.id}>
@@ -864,7 +864,7 @@ export function FeynmanPage() {
                             type="button"
                             disabled={saved || createCard.isPending || decks.length === 0}
                             onClick={() => void handleSaveSuggestedCard(suggested, index)}
-                            className={`inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-default ${
+                            className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-default ${
                               saved
                                 ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
                                 : 'bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-50'
@@ -990,7 +990,7 @@ export function FeynmanPage() {
                         type="button"
                         onClick={() => handleEditHistory(entry)}
                         aria-label={`Edit ${entry.topic}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--color-ink-muted)] hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)] cursor-pointer"
+                        className="flex h-11 w-11 items-center justify-center rounded-md text-[var(--color-ink-muted)] hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)] cursor-pointer"
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -998,7 +998,7 @@ export function FeynmanPage() {
                         type="button"
                         onClick={() => handleDeleteHistory(entry.id)}
                         aria-label={`Remove ${entry.topic} from recent notes`}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--color-ink-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-[var(--color-ink-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -1013,7 +1013,7 @@ export function FeynmanPage() {
                 <button
                   type="button"
                   onClick={exportFeynmanHistory}
-                  className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  className="min-h-[44px] rounded-lg border border-[var(--color-border)] px-3 text-xs font-semibold cursor-pointer"
                 >
                   Export notes
                 </button>
@@ -1021,7 +1021,7 @@ export function FeynmanPage() {
               <button
                 type="button"
                 onClick={openFeynmanImport}
-                className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                className="min-h-[44px] rounded-lg border border-[var(--color-border)] px-3 text-xs font-semibold cursor-pointer"
               >
                 Import notes
               </button>

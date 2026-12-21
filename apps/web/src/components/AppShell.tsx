@@ -127,9 +127,16 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:min-h-[44px] focus:rounded-lg focus:bg-[var(--color-surface-elevated)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[var(--color-ink)] focus:ring-2 focus:ring-[var(--color-accent)]"
+      >
+        Skip to content
+      </a>
+
       {/* Mobile sticky top bar */}
       <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)]/95 px-4 py-2.5 backdrop-blur-sm md:hidden">
-        <Link to="/decks" className="flex items-center gap-2.5 min-w-0">
+        <Link to="/decks" className="flex min-h-[44px] items-center gap-2.5 min-w-0">
           <LiripLogo className="h-8 w-8 shrink-0" />
           <span className="font-serif-display text-2xl leading-none text-[var(--color-ink)]">
             Lirip
@@ -241,7 +248,7 @@ export function AppShell() {
       >
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-1.5">
-            <Link to="/decks" className="flex items-center gap-2.5 min-w-0">
+            <Link to="/decks" className="flex min-h-[44px] items-center gap-2.5 min-w-0">
               <LiripLogo className="h-8 w-8 shrink-0" />
               <span className="font-serif-display text-2xl leading-none text-[var(--color-ink)]">
                 Lirip
@@ -254,7 +261,7 @@ export function AppShell() {
                   onClick={() => timer.setAmbientSound('off')}
                   aria-label={`Mute ${timer.ambientSound} ambient sound`}
                   title={`Playing ${timer.ambientSound} — click to mute`}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--color-accent-soft)] text-[var(--color-accent)] hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                  className="flex h-11 w-11 items-center justify-center rounded-lg bg-[var(--color-accent-soft)] text-[var(--color-accent)] hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
                 >
                   <Volume2 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -264,7 +271,7 @@ export function AppShell() {
                 onClick={() => setShortcutsOpen(true)}
                 aria-label="Keyboard shortcuts and SM-2 guide"
                 title="Shortcuts & SM-2 guide (?)"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
               >
                 <HelpCircle className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -273,7 +280,7 @@ export function AppShell() {
                 onClick={toggleTheme}
                 aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                 title={theme === 'dark' ? 'Light mode' : 'Dark study mode'}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
               >
                 {theme === 'dark' ? (
                   <Sun className="h-4 w-4" aria-hidden="true" />
@@ -287,7 +294,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-ink-muted)] hover:border-[var(--color-ink-muted)]/40 hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+            className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-ink-muted)] hover:border-[var(--color-ink-muted)]/40 hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
           >
             <span className="flex items-center gap-2 truncate">
               <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -305,7 +312,7 @@ export function AppShell() {
                 to={to}
                 className={({ isActive }) =>
                   [
-                    'flex min-h-[40px] items-center gap-3 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
+                    'flex min-h-[44px] items-center gap-3 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
                     isActive
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] font-semibold'
                       : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)]',
@@ -356,7 +363,7 @@ export function AppShell() {
                   type="button"
                   onClick={timer.toggleStartPause}
                   aria-label={timer.isRunning ? 'Pause timer' : 'Resume timer'}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white cursor-pointer ${
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white cursor-pointer ${
                     isBreak ? 'bg-[var(--color-focus-amber)]' : 'bg-[var(--color-accent)]'
                   }`}
                 >
@@ -407,7 +414,7 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 Sign out
@@ -417,7 +424,11 @@ export function AppShell() {
         </div>
       </aside>
 
-      <main className="flex-1 min-w-0 px-4 py-6 pb-24 md:p-10 max-w-6xl w-full mx-auto">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 min-w-0 px-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] pt-6 md:p-10 md:pb-10 max-w-6xl w-full mx-auto"
+      >
         {connectionDegraded && (
           <div
             role="status"
@@ -433,7 +444,7 @@ export function AppShell() {
       {/* Mobile sticky bottom navigation bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-30 grid grid-cols-6 border-t border-[var(--color-border)] bg-[var(--color-surface-elevated)]/95 backdrop-blur-sm md:hidden"
+        className="fixed bottom-0 inset-x-0 z-30 grid grid-cols-6 border-t border-[var(--color-border)] bg-[var(--color-surface-elevated)]/95 backdrop-blur-sm pb-[env(safe-area-inset-bottom,0px)] md:hidden"
       >
         {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink

@@ -83,12 +83,20 @@ The Stats page was rendered against the local API with 9 focus sessions in 2025 
 - Review screen: a polite live region announces the current card position; the inactive 3D face is `aria-hidden` so screen readers do not read both sides of the card.
 - Charts: `role="img"` with descriptive labels, plus a visually available daily data table; the heatmap exposes a summary label.
 
+### Touch target and keyboard polish (local)
+
+- Added a keyboard skip link to `#main-content` in `AppShell`; a full reload + Tab then Enter moves focus from the skip link to `<main id="main-content">`, and the link is 44px tall when focused.
+- Brought interactive controls up to a 44px minimum: sidebar quick-jump/nav/sign-out, theme/help/ambient buttons, timer control, daily-goal edit/options, deck card actions, tag pills, retry/start buttons, Cram/Feynman/Admin/Groups/Pomodoro controls, and the Stats year selector (`2026` is now 64×44). The Feynman **Import notes** button is now 123×44.
+- The Decks page at 1280×900 and 390×844 shows zero contrast failures, zero sub-44 interactive targets, and no horizontal overflow. `/review`, `/groups`, and `/pomodoro` also passed the same audit; `/feynman` had one 38px control before this pass and now passes.
+- The contribution heatmap uses 14×14 visual grid cells (GitHub-style density graph) with date `aria-label`s and focus rings. This is a deliberate data-density tradeoff; a larger hit area would require a list/table fallback on narrow screens.
+- `impeccable detect` returns `[]` for `/auth` at 1280×900 and 390×844.
+
 ### Remaining manual a11y pass
 
 Run an automated scan (for example axe DevTools or `@axe-core/cli`) against `/decks`, `/review`, `/pomodoro`, and `/stats`, then test with a keyboard-only and screen-reader pass. Pay particular attention to:
 
 - Focus visibility on the custom 3D card and chart controls.
-- Color contrast for small muted text on the warmed background.
+- The 14×14 heatmap hit area on touch screens; consider a list/table fallback if this becomes a priority.
 - Screen-reader order in the review session (flip → rate → next card).
 
 ## End-to-end manual checklist

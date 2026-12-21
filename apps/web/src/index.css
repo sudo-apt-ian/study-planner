@@ -10,7 +10,7 @@
   --color-accent: #1b6b52;
   --color-accent-hover: #14533f;
   --color-accent-soft: #e6f3ee;
-  --color-focus-amber: #c97a1a;
+  --color-focus-amber: #9a5a0f;
   --color-focus-amber-soft: #fdf3e4;
   --color-focus-amber-border: #f1d3a8;
   --color-danger: #c43d32;
@@ -69,6 +69,43 @@ body {
   transition: background-color 180ms ease, color 180ms ease;
 }
 
+::placeholder {
+  color: var(--color-ink-muted);
+  opacity: 1;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+img,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
 ::selection {
   background-color: var(--color-accent-soft);
   color: var(--color-accent);
@@ -91,6 +128,15 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
   .card-flip-inner {
     transition: none;
   }

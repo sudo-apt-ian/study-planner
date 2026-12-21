@@ -360,7 +360,7 @@ export function ContributionYearSelector({
           type="button"
           onClick={() => onChange(option)}
           aria-pressed={option === year}
-          className={`shrink-0 rounded-md px-2 py-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
+          className={`min-h-[44px] min-w-[44px] shrink-0 rounded-md px-3 py-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
             option === year
               ? 'bg-[var(--color-accent)] text-[var(--color-surface)]'
               : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)]'

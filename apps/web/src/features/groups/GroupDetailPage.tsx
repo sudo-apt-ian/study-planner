@@ -357,7 +357,7 @@ export function GroupDetailPage() {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setActiveTab(tabKey)}
-                  className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer ${
+                  className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer ${
                     selected
                       ? 'bg-[var(--color-accent)] text-white'
                       : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)]'
@@ -639,7 +639,7 @@ export function GroupDetailPage() {
                               <button
                                 type="button"
                                 onClick={() => openQuiz(quiz.id)}
-                                className="min-h-[40px] rounded-lg bg-[var(--color-accent)] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
+                                className="min-h-[44px] rounded-lg bg-[var(--color-accent)] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] cursor-pointer"
                               >
                                 View results
                               </button>
@@ -652,7 +652,7 @@ export function GroupDetailPage() {
                                       onSuccess: (data) => openQuiz(data.quiz.id),
                                     })
                                   }
-                                  className="min-h-[40px] rounded-lg border border-[var(--color-border)] px-3.5 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                                  className="min-h-[44px] rounded-lg border border-[var(--color-border)] px-3.5 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                                 >
                                   {replayQuiz.isPending ? 'Creating…' : 'Create again'}
                                 </button>
@@ -662,7 +662,7 @@ export function GroupDetailPage() {
                             <button
                               type="button"
                               onClick={() => openQuiz(quiz.id)}
-                              className="min-h-[40px] rounded-lg border border-[var(--color-border)] px-3.5 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] cursor-pointer"
+                              className="min-h-[44px] rounded-lg border border-[var(--color-border)] px-3.5 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)] cursor-pointer"
                             >
                               {quiz.status === 'lobby' ? 'Open lobby' : 'Open quiz'}
                             </button>

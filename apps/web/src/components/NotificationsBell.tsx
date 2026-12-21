@@ -125,7 +125,7 @@ export function NotificationsBell({
               type="button"
               onClick={() => markAll.mutate()}
               disabled={markAll.isPending || unreadCount === 0}
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-md px-2 text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-md px-2 text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
             >
               <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Mark all read
