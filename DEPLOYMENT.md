@@ -5,7 +5,7 @@ Study Planner is a three-part deployment:
 | Piece | Host | Notes |
 | --- | --- | --- |
 | Web app | Vercel | Static Vite build in `apps/web` |
-| API | Same Vercel project (serverless function) | Express in `api/index.mjs`; a separate Render/Railway API is supported as an alternative |
+| API | Same Vercel project (serverless function) | Express in `apps/api/src/index.ts` (configured by `vercel.json`); a separate Render/Railway API is supported as an alternative |
 | Database | Supabase (PostgreSQL) | Session Pooler connection string |
 
 The web app calls the API with `credentials: 'include'`, so the API must allow the web origin with credentials and must be served over HTTPS in production. The auth cookie is `HttpOnly`, `Secure`, and `SameSite=None` when `NODE_ENV=production`, which supports a cross-origin web/API setup.
@@ -24,7 +24,7 @@ DATABASE_URL='<supabase-session-pooler-uri>' \
   npm run db:migrate -w @study-planner/api
 ```
 
-The runner records applied files in `schema_migrations`, so it is safe to re-run. It applies `001_initial_schema.sql` (users, decks, cards, reviews, study sessions), `003_groups_quizzes.sql` (groups, memberships, quiz sessions/questions/answers), `004_quiz_templates.sql` (custom question source type and quiz templates), `005_quiz_modes.sql` (quiz/template settings), and `006_ready_presence.sql` (ready states and last-seen timestamps), and `007_notifications.sql` (notifications), and `008_reveal_delay.sql` (answer timestamps for reveal delays) and `009_group_question_bank.sql` (shared bank) and `010_quiz_teams.sql` (persisted team composition) and `011_enable_rls_quiz_teams.sql` (RLS on team rows). The stats endpoint only reads the base tables; the new group routes need migrations `003` through `011`.
+The runner records applied files in `schema_migrations`, so it is safe to re-run. It applies `001_initial_schema.sql` (users, decks, cards, reviews, study sessions), `003_groups_quizzes.sql` (groups, memberships, quiz sessions/questions/answers), `004_quiz_templates.sql` (custom question source type and quiz templates), `005_quiz_modes.sql` (quiz/template settings), and `006_ready_presence.sql` (ready states and last-seen timestamps), and `007_notifications.sql` (notifications), and `008_reveal_delay.sql` (answer timestamps for reveal delays) and `009_group_question_bank.sql` (shared bank) and `010_quiz_teams.sql` (persisted team composition) and `012_user_roles.sql` (user roles). The stats endpoint only reads the base tables; the new group routes need migrations `003` through `011`, and role-based APIs use `012`.
 
 5. Confirm the migration output ends with `All migrations up to date.` and that Supabase shows the tables.
 
@@ -90,7 +90,7 @@ VITE_API_URL=https://<api-host>/api
 
 ### Option: Vercel single project (web + serverless API)
 
-The included `vercel.json` builds shared → API → web, outputs `apps/web/dist`, and routes `/api/*` to the `api/index.mjs` serverless function, which wraps the Express app. Use this when you want one Vercel project.
+The included `vercel.json` builds shared → API → web, outputs `apps/web/dist`, and routes `/api/*` to the `api` service (`apps/api`, entrypoint `src/index.ts`), which wraps the Express app. Use this when you want one Vercel project.
 
 Vercel project settings:
 
@@ -122,7 +122,7 @@ After deploying, check:
 - `https://<project>/api/health/db` → 200 with `database: "connected"` (503 shows the database error).
 - Sign in and open `/decks`, `/review`, `/pomodoro`, and `/stats`.
 
-If the build fails in `npm run build -w @study-planner/shared`, the Vercel Root Directory is almost certainly set to `apps/web` instead of the repository root; the npm workspaces are defined at the root. Also keep `api/index.mjs` committed — the `/api` rewrite depends on it.
+If the build fails in `npm run build -w @study-planner/shared`, the Vercel Root Directory is almost certainly set to `apps/web` instead of the repository root; the npm workspaces are defined at the root. Also keep the `api` service entrypoint (`apps/api/src/index.ts`) and the `vercel.json` service config committed — the `/api` rewrite depends on them; do not create a root `api/index.mjs`.
 
 ---
 

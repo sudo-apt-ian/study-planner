@@ -248,7 +248,7 @@ Study Planner/
     │   │   │       ├── 008_reveal_delay.sql
         │   │   │       ├── 009_group_question_bank.sql
         │   │   │       ├── 010_quiz_teams.sql
-        │   │   │       └── 011_enable_rls_quiz_teams.sql
+        │   │   │       └── 012_user_roles.sql
     │   │   ├── lib/auth.ts               # scrypt hashing + HS256 JWT + tests
     │   │   ├── middleware/               # requireAuth, validateBody, errorHandler
     │   │   └── routes/                   # health, auth, decks, cards, groups, sessions
@@ -399,7 +399,7 @@ npm test
 ## Deployment Plan
 
 1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`), templates/custom questions (`004_quiz_templates.sql`), quiz modes/settings (`005_quiz_modes.sql`), and ready/presence (`006_ready_presence.sql`), and notifications (`007_notifications.sql`), and answer timestamps for reveal delays (`008_reveal_delay.sql`).
-2. **Vercel (web + serverless API)**: Import the repository with **Root Directory = repo root**, Framework Preset **Other**, Build Command `npm run build`, and Output Directory `apps/web/dist`. Add `DATABASE_URL`, `JWT_SECRET`, and `NODE_ENV=production` (plus optional `CORS_ORIGIN`). The committed `vercel.json` routes `/api/*` to `api/index.mjs`; do **not** set `VITE_API_URL` for this setup. Vercel does not run migrations, so run them against Supabase before first use.
+2. **Vercel (web + serverless API)**: Import the repository with **Root Directory = repo root**, Framework Preset **Other**, Build Command `npm run build`, and Output Directory `apps/web/dist`. Add `DATABASE_URL`, `JWT_SECRET`, and `NODE_ENV=production` (plus optional `CORS_ORIGIN`). The committed `vercel.json` routes `/api/*` to the `api` service (`apps/api`, entrypoint `src/index.ts`); do **not** set `VITE_API_URL` for this setup. Vercel does not run migrations, so run them against Supabase before first use.
 3. **Check the deploy**: `/api/health` → 200, `/api/health/db` → 200, sign up, create a group and a quiz, and confirm the live room/leaderboard. A 503 from `/api/health/db` means the DB URI or Supabase connection is wrong; a missing `users` table means the migration did not run.
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the full guide, including Supabase pooler setup, environment variables, cookie/CORS notes, post-deploy smoke tests, and troubleshooting. The separate Render/Railway API + Vercel frontend option is still documented there for a split deployment; that setup requires `VITE_API_URL` and CORS.
