@@ -89,6 +89,7 @@ flowchart LR
 - Create, edit, and delete cards with optional tags.
 - Full-text search (`front` / `back`) and tag chip filtering.
 - RFC 4180 CSV bulk import (with row-level validation preview) and CSV export.
+- **Deck JSON export/import:** save a deck and all its cards as JSON, then import them into a new deck.
 
 ### 2. Spaced Repetition Review (SM-2)
 - Pure SM-2 scheduling engine storing `interval`, `easeFactor` (default `2.5`, floor `1.3`), `repetitions`, and `dueDate` on each card.
