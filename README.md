@@ -191,6 +191,47 @@ This README contains the full plan inventory. The detailed sections remain the s
 | Deck sharing / public read-only deck links | Backlog | Small Improvements / Backlog |
 | Dark mode theme toggle | Backlog | Small Improvements / Backlog |
 
+### Recommended next plans
+
+These are the operational and next-step plans, in priority order:
+
+1. **Account policy / registration control** — Public registration is currently open. Decide whether the app is private-only or open. For a private beta, add an invite code, admin-created accounts, or a registration toggle; keep admin account creation/bootstrap documented.
+2. **Runtime/integration QA for group and quiz flows** — Stand up a real Postgres/Supabase branch, apply `001`–`012`, seed two accounts, and run the critical create/join → ready → start → answer → finish → results/export path. Add Postgres integration tests, a two-account browser smoke test, and CI coverage. This blocks trust in ready/presence, notifications, leaderboards, results/export, teams, and replay against real data.
+3. **Operational basics** — Database backups and a restore test, error monitoring/health alerts, auth rate limiting, and security headers/CSP. Verify recovery from a bad deploy or migration.
+4. **Performance** — Split the 602 kB main chunk (vendor/route chunks or manual chunking) and re-run the build/lazy-chunk check. Do this after the beta flow is stable.
+5. **Account-backed Cram/Feynman sync** — Move recent plans, past sessions, and Feynman notes from device-local storage into authenticated per-user storage with migration/import and merge/conflict behavior; keep local storage as an offline fallback.
+
+### Master plan index
+
+| Plan area | Status | Detail |
+| --- | --- | --- |
+| Whole-system build milestones A–H | Done; live DB/group E2E pending | Whole-System Build Plan & Milestones |
+| Runtime QA for migrations `003`–`007` and the two-account group checklist | Next | Improvement Plan, item 1 |
+| Post-quiz review + “Study what I missed” | Implemented; live QA pending | Idea 1 |
+| Host-authored questions and question reuse | Implemented; live QA pending | Idea 2 |
+| More quiz modes, including teams | Implemented (teams/reveal delay); sudden death planned | Idea 3 |
+| Better live feel: ready state, presence, lighter updates | Implemented; SSE deferred | Idea 4 |
+| Social and engagement features | Implemented; email/push planned | Idea 5 |
+| Host results dashboard | Implemented; live QA pending | Idea 6 |
+| Group quiz history & replay | Implemented; live QA pending | Group quiz history & replay |
+| Team quiz mode | Implemented; live QA pending | Idea 3 |
+| Sudden-death quiz mode | Planned | Idea 3 / roadmap P3 |
+| Mixed deck + custom quizzes and shared/host question bank | Implemented | Idea 2 / Idea 4 |
+| SSE/WebSockets or reduced polling | Implemented (reduced polling); SSE deferred | Idea 4 / roadmap P5 |
+| Email/push notifications | Planned (browser notifications implemented) | Roadmap P6 |
+| More achievement/streak/challenge rules | Planned | Roadmap P7 |
+| Admin accounts and roles | Implemented; account created | Admin Accounts and Roles |
+| Admin account deletion/cleanup | Implemented in UI with self/last-admin guards | Admin Accounts and Roles |
+| Account-backed Cram history and server sync | Planned | Remaining platform work below |
+| Offline-first review queue & background sync (PWA + IndexedDB) | Backlog | Small Improvements / Backlog |
+| Daily study goals and scheduled review reminders | Backlog | Small Improvements / Backlog |
+| Markdown/code-block flashcards | Backlog | Small Improvements / Backlog |
+| Deck sharing / public read-only deck links | Backlog | Small Improvements / Backlog |
+| Dark mode theme toggle | Backlog | Small Improvements / Backlog |
+| Account policy / registration control | Planned (currently open) | Recommended next plans |
+| Backups/restore, error monitoring, rate limiting, CSP/headers | Planned | Recommended next plans |
+| Bundle splitting / vendor chunks | Backlog | Recommended next plans |
+
 ### Completed platform work
 
 - **Admin accounts and roles:** added `users.role`, database-backed role checks, admin-only APIs, a protected `/admin` page, role promotion/demotion with last-admin protection, and an `npm run admin:create` bootstrap script. Admins can delete non-admin accounts from `/admin`; self-delete and last-admin deletion are blocked. The account `iancabral977@gmail.com` exists as admin. All non-admin accounts were deleted in a one-off cleanup, leaving only the admin account.
