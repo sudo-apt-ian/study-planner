@@ -75,3 +75,43 @@ adminRouter.patch(
     res.json({ user: mapAdminUser(updated) });
   },
 );
+
+adminRouter.delete('/users/:id', async (req, res) => {
+  const targetId = req.params.id;
+  if (!z.string().uuid().safeParse(targetId).success) {
+    throw new AppError(400, 'INVALID_ID', 'Valid user id is required');
+  }
+
+  const { rows } = await query<AdminUserRow>(
+    'SELECT id, email, name, role, created_at FROM users WHERE id = $1',
+    [targetId],
+  );
+  const target = rows[0];
+  if (!target) {
+    throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
+  }
+
+  if (target.id === req.user!.id) {
+    throw new AppError(409, 'SELF_DELETE', 'You cannot delete your own account');
+  }
+
+  if (target.role === 'admin') {
+    const { rows: adminRows } = await query<{ count: number }>(
+      'SELECT COUNT(*)::int AS count FROM users WHERE role = $1',
+      ['admin'],
+    );
+    if ((adminRows[0]?.count ?? 0) <= 1) {
+      throw new AppError(409, 'LAST_ADMIN', 'Cannot remove the last admin');
+    }
+  }
+
+  const { rows: deletedRows } = await query<AdminUserRow>(
+    'DELETE FROM users WHERE id = $1 RETURNING id, email, name, role, created_at',
+    [targetId],
+  );
+  const deleted = deletedRows[0];
+  if (!deleted) {
+    throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
+  }
+  res.json({ deleted: mapAdminUser(deleted) });
+});

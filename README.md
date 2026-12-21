@@ -153,8 +153,9 @@ flowchart LR
 
 ### 8. Admin Accounts and Roles
 - `users.role` is now a first-class field (`member` or `admin`), and every authenticated request checks the current role from the database rather than trusting the JWT.
-- Admin-only API: `GET /api/admin/users` lists accounts and `PATCH /api/admin/users/:id/role` changes a user’s role. The last admin cannot be demoted.
+- Admin-only API: `GET /api/admin/users` lists accounts, `PATCH /api/admin/users/:id/role` changes a user’s role, and `DELETE /api/admin/users/:id` deletes a non-admin account. The last admin cannot be demoted or deleted, and admins cannot delete themselves.
 - `/admin` is a protected page that lists accounts and lets an admin change roles; the Admin navigation item appears only for admin users.
+- Admins can also delete a non-admin account from `/admin` after confirmation. Self-delete and deleting the last admin are disabled/blocked.
 - Bootstrap/create an admin with `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optional `ADMIN_NAME`, then run `npm run admin:create -w @study-planner/api`. This upserts the account and sets its password and role.
 - The account `iancabral977@gmail.com` exists with the `admin` role and was verified through login, `/api/admin/users`, and the `/admin` UI.
 
@@ -182,7 +183,7 @@ This README contains the full plan inventory. The detailed sections remain the s
 | Social and engagement features | Implemented; more rules planned | Idea 5 |
 | Host results dashboard | Implemented; live QA pending | Idea 6 |
 | Admin accounts and roles | Implemented; account created | Admin Accounts and Roles |
-| Admin account deletion/cleanup | Completed one-off; no UI delete action | Admin Accounts and Roles |
+| Admin account deletion/cleanup | Implemented in UI with self/last-admin guards | Admin Accounts and Roles |
 | Account-backed Cram history and server sync | Planned | Remaining platform work below |
 | Offline-first review queue & background sync (PWA + IndexedDB) | Backlog | Small Improvements / Backlog |
 | Daily study goals and scheduled review reminders | Backlog | Small Improvements / Backlog |
@@ -192,7 +193,7 @@ This README contains the full plan inventory. The detailed sections remain the s
 
 ### Completed platform work
 
-- **Admin accounts and roles:** added `users.role`, database-backed role checks, admin-only APIs, a protected `/admin` page, role promotion/demotion with last-admin protection, and an `npm run admin:create` bootstrap script. The account `iancabral977@gmail.com` exists as admin. All non-admin accounts were deleted in a one-off cleanup, leaving only the admin account.
+- **Admin accounts and roles:** added `users.role`, database-backed role checks, admin-only APIs, a protected `/admin` page, role promotion/demotion with last-admin protection, and an `npm run admin:create` bootstrap script. Admins can delete non-admin accounts from `/admin`; self-delete and last-admin deletion are blocked. The account `iancabral977@gmail.com` exists as admin. All non-admin accounts were deleted in a one-off cleanup, leaving only the admin account.
 
 ### Remaining platform work
 
