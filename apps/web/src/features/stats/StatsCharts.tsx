@@ -1,5 +1,6 @@
 import type { DailyActivity, HeatmapDay } from '@study-planner/shared';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   buildContributionGrid,
   contributionLevel,
@@ -376,6 +377,42 @@ export function ContributionYearSelector({
 export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
   const [selectedDay, setSelectedDay] = useState<HeatmapDay | null>(null);
   const [showHelp, setShowHelp] = useState(false);
+  const getCompact = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia('(min-width: 1100px)').matches;
+  const [isCompact, setIsCompact] = useState(getCompact);
+  const [columns, setColumns] = useState(() => (getCompact() ? 53 : 7));
+  const [startWeek, setStartWeek] = useState(0);
+  const heatmapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1100px)');
+    const update = () => setIsCompact(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    if (isCompact) {
+      setColumns(53);
+      return;
+    }
+
+    const element = heatmapRef.current;
+    if (!element) return;
+
+    const updateColumns = () => {
+      const available = Math.max(0, element.clientWidth - 28 - 8);
+      const next = Math.max(4, Math.min(18, Math.floor((available + 3) / 47)));
+      setColumns(next);
+    };
+
+    updateColumns();
+    const observer = new ResizeObserver(updateColumns);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [isCompact]);
 
   if (data.length === 0) {
     return (
@@ -387,58 +424,99 @@ export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
 
   const grid = buildContributionGrid(data);
   const activeDays = countContributionDays(data);
+  const maxStart = Math.max(0, grid.weeks.length - columns);
+  const start = Math.min(startWeek, maxStart);
+  const endWeek = Math.min(start + columns, grid.weeks.length);
+  const visibleWeeks = grid.weeks.slice(start, start + columns);
+  const showPager = !isCompact && grid.weeks.length > columns;
+  const cellClass = isCompact ? 'h-[14px] w-[14px]' : 'h-[44px] w-[44px]';
+  const columnClass = isCompact ? 'w-[14px]' : 'w-[44px]';
+  const rowClass = isCompact ? 'h-[14px]' : 'h-[44px]';
 
   return (
-      <div>
-        <p className="mb-2 text-xs text-[var(--color-ink-muted)] min-[1100px]:hidden">
-          Swipe the graph to explore days.
-        </p>
-        <div className="scrollbar-subtle overflow-x-auto pb-2">
-        <div className="min-w-[940px]">
-          <div
-            role="group"
-            aria-label="Contribution graph for the last 365 days"
-            className="flex"
+    <div>
+      {showPager && (
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setStartWeek(Math.max(0, start - columns))}
+            disabled={start === 0}
+            aria-label="Show earlier weeks"
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
           >
-            <div className="w-7 shrink-0" aria-hidden="true" />
-            <div className="flex gap-[3px]">
-              {Array.from({ length: 53 }, (_, weekIndex) => {
-                const label = grid.monthLabels.find((item) => item.weekIndex === weekIndex);
-                return (
-                  <div
-                    key={weekIndex}
-                    className="w-[44px] shrink-0 text-[10px] font-medium leading-none text-[var(--color-ink-muted)] min-[1100px]:w-[20px]"
-                  >
-                    {label?.label ?? ''}
-                  </div>
-                );
-              })}
-            </div>
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <span
+            className="text-xs font-medium text-[var(--color-ink-muted)]"
+            aria-live="polite"
+          >
+            Weeks {start + 1}–{endWeek} of {grid.weeks.length}
+          </span>
+          <button
+            type="button"
+            onClick={() => setStartWeek(Math.min(maxStart, start + columns))}
+            disabled={start + columns >= grid.weeks.length}
+            aria-label="Show later weeks"
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      <div ref={heatmapRef} className="pb-2">
+        <div
+          role="group"
+          aria-label={
+            showPager
+              ? `Contribution graph, weeks ${start + 1} to ${endWeek} of ${grid.weeks.length}`
+              : 'Contribution graph for the last 365 days'
+          }
+          className="flex"
+        >
+          <div className="w-7 shrink-0" aria-hidden="true" />
+          <div className="flex gap-[3px]">
+            {visibleWeeks.map((_week, index) => {
+              const weekIndex = start + index;
+              const label = grid.monthLabels.find(
+                (item) => item.weekIndex === weekIndex,
+              );
+              return (
+                <div
+                  key={weekIndex}
+                  className={`${columnClass} shrink-0 text-[10px] font-medium leading-none text-[var(--color-ink-muted)]`}
+                >
+                  {label?.label ?? ''}
+                </div>
+              );
+            })}
           </div>
+        </div>
 
-          <div className="flex">
-            <div className="w-7 shrink-0">
-              {Array.from({ length: 7 }, (_, row) => {
-                const label = grid.weekdayLabels.find((item) => item.row === row);
-                return (
-                  <div
-                    key={row}
-                    className="flex h-[44px] items-center text-[10px] leading-none text-[var(--color-ink-muted)] min-[1100px]:h-[20px]"
-                  >
-                    {label?.label ?? ''}
-                  </div>
-                );
-              })}
-            </div>
-            <div className="flex gap-[3px]">
-              {grid.weeks.map((week, weekIndex) => (
+        <div className="flex">
+          <div className="w-7 shrink-0">
+            {Array.from({ length: 7 }, (_, row) => {
+              const label = grid.weekdayLabels.find((item) => item.row === row);
+              return (
+                <div
+                  key={row}
+                  className={`flex ${rowClass} items-center text-[10px] leading-none text-[var(--color-ink-muted)]`}
+                >
+                  {label?.label ?? ''}
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex gap-[3px]">
+            {visibleWeeks.map((week, index) => {
+              const weekIndex = start + index;
+              return (
                 <div key={weekIndex} className="flex flex-col gap-[3px]">
                   {week.map((day, rowIndex) => {
                     if (!day) {
                       return (
                         <span
                           key={`empty-${weekIndex}-${rowIndex}`}
-                          className="h-[44px] w-[44px] rounded-[3px] min-[1100px]:h-[20px] min-[1100px]:w-[20px]"
+                          className={`${cellClass} rounded-[3px]`}
                           style={{ backgroundColor: 'var(--heat-0)' }}
                         />
                       );
@@ -455,14 +533,14 @@ export function ActivityHeatmap({ data }: { data: HeatmapDay[] }) {
                         onFocus={() => setSelectedDay(day)}
                         title={`${formatDateLabel(day.date, { year: true })}: ${day.reviews} reviews, ${day.focusMinutes} min focused`}
                         aria-label={`${formatDateLabel(day.date, { year: true })}: ${day.reviews} reviews, ${day.focusMinutes} minutes focused`}
-                        className="h-[44px] w-[44px] rounded-[3px] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-ink)] min-[1100px]:h-[20px] min-[1100px]:w-[20px]"
+                        className={`${cellClass} rounded-[3px] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-ink)]`}
                         style={{ backgroundColor: HEATMAP_LEVEL_VARS[level] ?? 'var(--heat-0)' }}
                       />
                     );
                   })}
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
         </div>
       </div>
