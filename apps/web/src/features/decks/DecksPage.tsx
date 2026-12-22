@@ -550,6 +550,10 @@ export function DecksPage() {
                     Add card
                   </button>
                 </div>
+                <p className="w-full text-xs text-[var(--color-ink-muted)]">
+                  Import a .csv with front/back columns or a .json deck export. PDF, DOC, and PPTX
+                  files are not imported in this build.
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">

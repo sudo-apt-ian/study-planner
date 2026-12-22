@@ -3,7 +3,7 @@ import type {
   AiTutorLanguage,
   AiTutorMode,
 } from '@study-planner/shared';
-import { Brain, Lightbulb, Loader2, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Brain, Lightbulb, Loader2, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { RichCardText } from '@/lib/cardText';
 import { gsap, MOTION_CONDITIONS, useGSAP } from '@/lib/gsap';
@@ -59,9 +59,25 @@ export function CardTutorPanel({ cardId }: CardTutorPanelProps) {
     { scope: panelRef, dependencies: [activeKey, Boolean(activeResult)] },
   );
 
-  if (!aiStatus.data?.enabled) {
-    return null;
-  }
+  if (aiStatus.isLoading) return null;
+
+    if (!aiStatus.data?.enabled) {
+      return (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3.5 text-xs text-[var(--color-ink-muted)]"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
+          <div>
+            <p className="font-semibold text-[var(--color-ink)]">AI Tutor is not configured</p>
+            <p className="mt-1">
+              This server has no AI key set. Add <code className="font-mono">GEMINI_API_KEY</code> or{' '}
+              <code className="font-mono">GROQ_API_KEY</code> to the API environment and restart/redeploy to enable explanations, mnemonics, and examples.
+            </p>
+          </div>
+        </div>
+      );
+    }
 
   async function requestTutor(mode: AiTutorMode, nextLanguage: AiTutorLanguage) {
     setActiveMode(mode);
