@@ -9,6 +9,7 @@ import {
   Search,
   Sparkles,
   Timer,
+  FileText,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ import { exportCardsToCsv } from '@/lib/csv';
 import { gsap, MOTION_CONDITIONS, useGSAP } from '@/lib/gsap';
 import { CardFormModal } from './CardFormModal';
 import { CsvImportModal } from './CsvImportModal';
+import { DocumentImportModal } from './DocumentImportModal';
 import { DeckFormModal } from './DeckFormModal';
 import { STARTER_DECKS, type StarterDeckTemplate } from './starterDecks';
 import {
@@ -82,6 +84,7 @@ export function DecksPage() {
     card: null,
   });
   const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const [documentModalOpen, setDocumentModalOpen] = useState(false);
   const deckFileRef = useRef<HTMLInputElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const hasAnimatedDecksRef = useRef(false);
@@ -517,6 +520,14 @@ export function DecksPage() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setDocumentModalOpen(true)}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3.5 py-2 text-xs font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
+                  >
+                    <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                    Import document
+                  </button>
+                  <button
+                    type="button"
                     disabled={cards.length === 0}
                     onClick={handleExportCsv}
                     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3.5 py-2 text-xs font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer"
@@ -551,8 +562,7 @@ export function DecksPage() {
                   </button>
                 </div>
                 <p className="w-full text-xs text-[var(--color-ink-muted)]">
-                  Import a .csv with front/back columns or a .json deck export. PDF, DOC, and PPTX
-                  files are not imported in this build.
+                  Import a .csv with front/back columns or a .json deck export, or upload a PDF, DOC, DOCX, PPT, or PPTX to generate cards.
                 </p>
               </div>
 
@@ -769,6 +779,14 @@ export function DecksPage() {
               message: `Imported ${res.importedCount} card${res.importedCount === 1 ? '' : 's'}.`,
             });
           }}
+        />
+      )}
+
+      {documentModalOpen && activeDeck && (
+        <DocumentImportModal
+          deckId={activeDeck.id}
+          deckName={activeDeck.name}
+          onClose={() => setDocumentModalOpen(false)}
         />
       )}
 

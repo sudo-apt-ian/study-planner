@@ -5,11 +5,33 @@ import {
   type DeckWithCounts,
   type UpdateDeckInput,
 } from '@study-planner/shared';
-import { Router } from 'express';
-import { query } from '../db/pool.js';
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import multer from 'multer';
+import { env } from '../config/env.js';
+import { query, withTransaction } from '../db/pool.js';
+import { generateDocumentCards, SlidingWindowRateLimiter } from '../lib/aiClient.js';
+import { detectDocument, extractDocumentText } from '../lib/documentParser.js';
+import { generateLocalCards } from '../lib/localDocumentCards.js';
 import { requireAuth } from '../middleware/auth.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { validateBody } from '../middleware/validate.js';
+
+const documentUploadLimiter = new SlidingWindowRateLimiter(10, 60 * 60_000);
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+const MAX_INSERTED_CARDS = 200;
+
+const documentUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_DOCUMENT_BYTES, files: 1 },
+  fileFilter: (_req, file, callback) => {
+    const detection = detectDocument(file.originalname, file.mimetype);
+    if (detection.kind === 'unsupported') {
+      callback(new AppError(415, 'UNSUPPORTED_FILE_TYPE', detection.message));
+      return;
+    }
+    callback(null, true);
+  },
+});
 
 interface DeckRow {
   id: string;
@@ -134,6 +156,168 @@ decksRouter.patch('/:id', validateBody(updateDeckSchema), async (req, res) => {
 
   res.json({ deck: mapDeck(deck) });
 });
+
+interface InsertedCardRow {
+  id: string;
+  front: string;
+  back: string;
+  tags: string[];
+}
+
+function parseCardCount(value: unknown): number {
+  const parsed = Number.parseInt(String(value ?? '20'), 10);
+  if (!Number.isFinite(parsed)) return 20;
+  return Math.min(MAX_INSERTED_CARDS, Math.max(5, parsed));
+}
+
+function normalizeCardText(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+const uploadDocument = (req: Request, res: Response, next: NextFunction) => {
+  documentUpload.single('file')(req, res, (error) => {
+    if (!error) {
+      next();
+      return;
+    }
+    if (error instanceof AppError) {
+      next(error);
+      return;
+    }
+    const multerError = error as Error & { code?: string };
+    if (multerError.code === 'LIMIT_FILE_SIZE') {
+      next(
+        new AppError(
+          413,
+          'FILE_TOO_LARGE',
+          `That file is too large. Maximum upload size is ${MAX_DOCUMENT_BYTES / (1024 * 1024)} MB.`,
+        ),
+      );
+      return;
+    }
+    next(new AppError(400, 'INVALID_FILE', 'Could not read that file.'));
+  });
+};
+
+async function insertDocumentCards(deckId: string, cards: Array<{ front: string; back: string; tags: string[] }>) {
+  return withTransaction(async (client) => {
+    const rows: InsertedCardRow[] = [];
+    for (const card of cards) {
+      const { rows: inserted } = await client.query<InsertedCardRow>(
+        `INSERT INTO cards (deck_id, front, back, tags)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, front, back, tags`,
+        [deckId, card.front, card.back, card.tags],
+      );
+      rows.push(inserted[0]!);
+    }
+    return rows;
+  });
+}
+
+decksRouter.post(
+  '/:deckId/documents',
+  uploadDocument,
+  async (req, res) => {
+    const limit = documentUploadLimiter.consume(req.user!.id);
+    if (!limit.allowed) {
+      res.setHeader('Retry-After', String(limit.retryAfterSeconds));
+      throw new AppError(
+        429,
+        'RATE_LIMITED',
+        `Document upload limit reached. Try again in ${limit.retryAfterSeconds}s.`,
+      );
+    }
+
+    const { rows } = await query<{ id: string }>(
+      'SELECT id FROM decks WHERE id = $1 AND user_id = $2',
+      [req.params.deckId, req.user!.id],
+    );
+    if (rows.length === 0) {
+      throw new AppError(404, 'DECK_NOT_FOUND', 'Deck not found');
+    }
+
+    const file = req.file;
+    if (!file) {
+      throw new AppError(400, 'FILE_REQUIRED', 'Choose a PDF, .docx, or .pptx file to upload.');
+    }
+
+    const cardCount = parseCardCount(req.body.cardCount);
+    const language = req.body.language === 'tl' ? 'tl' : 'en';
+
+    const extracted = await extractDocumentText(file.buffer, file.originalname, file.mimetype);
+    const text = extracted.text.slice(0, 120_000);
+
+    let cards: Array<{ front: string; back: string; tags: string[] }>;
+    let provider: 'ai' | 'local';
+    let note: string | undefined;
+
+    if (env.AI_ENABLED) {
+          try {
+            const result = await generateDocumentCards(
+              {
+                text,
+                cardCount,
+                language,
+                documentName: file.originalname,
+              },
+              {
+                geminiApiKey: env.GEMINI_API_KEY,
+                geminiModel: env.GEMINI_MODEL,
+                groqApiKey: env.GROQ_API_KEY,
+                groqModel: env.GROQ_MODEL,
+              },
+            );
+            cards = result.cards;
+            provider = 'ai';
+          } catch (error) {
+            console.error('Document AI generation error, falling back to local:', error);
+            cards = generateLocalCards(text, cardCount);
+            provider = 'local';
+            note = 'AI generation failed; basic cards were used.';
+          }
+        } else {
+          cards = generateLocalCards(text, cardCount);
+          provider = 'local';
+        }
+
+    const { rows: existing } = await query<{ front: string; back: string }>(
+      'SELECT front, back FROM cards WHERE deck_id = $1',
+      [req.params.deckId],
+    );
+    const existingKeys = new Set(
+      existing.map((card) => `${normalizeCardText(card.front)}\u0000${normalizeCardText(card.back)}`),
+    );
+
+    const uniqueCards = cards.filter((card) => {
+      const key = `${normalizeCardText(card.front)}\u0000${normalizeCardText(card.back)}`;
+      return !existingKeys.has(key);
+    });
+
+    if (uniqueCards.length === 0) {
+      throw new AppError(
+        422,
+        'ALL_CARDS_DUPLICATE',
+        'Every card generated from this document already exists in this deck.',
+      );
+    }
+
+    const inserted = await insertDocumentCards(req.params.deckId, uniqueCards.slice(0, MAX_INSERTED_CARDS));
+
+    res.status(201).json({
+      importedCount: inserted.length,
+      provider,
+      textChars: extracted.text.length,
+      pages: extracted.pages,
+      note,
+      cards: inserted.slice(0, 5).map((card) => ({
+        front: card.front,
+        back: card.back,
+        tags: card.tags,
+      })),
+    });
+  },
+);
 
 decksRouter.delete('/:id', async (req, res) => {
   const result = await query('DELETE FROM decks WHERE id = $1 AND user_id = $2', [

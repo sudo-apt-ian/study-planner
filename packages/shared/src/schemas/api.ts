@@ -67,6 +67,30 @@ export const bulkImportCardsSchema = z.object({
     .max(500, 'Maximum 500 cards per import'),
 });
 
+export const generatedDocumentCardsSchema = z.object({
+  cards: z
+    .array(
+      z.object({
+        front: z.string().trim().min(1).max(4000),
+        back: z.string().trim().min(1).max(4000),
+        tags: tagsSchema.default([]),
+      }),
+    )
+    .min(1, 'At least one card is required')
+    .max(500, 'Maximum 500 cards'),
+});
+
+export type GeneratedDocumentCards = z.infer<typeof generatedDocumentCardsSchema>;
+
+export interface DocumentImportResult {
+  importedCount: number;
+  provider: 'ai' | 'local';
+  textChars: number;
+  pages?: number;
+  note?: string;
+  cards: Array<{ front: string; back: string; tags: string[] }>;
+}
+
 export const submitReviewSchema = z.object({
   cardId: z.string().uuid('Valid cardId is required'),
   rating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),

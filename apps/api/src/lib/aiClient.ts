@@ -1,9 +1,11 @@
 import {
   feynmanAiPayloadSchema,
+  generatedDocumentCardsSchema,
   type AiProvider,
   type AiTutorLanguage,
   type AiTutorMode,
   type FeynmanReviewResponse,
+  type GeneratedDocumentCards,
 } from '@study-planner/shared';
 
 export interface CardTutorPromptInput {
@@ -216,6 +218,149 @@ export async function generateCardTutorCompletion(
         fetchImpl,
       });
       return { content, provider: 'groq' };
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : 'Groq request failed');
+    }
+  }
+
+  if (errors.length === 0) {
+    throw new Error('No AI provider API key is configured');
+  }
+
+  throw new Error(`All configured AI providers failed: ${errors.join('; ')}`);
+}
+
+export interface DocumentCardGenerationInput {
+  text: string;
+  cardCount: number;
+  language: AiTutorLanguage;
+  documentName: string;
+}
+
+export interface GeneratedDocumentCard {
+  front: string;
+  back: string;
+  tags: string[];
+}
+
+export interface DocumentCardGenerationResult {
+  cards: GeneratedDocumentCard[];
+  provider: AiProvider;
+}
+
+const MAX_AI_DOCUMENT_CHARS = 40_000;
+const DEFAULT_DOCUMENT_TIMEOUT_MS = 30_000;
+
+export function buildDocumentCardPrompt(input: DocumentCardGenerationInput): {
+  system: string;
+  user: string;
+} {
+  const languageDirective =
+    input.language === 'tl'
+      ? 'Write the front and back in clear, natural Taglish (conversational Filipino + English technical terms) suitable for a Filipino student.'
+      : 'Write the front and back in clear, concise English.';
+
+  const system = [
+    'You are an expert flashcard author for a spaced-repetition study app.',
+    'Create precise, self-contained cards from the supplied document text.',
+    'Each front must be a concise question or prompt. Each back must answer it in 1-3 short sentences or a short bullet list.',
+    'Do not invent information that is not in the document. Do not include citations, file names, or meta commentary.',
+    'Return ONLY valid JSON matching the requested shape. No Markdown fences, no commentary.',
+  ].join(' ');
+
+  const text = input.text.slice(0, MAX_AI_DOCUMENT_CHARS);
+  const user = [
+    `Document: ${input.documentName}`,
+    `Language: ${input.language === 'tl' ? 'Taglish' : 'English'}`,
+    `Create up to ${input.cardCount} cards.`,
+    languageDirective,
+    'Return JSON shaped exactly like {"cards":[{"front":"...","back":"...","tags":["tag1"]}]}. Use 1-4 short lowercase tags per card.',
+    '',
+    text,
+  ].join('\n');
+
+  return { system, user };
+}
+
+function parseGeneratedCards(text: string, cardCount: number): GeneratedDocumentCard[] {
+  const cleaned = text
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+  const candidates = [cleaned];
+
+  const objectStart = cleaned.indexOf('{');
+  const objectEnd = cleaned.lastIndexOf('}');
+  if (objectStart >= 0 && objectEnd > objectStart) {
+    candidates.push(cleaned.slice(objectStart, objectEnd + 1));
+  }
+
+  const arrayStart = cleaned.indexOf('[');
+  const arrayEnd = cleaned.lastIndexOf(']');
+  if (arrayStart >= 0 && arrayEnd > arrayStart) {
+    candidates.push(cleaned.slice(arrayStart, arrayEnd + 1));
+  }
+
+  for (const candidate of candidates) {
+    try {
+      const parsed: unknown = JSON.parse(candidate);
+      const normalized: unknown = Array.isArray(parsed) ? { cards: parsed } : parsed;
+      const result = generatedDocumentCardsSchema.safeParse(normalized);
+      if (result.success) {
+        return result.data.cards.slice(0, cardCount).map((card) => ({
+          front: card.front,
+          back: card.back,
+          tags: card.tags,
+        }));
+      }
+    } catch {
+      // Try the next candidate.
+    }
+  }
+
+  throw new Error('AI returned card data that could not be parsed');
+}
+
+export async function generateDocumentCards(
+  input: DocumentCardGenerationInput,
+  config: AiClientConfig,
+): Promise<DocumentCardGenerationResult> {
+  const fetchImpl = config.fetchImpl ?? fetch;
+  const timeoutMs = config.timeoutMs ?? DEFAULT_DOCUMENT_TIMEOUT_MS;
+  const { system, user } = buildDocumentCardPrompt(input);
+  const errors: string[] = [];
+
+  if (config.geminiApiKey) {
+    try {
+      const content = await callGemini({
+        apiKey: config.geminiApiKey ?? '',
+        model: config.geminiModel ?? DEFAULT_GEMINI_MODEL,
+        system,
+        user,
+        timeoutMs,
+        fetchImpl,
+        jsonMode: true,
+        maxOutputTokens: 12000,
+      });
+      return { cards: parseGeneratedCards(content, input.cardCount), provider: 'gemini' };
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : 'Gemini request failed');
+    }
+  }
+
+  if (config.groqApiKey) {
+    try {
+      const content = await callGroq({
+        apiKey: config.groqApiKey ?? '',
+        model: config.groqModel ?? DEFAULT_GROQ_MODEL,
+        system,
+        user,
+        timeoutMs,
+        fetchImpl,
+        jsonMode: true,
+        maxTokens: 12000,
+      });
+      return { cards: parseGeneratedCards(content, input.cardCount), provider: 'groq' };
     } catch (err) {
       errors.push(err instanceof Error ? err.message : 'Groq request failed');
     }

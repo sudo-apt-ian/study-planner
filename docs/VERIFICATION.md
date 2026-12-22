@@ -14,7 +14,10 @@ Latest result: **all pass**.
 
 - `typecheck`: shared, API, and web TypeScript projects exit 0.
 - `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
-- `test`: **113 tests**
+- `test`: **119 tests**
+  - 65 shared tests
+  - 25 API tests (including 5 document parser tests and 2 local document-card tests)
+  - 29 web tests
   - 7 Cram planner tests (`packages/shared/src/cram/cram.test.ts`): priority ordering, time limits, mixed check, empty queues, the ten-minute fallback, tag filtering, and exam-time math
   - 6 Cram storage tests (`apps/web/src/features/cram/cramPlanStorage.test.ts`): valid plan parsing, tag/legacy handling, history parsing, session-result parsing, session-history parsing, and malformed-data rejection
   - 6 contribution-grid helper tests (`apps/web/src/features/stats/contributionGraph.test.ts`): level thresholds, 53-week placement, mid-month first labels, empty data, and active-day counts
@@ -26,6 +29,8 @@ Latest result: **all pass**.
   - 2 quiz results aggregation tests (`packages/shared/src/quiz/results.test.ts`): question/player aggregation and unanswered questions
   - 2 team helper tests (`packages/shared/src/quiz/teams.test.ts`): sequential team splitting/scoring and empty/clamped cases
   - 3 API auth tests (`apps/api/src/lib/auth.test.ts`)
+  - 5 document parser tests (`apps/api/src/lib/documentParser.test.ts`): PDF/DOCX/PPTX detection and text extraction, legacy `.doc`/`.ppt` rejection, and a PDF fixture
+  - 2 local document-card tests (`apps/api/src/lib/localDocumentCards.test.ts`): heading/body sectioning and card-count limits
   - 3 web CSV parser tests (`apps/web/src/lib/csv.test.ts`)
 
 ## API smoke checks
@@ -176,6 +181,14 @@ With the API and web running (and a real database for full coverage):
 73. Log in as an admin, open **/admin**, click **Delete** on a non-admin account, confirm in the dialog, and verify the row disappears and login for that email returns `INVALID_CREDENTIALS`. Verify the admin’s own delete button is disabled and the last admin cannot be deleted.
 74. With the default `REGISTRATION_MODE=open` (or set it explicitly), call `GET /api/auth/registration-policy` to confirm `allowRegistration: true`. Open `/auth`, confirm **Create an account** is visible, register a new account, and confirm login/use succeeds.
 75. Set `REGISTRATION_MODE=closed`, restart the API, and confirm the policy endpoint returns `allowRegistration: false`. Open `/auth` and confirm **Create an account** is hidden and **Registration is closed.** is shown; confirm `POST /api/auth/register` returns `403 REGISTRATION_CLOSED` and the existing admin can still sign in. If Google OAuth is configured, confirm a brand-new Google account is redirected with `authError=registration_closed` while an existing linked account can still sign in.
+
+76. Open **Decks** → **Import document** → choose a PDF with a text layer. Confirm the modal shows the AI-disabled notice when no key is configured, the uploaded filename, and **Generate cards**; submit and verify the modal closes and the deck card count increases by the generated cards. Verified locally: `sample.pdf` added `What does the document say about PostgreSQL study guide?` (1 card, provider `local`).
+77. Import `sample.docx` into a clean deck. Confirm two cards (`PostgreSQL indexes`, `Foreign keys`) appear and the response includes `textChars` and `provider: "local"`. Verified locally: 2 cards imported through the modal.
+78. Import `sample.pptx` into a clean deck. Confirm slide paragraphs become cards; verified locally the `Indexes` slide added a card while the `Foreign keys` slide was deduplicated against an existing card. Repeat into a clean deck to confirm both PPTX topics import.
+79. Try a renamed `.doc` file. Confirm the API returns `415 UNSUPPORTED_FILE_TYPE` with the message to save a copy as `.docx`, and the modal shows that message instead of silently succeeding.
+80. Re-import the same PDF into the same deck. Confirm the API returns `422 ALL_CARDS_DUPLICATE` and the modal shows `Every card generated from this document already exists in this deck.`
+81. Confirm the document modal's file picker accepts `.pdf`, `.doc`, `.docx`, `.ppt`, and `.pptx`, and that the UI explains the 10 MB client cap while the API enforces its larger server cap.
+82. Configure `GEMINI_API_KEY` or `GROQ_API_KEY` in a deployed environment, restart the API, and import a document. Confirm the response has `provider: "ai"` and AI-authored cards; without a key, confirm `provider: "local"` and the modal's AI-disabled notice. The AI success path was not runtime-tested without a key in this environment.
 
 ## Headless end-to-end result
 

@@ -4,6 +4,7 @@ import type {
   CreateCardInput,
   CreateDeckInput,
   DeckWithCounts,
+  DocumentImportResult,
   UpdateCardInput,
   UpdateDeckInput,
 } from '@study-planner/shared';
@@ -120,6 +121,35 @@ export function useBulkImportCards() {
         method: 'POST',
         body: JSON.stringify(input),
       }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['cards'] });
+      qc.invalidateQueries({ queryKey: ['decks'] });
+    },
+  });
+}
+
+export interface ImportDocumentInput {
+  deckId: string;
+  file: File;
+  cardCount: number;
+  language: 'en' | 'tl';
+}
+
+export function useImportDocument() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: ImportDocumentInput) => {
+      const { deckId, file, cardCount, language } = input;
+      const form = new FormData();
+      form.append('file', file);
+      form.append('cardCount', String(cardCount));
+      form.append('language', language);
+      return apiFetch<DocumentImportResult>(`/decks/${deckId}/documents`, {
+        method: 'POST',
+        body: form,
+        multipart: true,
+      });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['cards'] });
       qc.invalidateQueries({ queryKey: ['decks'] });

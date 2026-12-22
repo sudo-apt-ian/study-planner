@@ -7,6 +7,8 @@ import {
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+type ApiFetchInit = RequestInit & { multipart?: boolean };
+
 export class ApiClientError extends Error {
   constructor(
     public readonly status: number,
@@ -55,17 +57,19 @@ async function getCsrfToken(): Promise<string> {
   return payload.csrfToken;
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function apiFetch<T>(path: string, init?: ApiFetchInit): Promise<T> {
   const method = (init?.method ?? 'GET').toUpperCase();
   const headers = new Headers(init?.headers);
+  const multipart = init?.multipart ?? init?.body instanceof FormData;
 
   if (!SAFE_METHODS.has(method)) {
-    headers.set('Content-Type', 'application/json');
+    if (!multipart) headers.set('Content-Type', 'application/json');
     headers.set(CSRF_HEADER_NAME, await getCsrfToken());
   }
 
+  const { multipart: _multipart, ...requestInit } = init ?? {};
   const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
+    ...requestInit,
     credentials: 'include',
     headers,
   });

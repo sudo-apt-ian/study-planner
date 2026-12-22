@@ -90,6 +90,14 @@ flowchart LR
 - Full-text search (`front` / `back`) and tag chip filtering.
 - RFC 4180 CSV bulk import (with row-level validation preview) and CSV export.
 - **Deck JSON export/import:** save a deck and all its cards as JSON, then import them into a new deck.
+- **Document upload:** import PDF, DOC, DOCX, PPT, or PPTX files. Text is extracted server-side and turned into flashcards with AI when a provider is configured, or with a deterministic local fallback. Legacy `.doc`/`.ppt` are rejected with a "save as .docx/.pptx" message.
+
+#### Document import and AI configuration
+
+- Set `GEMINI_API_KEY` (Gemini) or `GROQ_API_KEY` (Groq) in the API environment. The AI tutor and document imports use the configured provider; if no key is present, document imports still work with local card generation.
+- The UI caps uploads at 10 MB; the API accepts up to 25 MB. Vercel function body limits are lower (about 4.5 MB), so production uploads above that size must be hosted with a larger request limit or uploaded in chunks.
+- PDFs must contain a text layer. Scanned/image-only PDFs return a "No readable text" error unless OCR is added. PPTX table/chart text may be incomplete.
+- Imported cards are deduplicated by front/back; an upload that adds no new cards returns a clear duplicate error.
 
 ### 2. Spaced Repetition Review (SM-2)
 - Pure SM-2 scheduling engine storing `interval`, `easeFactor` (default `2.5`, floor `1.3`), `repetitions`, and `dueDate` on each card.
@@ -347,6 +355,7 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `GET` / `PATCH` / `DELETE` | `/api/decks/:id` | Get, update, or delete deck |
 | `GET` / `POST` | `/api/cards` | Filter cards (`?deckId=&tag=&q=`) / Create card |
 | `POST` | `/api/cards/import` | Transactional bulk card import |
+| `POST` | `/api/decks/:id/documents` | Upload a PDF/DOC/DOCX/PPT/PPTX, extract text, and generate cards (multipart field `file`, form fields `cardCount` and `language`) |
 | `PATCH` / `DELETE` | `/api/cards/:id` | Update or delete card |
 | `GET` / `POST` | `/api/sessions` | List recent / log completed Pomodoro session |
 | `GET` / `POST` | `/api/reviews/queue`, `/api/reviews` | *(Milestone D)* Fetch due queue / record SM-2 review |
