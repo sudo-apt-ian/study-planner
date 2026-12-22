@@ -981,8 +981,8 @@ groupsRouter.post('/join', validateBody(joinGroupSchema), async (req, res) => {
     throw new AppError(404, 'GROUP_NOT_FOUND', 'Invalid invite code');
   }
 
-  const existing = await query<{ id: string }>(
-    'SELECT id FROM group_members WHERE group_id = $1 AND user_id = $2',
+  const existing = await query<{ user_id: string }>(
+    'SELECT user_id FROM group_members WHERE group_id = $1 AND user_id = $2',
     [group.id, req.user!.id],
   );
   if (existing.rows.length === 0) {

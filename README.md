@@ -176,7 +176,7 @@ This README contains the full plan inventory. The detailed sections remain the s
 | Plan | Status | Detail |
 | --- | --- | --- |
 | Whole-system build milestones A–H | Done; live DB/group E2E pending | Whole-System Build Plan & Milestones |
-| Runtime QA for migrations `003`–`007` and the two-account group checklist | Next | Improvement Plan, item 1 |
+| Runtime QA for migrations `003`–`007` and the two-account group checklist | Partial: Postgres 17 migrations `001`–`013` plus a group quiz integration test pass; browser E2E remains | Improvement Plan, item 1 |
 | Group quiz history & replay | Implemented; live QA pending | Group quiz history & replay |
 | Team quiz mode | Implemented; live QA pending | Idea 3 — More quiz modes, including teams |
 | Sudden-death quiz mode | Planned | Idea 3 / roadmap P3 |
@@ -197,14 +197,14 @@ This README contains the full plan inventory. The detailed sections remain the s
 | Daily study goals and scheduled review reminders | Backlog | Small Improvements / Backlog |
 | Markdown/code-block flashcards | Backlog | Small Improvements / Backlog |
 | Deck sharing / public read-only deck links | Backlog | Small Improvements / Backlog |
-| Dark mode theme toggle | Backlog | Small Improvements / Backlog |
+| Dark mode theme toggle | Implemented (system/default, manual toggle, persists) | `ThemeProvider` + CSS variables; command palette action |
 
 ### Recommended next plans
 
 These are the operational and next-step plans, in priority order:
 
 1. **Account policy / registration control** — Implemented via `REGISTRATION_MODE=open` (default) or `closed`. Production is open; set `closed` only when you want to restrict new email registrations. Invite codes and admin-created account flows remain future options.
-2. **Runtime/integration QA for group and quiz flows** — Stand up a real Postgres/Supabase branch, apply `001`–`012`, seed two accounts, and run the critical create/join → ready → start → answer → finish → results/export path. Add Postgres integration tests, a two-account browser smoke test, and CI coverage. This blocks trust in ready/presence, notifications, leaderboards, results/export, teams, and replay against real data.
+2. **Runtime/integration QA for group and quiz flows** — Real Postgres 17 migrations `001`–`013` and a database-gated group quiz integration test now pass: create/join, ready/start, a two-member team, answer, finish, results, missed-card copy, review, and session. Remaining: a two-account browser smoke test and a CI run. This covers the tested SQL/transactions, not every UI/presence path.
 3. **Operational basics** — Database backups and a restore test, error monitoring/health alerts, auth rate limiting, and security headers/CSP. Verify recovery from a bad deploy or migration.
 4. **Performance** — Split the 602 kB main chunk (vendor/route chunks or manual chunking) and re-run the build/lazy-chunk check. Do this after the beta flow is stable.
 5. **Account-backed Cram/Feynman sync** — Move recent plans, past sessions, and Feynman notes from device-local storage into authenticated per-user storage with migration/import and merge/conflict behavior; keep local storage as an offline fallback.
@@ -214,7 +214,7 @@ These are the operational and next-step plans, in priority order:
 | Plan area | Status | Detail |
 | --- | --- | --- |
 | Whole-system build milestones A–H | Done; live DB/group E2E pending | Whole-System Build Plan & Milestones |
-| Runtime QA for migrations `003`–`007` and the two-account group checklist | Next | Improvement Plan, item 1 |
+| Runtime QA for migrations `003`–`007` and the two-account group checklist | Partial: Postgres 17 migrations `001`–`013` plus a group quiz integration test pass; browser E2E remains | Improvement Plan, item 1 |
 | Post-quiz review + “Study what I missed” | Implemented; live QA pending | Idea 1 |
 | Host-authored questions and question reuse | Implemented; live QA pending | Idea 2 |
 | More quiz modes, including teams | Implemented (teams/reveal delay); sudden death planned | Idea 3 |
@@ -235,7 +235,7 @@ These are the operational and next-step plans, in priority order:
 | Daily study goals and scheduled review reminders | Backlog | Small Improvements / Backlog |
 | Markdown/code-block flashcards | Backlog | Small Improvements / Backlog |
 | Deck sharing / public read-only deck links | Backlog | Small Improvements / Backlog |
-| Dark mode theme toggle | Backlog | Small Improvements / Backlog |
+| Dark mode theme toggle | Implemented (system/default, manual toggle, persists) | `ThemeProvider` + CSS variables; command palette action |
 | Account policy / registration control | Implemented (`open` default; `closed` via env) | Registration policy |
 | Backups/restore, error monitoring, rate limiting, CSP/headers | Planned | Recommended next plans |
 | Bundle splitting / vendor chunks | Backlog | Recommended next plans |
@@ -297,9 +297,11 @@ Study Planner/
     │   │   │       ├── 006_ready_presence.sql
     │   │   │       ├── 007_notifications.sql
     │   │   │       ├── 008_reveal_delay.sql
-        │   │   │       ├── 009_group_question_bank.sql
-        │   │   │       ├── 010_quiz_teams.sql
-        │   │   │       └── 012_user_roles.sql
+    │   │   │       ├── 009_group_question_bank.sql
+    │   │   │       ├── 010_quiz_teams.sql
+    │   │   │       ├── 011_enable_rls_quiz_teams.sql
+    │   │   │       ├── 012_user_roles.sql
+    │   │   │       └── 013_fix_quiz_teams_membership.sql
     │   │   ├── lib/auth.ts               # scrypt hashing + HS256 JWT + tests
     │   │   ├── middleware/               # requireAuth, validateBody, errorHandler
     │   │   └── routes/                   # health, auth, decks, cards, groups, sessions
@@ -414,6 +416,20 @@ After flipping a card, the user rates recall quality (`1–4`):
 ### Prerequisites
 - Node.js 20+ (tested on Node 24)
 - PostgreSQL 14+ or a free [Supabase](https://supabase.com) project
+- Docker Compose (optional, for a local PostgreSQL 17 service)
+
+### Local PostgreSQL (optional)
+
+From the repo root:
+
+```bash
+docker compose up -d
+docker compose exec postgres createdb -U postgres study_planner_test
+```
+
+Then point `apps/api/.env` at `postgresql://postgres:postgres@localhost:5432/study_planner`
+(or use the Supabase Session Pooler URI). The compose file uses a local
+`postgres` password for development only; change it before sharing the environment.
 
 ### 1. Install dependencies
 ```bash
@@ -457,13 +473,15 @@ npm run dev
 ```bash
 npm run build
 npm test
+# With a migrated local test database:
+INTEGRATION_TEST_DB=1 DATABASE_URL='postgresql://postgres:postgres@localhost:5432/study_planner_test' npm test
 ```
+The default suite is **119 passed / 2 skipped**: the migration/RLS and group-quiz integration tests skip unless `INTEGRATION_TEST_DB=1` and `DATABASE_URL` points at a real database. With the flag, the suite is **121 passed**. CI uses Postgres 17 and the opt-in flag.
 
 ---
 
 ## Deployment Plan
 
-1. **Database (Supabase)**: Create a project, copy the **Session Pooler** `DATABASE_URL`, and run `npm run db:migrate -w @study-planner/api`. Migrations are idempotent and include the group/quiz tables (`003_groups_quizzes.sql`), templates/custom questions (`004_quiz_templates.sql`), quiz modes/settings (`005_quiz_modes.sql`), and ready/presence (`006_ready_presence.sql`), and notifications (`007_notifications.sql`), and answer timestamps for reveal delays (`008_reveal_delay.sql`).
 2. **Vercel (web + serverless API)**: Import the repository with **Root Directory = repo root**, Framework Preset **Other**, Build Command `npm run build`, and Output Directory `apps/web/dist`. Add `DATABASE_URL`, `JWT_SECRET`, `NODE_ENV=production`, and `REGISTRATION_MODE=open` (default; set `closed` only to restrict new email registrations) plus optional `CORS_ORIGIN`. The committed `vercel.json` routes `/api/*` to the `api` service (`apps/api`, entrypoint `src/index.ts`); do **not** set `VITE_API_URL` for this setup. Vercel does not run migrations, so run them against Supabase before first use.
 3. **Check the deploy**: `/api/health` → 200, `/api/health/db` → 200, sign up, create a group and a quiz, and confirm the live room/leaderboard. A 503 from `/api/health/db` means the DB URI or Supabase connection is wrong; a missing `users` table means the migration did not run.
 
@@ -486,7 +504,7 @@ Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 
 | Priority | Plan | Status | Notes |
 | --- | --- | --- | --- |
-| P0 | Runtime QA for migrations `003`–`007` and the two-account group checklist | Next | Blocks trust in ready/presence, notifications, leaderboards, and results/export against real Postgres |
+| P0 | Runtime QA for migrations `003`–`007` and the two-account group checklist | Partial: Postgres 17 migrations `001`–`013` and a group quiz integration test pass; browser E2E remains | The integration test covers ready/start, teams, answers, results, misses, reviews, and sessions; the full checklist is still manual |
 | P1 | Group quiz history & replay | Implemented (UI/API); live QA pending | Reuses existing quiz list/results; filter by status and show finished-quiz summary/host actions |
 | P2 | Team quiz mode | Implemented (settings/UI/results); live QA pending | Team size 2–4, persisted teams, team leaderboards, and team results |
 | P3 | Sudden-death and reveal-delay modes | Implemented (reveal delay); sudden death planned | Reveal delay uses `quiz_answers.created_at`; sudden death remains |
@@ -502,11 +520,11 @@ Recommended order: finish P0 first, then P6–P7 as the next feature batch.
 
 This is the working improvement plan, ordered by leverage rather than novelty.
 
-1. **Close the runtime/integration gap first**
-   - Stand up a real Postgres instance or Supabase branch, apply migrations `001`–`011`, and seed two accounts.
-      - Automate the critical flow: create/join group → create quiz → ready → start → answer → finish → results → bank/streak/achievement checks.
-      - Add integration tests against Postgres, a two-account Playwright smoke test, and a GitHub Actions job that runs typecheck/build/migrate/test against Postgres 16.
-      - Why: unit tests and mocked API can miss SQL, RLS, transaction, and permission bugs.
+1. **Close the runtime/integration gap first** (mostly done for the core quiz flow)
+   - Real Postgres 17 migrations `001`–`013` are applied to a dedicated `study_planner_test` database.
+   - Automated: create/join group → create deck/quiz → ready → start → answer → next → finish → results → add missed → review → session. The test uses bearer tokens, a two-member team, and truncates the test database before each run.
+   - Remaining: a two-account Playwright smoke test and a CI run. The GitHub Actions job now starts Postgres 17, sets `INTEGRATION_TEST_DB=1`, and runs the full suite with the database-gated tests enabled.
+   - Why: unit tests and mocked API can miss SQL, RLS, transaction, and permission bugs.
 
 2. **Make replay and “Create again” exact**
    - Replay copies saved questions, but source metadata is not consistently stored; mixed sessions and derived team snapshots can lose intent.
@@ -634,15 +652,14 @@ their own missed cards to a personal study deck, then review them in the existin
 2. Build/typecheck/test the API path — pass; new route returns 401 without auth.
 3. Quiz review UI + add button — implemented in `QuizRoom.tsx` /
    `QuizReview.tsx`; refresh refetches state and switches to “Open review.”
-4. Manual two-account QA — pending (no live Postgres/database in this
-   environment).
+4. API-level integration — the group quiz test now covers the finished-quiz review and add-missed path; the two-account browser UI check remains.
 5. Update verification docs, commit.
 
 ### Idea 2 — Host-authored questions and question reuse
 
 **Status:** Implemented (backend + UI); migrations `004_quiz_templates.sql`
-and `009_group_question_bank.sql` are required. Live two-account database QA
-pending.
+and `009_group_question_bank.sql` are required. Live two-account QA is
+pending; the core group quiz test does not cover templates or the bank.
 
 **Goal:** Let a host write custom quiz questions and reuse a good quiz as a
 template/question bank, instead of relying only on cards.
@@ -680,21 +697,22 @@ template/question bank, instead of relying only on cards.
 
 **Verification**
 
-- `typecheck`, `build`, and 75 tests pass; the new schema tests cover
+- `typecheck`, `build`, and 121 tests pass with the database-gated suite
+  (119 without); the new schema tests cover
   custom-only input, duplicate options, mixed deck+custom rejection without a
   total count, mixed acceptance with a count, bank-only and bank+deck rejection,
   bank-question input, and deck+custom settings.
 - The built API returns 401 for custom-quiz creation, template save/list/use
   without a session.
 - Migration `004_quiz_templates.sql` adds `source_type` and `quiz_templates`.
-- Migration `009_group_question_bank.sql` adds the group bank table and RLS.
-- Live two-account/custom/template QA is pending against a real Postgres/Supabase
-  database; see `docs/VERIFICATION.md`.
+- Live two-account/custom/template QA is still pending; the core group quiz
+  integration test does not cover templates or the question bank.
 
 ### Idea 3 — More quiz modes, including teams
 
 **Status:** Implemented (backend + UI); migrations `005_quiz_modes.sql` and
-`008_reveal_delay.sql` are required. Live two-account database QA pending.
+`008_reveal_delay.sql` are required. API-level team/start coverage is in the
+integration test; browser reveal/settings QA remains.
 
 **Goal:** Add host-configurable quiz modes: per-question timer, shuffle
 questions/options, hide the leaderboard until the end, sudden death, and team
@@ -745,7 +763,8 @@ mode.
 
 **Verification**
 
-- `typecheck`, `build`, and 75 tests pass; the new tests cover settings
+- `typecheck`, `build`, and 121 tests pass with the database-gated suite
+  (119 without); the new tests cover settings
   defaults/null timers, the 600-second clamp, settings with custom quizzes,
   mixed deck+custom input, and team splitting/scoring.
 - Migration `005_quiz_modes.sql` adds `quiz_sessions.settings` and
@@ -753,13 +772,14 @@ mode.
   migration is required.
 - Migration `008_reveal_delay.sql` adds `quiz_answers.created_at` and an index
   for reveal timing.
-- Live two-account/template/settings/team/reveal QA is pending against a real
-  Postgres/Supabase database; see `docs/VERIFICATION.md`.
+- The Postgres integration test now starts a two-member team quiz and checks
+  the persisted team rows and team results. Browser reveal/settings QA remains.
 
 ### Idea 4 — Better live feel: ready state, presence, and lighter updates
 
 **Status:** Implemented (backend + UI); migration `006_ready_presence.sql` is
-required. Live two-account readiness/presence QA pending.
+required. API-level ready/start coverage is in the integration test; browser
+presence/UI QA remains.
 
 **Goal:** Make the live room feel faster and more coordinated: ready-up,
 presence, and updates closer to real-time.
@@ -796,16 +816,18 @@ presence, and updates closer to real-time.
 
 **Verification**
 
-- `typecheck`, `build`, and 75 tests pass.
+- `typecheck`, `build`, and 121 tests pass with the database-gated suite
+  (119 without).
 - Migration `006_ready_presence.sql` adds `quiz_ready_states` and
   `group_members.last_seen_at`.
-- Live two-account ready/start/presence QA is pending against a real
-  Postgres/Supabase database; see `docs/VERIFICATION.md`.
+- The Postgres integration test marks both members ready and starts a quiz.
+  Browser presence/UI QA remains.
 
 ### Idea 5 — Social and engagement features
 
 **Status:** Implemented (backend + UI); migration `007_notifications.sql` is
-required. Live two-account notification/leaderboard QA pending.
+required. API-level leaderboard coverage is in the integration test; browser
+notification/share QA remains.
 
 **Goal:** Make groups easier to invite and more likely to come back.
 
@@ -839,15 +861,16 @@ required. Live two-account notification/leaderboard QA pending.
 
 **Verification**
 
-- `typecheck`, `build`, and 75 tests pass.
+- `typecheck`, `build`, and 121 tests pass with the database-gated suite
+  (119 without).
 - Migration `007_notifications.sql` adds the `notifications` table and unread index.
-- Live two-account invite/notification/leaderboard/share QA is pending against a
-  real Postgres/Supabase database; see `docs/VERIFICATION.md`.
+- The Postgres integration test finishes a quiz and checks the group leaderboard
+  points. Browser invite/notification/share QA remains.
 
 ### Idea 6 — Host results dashboard
 
 **Status:** Implemented (backend + UI); no new migration required.
-Live two-account results/export QA pending.
+API-level results coverage is in the integration test; export/UI QA remains.
 
 **Goal:** Give the host (and ideally everyone) insight into how the quiz went.
 
@@ -877,11 +900,11 @@ Live two-account results/export QA pending.
 
 **Verification**
 
-- `typecheck`, `build`, and 75 tests pass; the new shared tests cover question
-  aggregation/players and unanswered questions.
-- No new migration is required for the results endpoint.
-- Live two-account results/export QA is pending against a real Postgres/Supabase
-  database; see `docs/VERIFICATION.md`.
+- `typecheck`, `build`, and 121 tests pass with the database-gated suite
+  (119 without); the new shared tests cover question
+  aggregation and unanswered questions.
+- The Postgres integration test starts a team quiz and checks the results payload.
+  CSV/JSON export and the browser dashboard remain.
 
 ### Group quiz history & replay
 
@@ -923,13 +946,14 @@ results dashboard for a finished quiz.
 
 **Verification**
 
-- `typecheck`, `build`, and 75 tests pass.
+- `typecheck`, `build`, and 121 tests pass with the database-gated suite
+  (119 without).
 - Manual QA: create/finish two quizzes, filter to **Finished**, confirm player
   count/top score/date, host sees **View results** and **Create again**, and
   **Create again** opens a lobby with the same questions/settings. Non-hosts
   cannot create a replay, and replaying a non-finished quiz returns 409.
-- No live database in this environment; add fixtures/integration coverage before
-  shipping.
+- The Postgres integration test covers the results payload for a finished team
+  quiz; history filtering and replay UI remain manual.
 
 ---
 

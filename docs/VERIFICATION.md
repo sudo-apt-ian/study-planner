@@ -1,6 +1,7 @@
 # Verification Notes
 
-This file records how the current build was checked and what still needs a real database.
+This file records how the current build was checked and what still needs
+browser/CI verification.
 
 ## Automated checks (run from the repo root)
 
@@ -8,15 +9,19 @@ This file records how the current build was checked and what still needs a real 
 npm run typecheck
 npm run build
 npm test
+# with a real test database:
+INTEGRATION_TEST_DB=1 DATABASE_URL='postgresql://postgres@127.0.0.1:5432/study_planner_test' npm test
 ```
 
 Latest result: **all pass**.
 
 - `typecheck`: shared, API, and web TypeScript projects exit 0.
 - `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
-- `test`: **119 tests**
+- `test`: **121 tests** with `INTEGRATION_TEST_DB=1` and a migrated Postgres
+  test database; **119 passed / 2 skipped** without the opt-in. The skipped
+  tests are the migration/RLS and group-quiz integration tests.
   - 65 shared tests
-  - 25 API tests (including 5 document parser tests and 2 local document-card tests)
+  - 27 API tests with the database-gated suite (25 passed / 2 skipped without)
   - 29 web tests
   - 7 Cram planner tests (`packages/shared/src/cram/cram.test.ts`): priority ordering, time limits, mixed check, empty queues, the ten-minute fallback, tag filtering, and exam-time math
   - 6 Cram storage tests (`apps/web/src/features/cram/cramPlanStorage.test.ts`): valid plan parsing, tag/legacy handling, history parsing, session-result parsing, session-history parsing, and malformed-data rejection
@@ -33,9 +38,46 @@ Latest result: **all pass**.
   - 2 local document-card tests (`apps/api/src/lib/localDocumentCards.test.ts`): heading/body sectioning and card-count limits
   - 3 web CSV parser tests (`apps/web/src/lib/csv.test.ts`)
 
+  ## Real Postgres 17 integration
+
+  A local PostgreSQL 17 cluster was initialized with `initdb`, and a dedicated
+  `study_planner_test` database was created. The full migration chain `001`–`013`
+  was applied from a freshly dropped/recreated database, then the full suite was
+  run with the database-gated tests enabled:
+
+  ```bash
+  createdb study_planner_test
+  DATABASE_URL='postgresql://postgres@127.0.0.1:5432/study_planner_test' \
+    npm run db:migrate -w @study-planner/api
+  INTEGRATION_TEST_DB=1 \
+    DATABASE_URL='postgresql://postgres@127.0.0.1:5432/study_planner_test' \
+    npm test
+  ```
+
+  Verified:
+
+  - `001_initial_schema.sql` through `013_fix_quiz_teams_membership.sql` all apply.
+  - The migration test records `013_fix_quiz_teams_membership.sql`, confirms the
+    `quiz_teams_session_team_user_key` unique constraint, RLS on `quiz_teams`,
+    the `users.role` default, and the migration state.
+  - The group quiz integration test passes: two users, group create/join, deck +
+    four cards, quiz creation with a two-member team, ready/start, correct first
+    answer, wrong second answer, finish, results (2 questions/2 players/1 team),
+    add-missed (creates `Quiz Misses`), a review update, a study session, and the
+    group leaderboard.
+  - This test caught and fixed two real bugs:
+    - `POST /api/groups/join` selected `group_members.id` instead of `user_id`
+      and returned 500; the query now selects `user_id`.
+    - Starting a team quiz inserted duplicate `(quiz_session_id, team_key)` rows
+      because the original unique key allowed only one member per team. Migration
+      `013` replaces that key with `(quiz_session_id, team_key, user_id)`.
+  - Without the opt-in, the suite is **119 passed / 2 skipped**; the integration
+    tests never run against the placeholder Supabase URL.
+
 ## API smoke checks
 
-Run the built API and exercise it with a signed test token (no real database configured in this environment):
+Run the built API and exercise it with a signed test token for unauthenticated
+and validation edge cases; database-backed tests use the opt-in setup above.
 
 - `GET /api/reviews/queue` without a session → `401 UNAUTHORIZED`
 - `POST /api/reviews` with `rating: 9` → `400 VALIDATION_ERROR`
@@ -60,11 +102,18 @@ Run the built API and exercise it with a signed test token (no real database con
   `401 UNAUTHORIZED`
 - `GET /api/health/db` → `503` with `getaddrinfo ENOTFOUND db.YOUR_PROJECT_REF.supabase.co` while the placeholder is still set. `/api/health` remains 200 because it only checks that the process is listening; `/api/health/db` is the DB-specific check.
 
-The `apps/api/.env` still contains a placeholder Supabase project (`db.YOUR_PROJECT_REF.supabase.co`) and no local PostgreSQL server is installed here, so the database-backed paths (queue rows, transactional review updates, stats aggregation, group/membership queries, quiz creation, answers, leaderboards, the finished-quiz `review` payload, the missed-card copy/insert path, custom-question creation, template save/use, custom missed-card copying, ready state, presence timestamps, notifications, and the weekly group
-leaderboard) could not be executed against real data. Those paths use the same
-query/mapping patterns as the working decks/cards/sessions routes; they need a
-real `DATABASE_URL` and migrations `003_groups_quizzes.sql` through
-`007_notifications.sql` through `012_user_roles.sql` for the final end-to-end pass.
+The `apps/api/.env` still contains a placeholder Supabase project
+(`db.YOUR_PROJECT_REF.supabase.co`). Database-backed paths are now executed
+against a local PostgreSQL 17 test database through the opt-in integration
+suite. That suite covers group create/join, deck/quiz creation, ready/start,
+two-member teams, answers, finish, results, add-missed, review updates, study
+sessions, and the group leaderboard.
+
+Still not runtime-covered by the integration suite: custom-question creation,
+template save/use, custom missed-card copying, timer/reveal settings, presence
+timestamps, notifications, the stats aggregation endpoints, and the browser UI
+for those flows. Those need a real `DATABASE_URL` and the remaining manual
+checklist items.
 
 ## UI verification
 
@@ -140,8 +189,8 @@ With the API and web running (and a real database for full coverage):
 30. Start a quiz with a reveal delay, let everyone answer, wait past the reveal time, then attempt a late answer from a client. Confirm the API rejects it as revealed and the score/leaderboard does not change.
 31. Finish a group quiz as host. Confirm the other members receive an unread **Quiz finished** notification in the bell, and that the host does not receive a duplicate self-notification.
 32. Build the web app and confirm lazy route chunks are emitted for CramModePage, GroupDetailPage, GroupsPage, ReviewPage, PomodoroPage, and StatsPage, with a Suspense loading fallback. The CramModePage chunk should be about 16 kB raw; note that the pre-existing main chunk is still about 556 kB and still emits Vite’s large-chunk warning.
-33. With a real `DATABASE_URL`, run the API test suite and confirm the migration/RLS integration test passes: migrations complete, `012_user_roles.sql` is recorded, and `quiz_teams.relrowsecurity` is true. Without a database, confirm this test skips rather than passing silently.
-34. Open or push a GitHub Actions run and confirm the CI job starts Postgres 16, runs typecheck, build, migrations `001`–`012`, then the full test suite with the migration/RLS gate enabled.
+33. With `INTEGRATION_TEST_DB=1` and a migrated Postgres test database, run the API suite and confirm the migration/RLS and group-quiz integration tests pass: migrations `001`–`013`, the `013` team-membership constraint, `quiz_teams.relrowsecurity`, and the full group-quiz flow. Without the opt-in, confirm the suite reports **119 passed / 2 skipped** and never touches the placeholder Supabase URL.
+34. Open or push a GitHub Actions run and confirm the CI job starts Postgres 17, sets `INTEGRATION_TEST_DB=1`, runs typecheck, build, migrations `001`–`013`, then the full suite with the database-gated tests enabled.
 35. Confirm CSRF protection: a cookie-authenticated `POST` without `X-CSRF-Token` (or with a mismatched token) returns `403 CSRF_MISSING`; a request with the `sp_csrf` cookie and matching header succeeds. Confirm login/register fetch `/api/auth/csrf` when needed, refresh the CSRF cookie after login, and logout clears both cookies. Confirm `Authorization: Bearer` requests skip the CSRF check.
 36. Open **Cram** and enter an exam ~2 hours out with 1 hour available. Confirm the plan shows one priority sprint plus a mixed check, lists the expected due cards, and stays within the hour. Start a block, rate each card `1`–`4` by button or keyboard, and confirm the next card/progress counter and the completion state. Exit and confirm you return to the plan.
 37. Use **10-minute fallback** and confirm it builds a single 10-minute block with a 5-card cap, no break, and a warning when cards are left out. Regenerate with a short window and confirm the emergency-block warning; with no due cards, confirm the plan says there are no cards to review.
@@ -242,11 +291,32 @@ This is a local verification with a mocked backend, not a CI browser pipeline.
 
 ## Known limitations
 
-- Database transaction behavior and multi-row aggregates are verified by code review and unit/integration-adjacent tests, not by a live Postgres instance in this environment. This includes the new group/quiz migration, routes, the finished-quiz `review` payload, and the missed-card copy/insert path.
-- The add-missed endpoint is verified only for its unauthenticated 401; its idempotent insert/dedupe logic and the review payload are not runtime-tested against a real database.
-- Custom-question creation, template save/use, custom missed-card copying, quiz settings/timer behavior, ready state, presence timestamps, notifications, the weekly/all-time group leaderboard, the history quiz list/replay, team mode, reveal delay, mixed deck+custom quizzes, group question bank CRUD/bank-only quizzes, team persistence/team results, reveal delay, mixed deck+custom quizzes, and the host results dashboard/export flow are not runtime-tested against a real database; migrations `007_notifications.sql`, `008_reveal_delay.sql`, `009_group_question_bank.sql`, and `010_quiz_teams.sql`, and `011_enable_rls_quiz_teams.sql`, and `012_user_roles.sql` have not been applied in this environment.
-- Group/quiz end-to-end behavior has not been driven in a browser here; the manual checklist above is the verification path against a real Supabase database.
-- Group rooms poll every 2 seconds while active and every 3 seconds while in the lobby, rather than using WebSockets; a client opened while offline will catch up on the next poll, but there is no sub-second live push.
-- The end-to-end checks above are local and use a mocked API; they are not wired into a CI browser runner yet.
-- Tooling audit: upgraded Vitest to `5.1.2` across all workspaces, which removed the last three audit findings; full `npm audit` now reports **0 vulnerabilities**. Added per-workspace Vitest configs that exclude `dist` so compiled test copies are not run. With the production database, `npm test` is **101 passed / 0 failed**; without a database, the integration test skips.
+- Database transaction behavior and multi-row aggregates are verified for the
+  core group-quiz flow by the Postgres integration test (create/join, ready/start,
+  team rows, answers, results, add-missed, review, session, leaderboard). Other
+  aggregates such as stats and notifications still need coverage.
+- The add-missed endpoint is covered for a missed deck card by the integration
+  test; idempotent repeat inserts and custom-question missed cards are not
+  separately tested.
+- Custom-question creation, template save/use, custom missed-card copying, quiz
+  timer/reveal settings, presence timestamps, notifications, the stats
+  aggregation endpoints, the history quiz list/replay, mixed deck+custom quizzes,
+  group question bank CRUD/bank-only quizzes, team results UI, reveal delay,
+  and the host results dashboard/export flow are not runtime-tested against a
+  real database. Migrations `001`–`013` are applied to the local test database;
+  `007`–`012` are part of that chain, but those features remain uncovered.
+- Group/quiz end-to-end behavior has not been driven in a browser here; the
+  manual checklist above is the remaining verification path against a real
+  Supabase database.
+- Group rooms poll every 2 seconds while active and every 3 seconds while in the
+  lobby, rather than using WebSockets; a client opened while offline will catch
+  up on the next poll, but there is no sub-second live push.
+- The end-to-end checks above are local and use a mocked API; they are not wired
+  into a CI browser runner yet. The GitHub Actions job now runs the database-gated
+  API suite against Postgres 17, but a remote CI run has not been observed.
+- Tooling audit: upgraded Vitest to `5.1.2` across all workspaces, which removed
+  the last three audit findings; full `npm audit` now reports **0 vulnerabilities**.
+  Added per-workspace Vitest configs that exclude `dist` so compiled test copies
+  are not run. With the test database and `INTEGRATION_TEST_DB=1`, `npm test` is
+  **121 passed / 0 failed**; without it, **119 passed / 2 skipped**.
 - The stats endpoint's date ranges are UTC-based; users in other timezones may see day boundaries shifted by a few hours.

@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
+import { databaseTestsEnabled } from './integrationTestEnv.js';
 
-const hasDatabase = Boolean(process.env.DATABASE_URL);
+const hasDatabase = databaseTestsEnabled;
 
 describe.skipIf(!hasDatabase)('database migrations', () => {
   it('applies migrations and enables RLS on quiz_teams', async () => {
@@ -23,6 +24,7 @@ describe.skipIf(!hasDatabase)('database migrations', () => {
       const filenames = migrationRows.map((row) => row.filename);
       expect(filenames).toContain('011_enable_rls_quiz_teams.sql');
       expect(filenames).toContain('012_user_roles.sql');
+      expect(filenames).toContain('013_fix_quiz_teams_membership.sql');
 
       const { rows: roleRows } = await pool.query<{
         column_name: string;
@@ -44,6 +46,15 @@ describe.skipIf(!hasDatabase)('database migrations', () => {
       );
       expect(tableRows).toHaveLength(1);
       expect(tableRows[0]?.relrowsecurity).toBe(true);
+
+      const { rows: teamConstraints } = await pool.query<{ conname: string }>(
+        `SELECT conname
+         FROM pg_constraint
+         WHERE conrelid = 'quiz_teams'::regclass AND contype = 'u'`,
+      );
+      expect(teamConstraints.map((row) => row.conname)).toContain(
+        'quiz_teams_session_team_user_key',
+      );
     } finally {
       await pool.end();
     }
