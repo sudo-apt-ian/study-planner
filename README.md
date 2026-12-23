@@ -176,7 +176,7 @@ This README contains the full plan inventory. The detailed sections remain the s
 | Plan | Status | Detail |
 | --- | --- | --- |
 | Whole-system build milestones A–H | Done; live DB/group E2E pending | Whole-System Build Plan & Milestones |
-| Runtime QA for migrations `003`–`007` and the two-account group checklist | Partial: Postgres 17 migrations `001`–`013` plus a group quiz integration test pass; browser E2E remains | Improvement Plan, item 1 |
+| Runtime QA for migrations `003`–`007` and the two-account group checklist | Done for the core flow: Postgres 17 migrations `001`–`013`, group quiz integration test, and a two-account browser smoke; remote CI run remains | Improvement Plan, item 1 |
 | Group quiz history & replay | Implemented; live QA pending | Group quiz history & replay |
 | Team quiz mode | Implemented; live QA pending | Idea 3 — More quiz modes, including teams |
 | Sudden-death quiz mode | Planned | Idea 3 / roadmap P3 |
@@ -204,7 +204,7 @@ This README contains the full plan inventory. The detailed sections remain the s
 These are the operational and next-step plans, in priority order:
 
 1. **Account policy / registration control** — Implemented via `REGISTRATION_MODE=open` (default) or `closed`. Production is open; set `closed` only when you want to restrict new email registrations. Invite codes and admin-created account flows remain future options.
-2. **Runtime/integration QA for group and quiz flows** — Real Postgres 17 migrations `001`–`013` and a database-gated group quiz integration test now pass: create/join, ready/start, a two-member team, answer, finish, results, missed-card copy, review, and session. Remaining: a two-account browser smoke test and a CI run. This covers the tested SQL/transactions, not every UI/presence path.
+2. **Runtime/integration QA for group and quiz flows** — Real Postgres 17 migrations `001`–`013`, a database-gated group quiz integration test, and a local two-account browser smoke now pass: signup, create deck/group, join, ready/start, five answers, finish, results, and missed-card copy. Remaining: a remote CI run. This covers the tested SQL/transactions and the core lobby/active/results UI, not every mode/presence path.
 3. **Operational basics** — Database backups and a restore test, error monitoring/health alerts, auth rate limiting, and security headers/CSP. Verify recovery from a bad deploy or migration.
 4. **Performance** — Split the 602 kB main chunk (vendor/route chunks or manual chunking) and re-run the build/lazy-chunk check. Do this after the beta flow is stable.
 5. **Account-backed Cram/Feynman sync** — Move recent plans, past sessions, and Feynman notes from device-local storage into authenticated per-user storage with migration/import and merge/conflict behavior; keep local storage as an offline fallback.
@@ -214,7 +214,7 @@ These are the operational and next-step plans, in priority order:
 | Plan area | Status | Detail |
 | --- | --- | --- |
 | Whole-system build milestones A–H | Done; live DB/group E2E pending | Whole-System Build Plan & Milestones |
-| Runtime QA for migrations `003`–`007` and the two-account group checklist | Partial: Postgres 17 migrations `001`–`013` plus a group quiz integration test pass; browser E2E remains | Improvement Plan, item 1 |
+| Runtime QA for migrations `003`–`007` and the two-account group checklist | Done for the core flow: Postgres 17 migrations `001`–`013`, group quiz integration test, and a two-account browser smoke; remote CI run remains | Improvement Plan, item 1 |
 | Post-quiz review + “Study what I missed” | Implemented; live QA pending | Idea 1 |
 | Host-authored questions and question reuse | Implemented; live QA pending | Idea 2 |
 | More quiz modes, including teams | Implemented (teams/reveal delay); sudden death planned | Idea 3 |
@@ -476,7 +476,7 @@ npm test
 # With a migrated local test database:
 INTEGRATION_TEST_DB=1 DATABASE_URL='postgresql://postgres:postgres@localhost:5432/study_planner_test' npm test
 ```
-The default suite is **119 passed / 2 skipped**: the migration/RLS and group-quiz integration tests skip unless `INTEGRATION_TEST_DB=1` and `DATABASE_URL` points at a real database. With the flag, the suite is **121 passed**. CI uses Postgres 17 and the opt-in flag.
+The default suite is **120 passed / 2 skipped**: the migration/RLS and group-quiz integration tests skip unless `INTEGRATION_TEST_DB=1` and `DATABASE_URL` points at a real database. With the flag, the suite is **122 passed**. CI uses Postgres 17 and the opt-in flag.
 
 ---
 
@@ -504,7 +504,7 @@ Group study and quiz battles are implemented. Ideas 1–6 are implemented.
 
 | Priority | Plan | Status | Notes |
 | --- | --- | --- | --- |
-| P0 | Runtime QA for migrations `003`–`007` and the two-account group checklist | Partial: Postgres 17 migrations `001`–`013` and a group quiz integration test pass; browser E2E remains | The integration test covers ready/start, teams, answers, results, misses, reviews, and sessions; the full checklist is still manual |
+| P0 | Runtime QA for migrations `003`–`007` and the two-account group checklist | Done for the core flow: Postgres 17 migrations `001`–`013`, group quiz integration test, and a two-account browser smoke; remote CI run remains | The smoke covered signup, deck/group creation, join, ready/start, five answers, finish, results, and missed-card copy; other modes remain manual |
 | P1 | Group quiz history & replay | Implemented (UI/API); live QA pending | Reuses existing quiz list/results; filter by status and show finished-quiz summary/host actions |
 | P2 | Team quiz mode | Implemented (settings/UI/results); live QA pending | Team size 2–4, persisted teams, team leaderboards, and team results |
 | P3 | Sudden-death and reveal-delay modes | Implemented (reveal delay); sudden death planned | Reveal delay uses `quiz_answers.created_at`; sudden death remains |
@@ -523,7 +523,7 @@ This is the working improvement plan, ordered by leverage rather than novelty.
 1. **Close the runtime/integration gap first** (mostly done for the core quiz flow)
    - Real Postgres 17 migrations `001`–`013` are applied to a dedicated `study_planner_test` database.
    - Automated: create/join group → create deck/quiz → ready → start → answer → next → finish → results → add missed → review → session. The test uses bearer tokens, a two-member team, and truncates the test database before each run.
-   - Remaining: a two-account Playwright smoke test and a CI run. The GitHub Actions job now starts Postgres 17, sets `INTEGRATION_TEST_DB=1`, and runs the full suite with the database-gated tests enabled.
+   - Completed: a local two-account browser smoke passed on the test database — signup, deck/group creation, invite join, ready/start, five answers, finish, results, and missed-card copy. Remaining: a remote CI run. The GitHub Actions job starts Postgres 17, sets `INTEGRATION_TEST_DB=1`, and runs the full suite with the database-gated tests enabled.
    - Why: unit tests and mocked API can miss SQL, RLS, transaction, and permission bugs.
 
 2. **Make replay and “Create again” exact**
@@ -697,8 +697,8 @@ template/question bank, instead of relying only on cards.
 
 **Verification**
 
-- `typecheck`, `build`, and 121 tests pass with the database-gated suite
-  (119 without); the new schema tests cover
+- `typecheck`, `build`, and 122 tests pass with the database-gated suite
+  (120 without); the new schema tests cover
   custom-only input, duplicate options, mixed deck+custom rejection without a
   total count, mixed acceptance with a count, bank-only and bank+deck rejection,
   bank-question input, and deck+custom settings.
@@ -763,8 +763,8 @@ mode.
 
 **Verification**
 
-- `typecheck`, `build`, and 121 tests pass with the database-gated suite
-  (119 without); the new tests cover settings
+- `typecheck`, `build`, and 122 tests pass with the database-gated suite
+  (120 without); the new tests cover settings
   defaults/null timers, the 600-second clamp, settings with custom quizzes,
   mixed deck+custom input, and team splitting/scoring.
 - Migration `005_quiz_modes.sql` adds `quiz_sessions.settings` and
@@ -816,8 +816,8 @@ presence, and updates closer to real-time.
 
 **Verification**
 
-- `typecheck`, `build`, and 121 tests pass with the database-gated suite
-  (119 without).
+- `typecheck`, `build`, and 122 tests pass with the database-gated suite
+  (120 without).
 - Migration `006_ready_presence.sql` adds `quiz_ready_states` and
   `group_members.last_seen_at`.
 - The Postgres integration test marks both members ready and starts a quiz.
@@ -861,8 +861,8 @@ notification/share QA remains.
 
 **Verification**
 
-- `typecheck`, `build`, and 121 tests pass with the database-gated suite
-  (119 without).
+- `typecheck`, `build`, and 122 tests pass with the database-gated suite
+  (120 without).
 - Migration `007_notifications.sql` adds the `notifications` table and unread index.
 - The Postgres integration test finishes a quiz and checks the group leaderboard
   points. Browser invite/notification/share QA remains.
@@ -900,8 +900,8 @@ API-level results coverage is in the integration test; export/UI QA remains.
 
 **Verification**
 
-- `typecheck`, `build`, and 121 tests pass with the database-gated suite
-  (119 without); the new shared tests cover question
+- `typecheck`, `build`, and 122 tests pass with the database-gated suite
+  (120 without); the new shared tests cover question
   aggregation and unanswered questions.
 - The Postgres integration test starts a team quiz and checks the results payload.
   CSV/JSON export and the browser dashboard remain.
@@ -946,8 +946,8 @@ results dashboard for a finished quiz.
 
 **Verification**
 
-- `typecheck`, `build`, and 121 tests pass with the database-gated suite
-  (119 without).
+- `typecheck`, `build`, and 122 tests pass with the database-gated suite
+  (120 without).
 - Manual QA: create/finish two quizzes, filter to **Finished**, confirm player
   count/top score/date, host sees **View results** and **Create again**, and
   **Create again** opens a lobby with the same questions/settings. Non-hosts

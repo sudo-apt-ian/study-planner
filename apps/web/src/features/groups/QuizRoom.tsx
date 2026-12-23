@@ -124,6 +124,40 @@ export function QuizRoom({
     }
   }
 
+  // Keep every hook above the early returns below. A previous version placed
+  // the keydown effect after the loading/error returns, so the hook count
+  // changed when quiz state arrived and React blanked the room with
+  // "Rendered more hooks than during the previous render."
+  useEffect(() => {
+    const data = stateQuery.data;
+    if (!data || data.quiz.status !== 'active') return;
+    const question = data.question;
+    if (!question || data.myAnswer || answerQuiz.isPending) return;
+    if (data.timerEndsAt && Date.now() >= new Date(data.timerEndsAt).getTime()) return;
+
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (!question) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+      ) {
+        return;
+      }
+      if (!['1', '2', '3', '4'].includes(event.key)) return;
+      const optionIndex = Number(event.key) - 1;
+      if (optionIndex >= question.options.length) return;
+      event.preventDefault();
+      answerQuiz.mutate(
+        { questionId: question.id, selectedOption: optionIndex },
+        { onError: (error) => setActionError(error.message) },
+      );
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [stateQuery.data, answerQuiz]);
+
   if (stateQuery.isLoading) {
     return (
       <div className="space-y-4">
@@ -210,30 +244,6 @@ export function QuizRoom({
       { onError: (error) => setActionError(error.message) },
     );
   }
-
-  useEffect(() => {
-    if (state.quiz.status !== 'active') return;
-    if (!question || myAnswer || pendingAnswer || timeUp) return;
-
-    function handleKeyDown(event: KeyboardEvent): void {
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
-      ) {
-        return;
-      }
-      if (!['1', '2', '3', '4'].includes(event.key)) return;
-      if (!question) return;
-      const optionIndex = Number(event.key) - 1;
-      if (optionIndex >= question.options.length) return;
-      event.preventDefault();
-      handleAnswer(optionIndex);
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [state.quiz.status, question?.id, myAnswer, pendingAnswer, timeUp]);
 
   function handleNext() {
     if (!state.quiz.isHost) return;

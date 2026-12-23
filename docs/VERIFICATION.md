@@ -17,12 +17,12 @@ Latest result: **all pass**.
 
 - `typecheck`: shared, API, and web TypeScript projects exit 0.
 - `build`: shared → API → web production builds succeed; the web bundle builds with Vite.
-- `test`: **121 tests** with `INTEGRATION_TEST_DB=1` and a migrated Postgres
-  test database; **119 passed / 2 skipped** without the opt-in. The skipped
+- `test`: **122 tests** with `INTEGRATION_TEST_DB=1` and a migrated Postgres
+  test database; **120 passed / 2 skipped** without the opt-in. The skipped
   tests are the migration/RLS and group-quiz integration tests.
   - 65 shared tests
   - 27 API tests with the database-gated suite (25 passed / 2 skipped without)
-  - 29 web tests
+  - 30 web tests
   - 7 Cram planner tests (`packages/shared/src/cram/cram.test.ts`): priority ordering, time limits, mixed check, empty queues, the ten-minute fallback, tag filtering, and exam-time math
   - 6 Cram storage tests (`apps/web/src/features/cram/cramPlanStorage.test.ts`): valid plan parsing, tag/legacy handling, history parsing, session-result parsing, session-history parsing, and malformed-data rejection
   - 6 contribution-grid helper tests (`apps/web/src/features/stats/contributionGraph.test.ts`): level thresholds, 53-week placement, mid-month first labels, empty data, and active-day counts
@@ -71,8 +71,33 @@ Latest result: **all pass**.
     - Starting a team quiz inserted duplicate `(quiz_session_id, team_key)` rows
       because the original unique key allowed only one member per team. Migration
       `013` replaces that key with `(quiz_session_id, team_key, user_id)`.
-  - Without the opt-in, the suite is **119 passed / 2 skipped**; the integration
+  - Without the opt-in, the suite is **120 passed / 2 skipped**; the integration
     tests never run against the placeholder Supabase URL.
+
+## Two-account browser smoke (local)
+
+A clean run was driven through the real UI with two isolated browser sessions against the local API (`localhost:4001`, `study_planner_test`) and Vite (`localhost:5181`). Both accounts were newly signed up.
+
+Verified flow:
+
+1. A created a five-card deck and a group; B signed up and joined with the invite code.
+2. A created a five-question deck quiz; both marked ready; A started it.
+3. A and B answered all five questions (A correct every time, B wrong every time), the host advanced through each round, and A finished the quiz.
+4. Both accounts saw the results screen: A 353 points / 5 correct, B 0 points / 0 correct, 2 players, 353 total points. B saw five missed questions and clicked **Add my missed cards to Quiz Misses**; the new deck contained all five cards.
+5. No console errors were observed on either account during the lobby, active quiz, results, or deck verification.
+
+Bug found and fixed during this run: the quiz room rendered blank with
+`Rendered more hooks than during the previous render`. The keyboard-listener
+`useEffect` was placed after the loading/error early returns, so its hook count
+changed when quiz state arrived. It was moved above those returns, with a
+comment explaining the constraint; the lobby, active question, results, and
+missed-card flows were re-verified after the fix. A small source-order test now
+fails if a hook is added after the loading early return again.
+
+The pre-existing API on port 4000 was pointed at a different database and
+returned a 500 on start; the clean run used a dedicated API on 4001 with the
+test database. That is an environment/process issue, not a failure of the fixed
+quiz-room path.
 
 ## API smoke checks
 
@@ -189,7 +214,7 @@ With the API and web running (and a real database for full coverage):
 30. Start a quiz with a reveal delay, let everyone answer, wait past the reveal time, then attempt a late answer from a client. Confirm the API rejects it as revealed and the score/leaderboard does not change.
 31. Finish a group quiz as host. Confirm the other members receive an unread **Quiz finished** notification in the bell, and that the host does not receive a duplicate self-notification.
 32. Build the web app and confirm lazy route chunks are emitted for CramModePage, GroupDetailPage, GroupsPage, ReviewPage, PomodoroPage, and StatsPage, with a Suspense loading fallback. The CramModePage chunk should be about 16 kB raw; note that the pre-existing main chunk is still about 556 kB and still emits Vite’s large-chunk warning.
-33. With `INTEGRATION_TEST_DB=1` and a migrated Postgres test database, run the API suite and confirm the migration/RLS and group-quiz integration tests pass: migrations `001`–`013`, the `013` team-membership constraint, `quiz_teams.relrowsecurity`, and the full group-quiz flow. Without the opt-in, confirm the suite reports **119 passed / 2 skipped** and never touches the placeholder Supabase URL.
+33. With `INTEGRATION_TEST_DB=1` and a migrated Postgres test database, run the API suite and confirm the migration/RLS and group-quiz integration tests pass: migrations `001`–`013`, the `013` team-membership constraint, `quiz_teams.relrowsecurity`, and the full group-quiz flow. Without the opt-in, confirm the suite reports **120 passed / 2 skipped** and never touches the placeholder Supabase URL.
 34. Open or push a GitHub Actions run and confirm the CI job starts Postgres 17, sets `INTEGRATION_TEST_DB=1`, runs typecheck, build, migrations `001`–`013`, then the full suite with the database-gated tests enabled.
 35. Confirm CSRF protection: a cookie-authenticated `POST` without `X-CSRF-Token` (or with a mismatched token) returns `403 CSRF_MISSING`; a request with the `sp_csrf` cookie and matching header succeeds. Confirm login/register fetch `/api/auth/csrf` when needed, refresh the CSRF cookie after login, and logout clears both cookies. Confirm `Authorization: Bearer` requests skip the CSRF check.
 36. Open **Cram** and enter an exam ~2 hours out with 1 hour available. Confirm the plan shows one priority sprint plus a mixed check, lists the expected due cards, and stays within the hour. Start a block, rate each card `1`–`4` by button or keyboard, and confirm the next card/progress counter and the completion state. Exit and confirm you return to the plan.
@@ -318,5 +343,5 @@ This is a local verification with a mocked backend, not a CI browser pipeline.
   the last three audit findings; full `npm audit` now reports **0 vulnerabilities**.
   Added per-workspace Vitest configs that exclude `dist` so compiled test copies
   are not run. With the test database and `INTEGRATION_TEST_DB=1`, `npm test` is
-  **121 passed / 0 failed**; without it, **119 passed / 2 skipped**.
+  **122 passed / 0 failed**; without it, **120 passed / 2 skipped**.
 - The stats endpoint's date ranges are UTC-based; users in other timezones may see day boundaries shifted by a few hours.
