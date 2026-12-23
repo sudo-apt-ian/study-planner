@@ -21,3 +21,6 @@ Thumbs.db
 # Coverage & test artifacts
 coverage/
 .vitest/
+
+.vercel
+.env*

@@ -1,5 +1,4 @@
 import mammoth from 'mammoth';
-import { PDFParse } from 'pdf-parse';
 import JSZip from 'jszip';
 import { AppError } from '../middleware/errorHandler.js';
 
@@ -66,6 +65,10 @@ function normalizeText(text: string): string {
 }
 
 async function extractPdf(buffer: Buffer): Promise<{ text: string; pages: number }> {
+  // Load PDF.js lazily: it pulls in a native canvas backend at import time,
+  // and a top-level import would take down every API route when that optional
+  // binary is unavailable (e.g. a serverless function bundle).
+  const { PDFParse } = await import('pdf-parse');
   const parser = new PDFParse({ data: buffer });
   try {
     const result = await parser.getText();
