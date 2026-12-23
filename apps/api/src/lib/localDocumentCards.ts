@@ -23,8 +23,13 @@ function isTopicLine(line: string): boolean {
   ) {
     return false;
   }
-  if (trimmed.length > 100 || /[.!?]$/.test(trimmed)) return false;
-  return trimmed.split(/\s+/).length <= 12;
+  if (/^[a-z]/.test(trimmed) && !/^(?:php|CodeIgniter|MySQL|SQL|JavaScript|HTML|CSS)/.test(trimmed)) {
+    return false;
+  }
+  if (trimmed.length > 80 || /[.!?]$/.test(trimmed)) return false;
+  if (/[(\[$]/.test(trimmed)) return false;
+  if (trimmed.length < 40 && /[)\]]$/.test(trimmed)) return false;
+  return trimmed.split(/\s+/).length <= 10;
 }
 
 function isHeadingLine(line: string): boolean {
@@ -69,10 +74,43 @@ function isHeadingBlock(block: string): boolean {
   );
 }
 
+function topicScore(line: string): number {
+  let score = 0;
+  if (/^\d+[.)]\s+/.test(line)) score += 2;
+  if (/^(?:Because|Since|When|If|It|This|That|These|Those|They|We|You|I)\b/.test(line)) {
+    score -= 5;
+  }
+  if (/^[A-Z]/.test(line)) score += 3;
+  if (line.length >= 20) score += 2;
+  if (line.includes(':')) score += 2;
+  if (line.split(/\s+/).length <= 8) score += 1;
+  return score;
+}
+
 function pickTopic(block: string): string {
   const lines = block.split('\n').map((line) => line.trim()).filter(Boolean);
-  const heading = lines.find((line) => isTopicLine(line));
-  return (heading ?? lines[0] ?? 'this topic').replace(/\s+/g, ' ').trim().slice(0, 160) || 'this topic';
+  const numberedHeadings = lines.flatMap((line) =>
+    line.match(/(\d+[.)]\s+[A-Z][^\n]{3,120}?:[^\n]{3,120})/g) ?? [],
+  );
+  const primary = [...lines, ...numberedHeadings]
+    .map((line, index) => ({ line: line.trim(), index, score: topicScore(line.trim()) }))
+    .filter((candidate) => isTopicLine(candidate.line));
+  const pool = primary.length
+    ? primary
+    : lines.flatMap((line) =>
+        line
+          .split(/(?<=[.!?])\s+(?=[A-Z][^ ]*)/)
+          .map((part) => part.trim())
+          .filter(Boolean),
+      ).map((line, index) => ({ line, index, score: topicScore(line) }));
+  const best = pool.sort(
+    (a, b) => b.score - a.score || a.index - b.index,
+  )[0];
+  return (best?.line ?? lines[0] ?? 'this topic')
+    .replace(/^\d+[.)]\s+/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160) || 'this topic';
 }
 
 function mergeBlocks(blocks: string[]): string[] {
@@ -100,6 +138,21 @@ function mergeBlocks(blocks: string[]): string[] {
 
   if (current.trim()) merged.push(current.trim());
   return merged;
+}
+
+function absorbShortBlocks(blocks: string[]): string[] {
+  const result: string[] = [];
+
+  for (const block of blocks) {
+    const previous = result[result.length - 1];
+    if (block.length < 80 && previous && previous.length > 250) {
+      result[result.length - 1] = `${previous}\n\n${block}`;
+    } else {
+      result.push(block);
+    }
+  }
+
+  return result;
 }
 
 export function blocksFromText(text: string): string[] {
@@ -168,10 +221,8 @@ export function generateLocalCards(
   cardCount: number,
 ): GeneratedDocumentCard[] {
   const rawBlocks = blocksFromText(text).length > 0 ? blocksFromText(text) : fallbackBlocks(text);
-  const blocks =
-    rawBlocks.length >= 10
-      ? mergeBlocks(rawBlocks)
-      : rawBlocks;
+  const merged = rawBlocks.length >= 10 ? mergeBlocks(rawBlocks) : rawBlocks;
+  const blocks = absorbShortBlocks(merged);
   const cards: GeneratedDocumentCard[] = [];
   const seen = new Set<string>();
 

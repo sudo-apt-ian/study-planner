@@ -26,6 +26,25 @@ describe('generateLocalCards', () => {
     expect(cards[0]?.back).toContain('Segment 3+');
   });
 
+  it('absorbs a trailing fragment into the previous card', () => {
+    const cards = generateLocalCards(
+      'First section with enough words to be useful for a real flashcard and to make the back substantial. It includes several sentences so that the generated card has a useful amount of context for review. A second sentence adds more detail about the topic and keeps the block long enough to be a useful study card.\n\nSecond section with enough words to be useful for a real flashcard and to make the back substantial. It includes several sentences so that the generated card has a useful amount of context for review. A second sentence adds more detail about the topic and keeps the block long enough to be a useful study card.\n\nOnly for the next single HTTP request,\nthen it self-deletes.',
+      10,
+    );
+
+    expect(cards.some((card) => card.back.length < 120)).toBe(false);
+    expect(cards.at(-1)?.back).toContain('self-deletes');
+  });
+
+  it('prefers a heading over a code fragment', () => {
+    const cards = generateLocalCards(
+      'php)\n// Loops through the student array\n2. CodeIgniter Request Lifecycle\nUnderstanding the exact sequence of events when a user requests a page.',
+      10,
+    );
+
+    expect(cards[0]?.front).toContain('CodeIgniter Request Lifecycle');
+  });
+
   it('respects the requested card count', () => {
     const cards = generateLocalCards(
       'First topic\n\nFirst body text with enough words to be useful for a real flashcard.\n\nSecond topic\n\nSecond body text with enough words to be useful for a real flashcard.\n\nThird topic\n\nThird body text with enough words to be useful for a real flashcard.',
