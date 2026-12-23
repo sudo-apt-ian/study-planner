@@ -65,17 +65,11 @@ function normalizeText(text: string): string {
 }
 
 async function extractPdf(buffer: Buffer): Promise<{ text: string; pages: number }> {
-  // Load PDF.js lazily: it pulls in a native canvas backend at import time,
-  // and a top-level import would take down every API route when that optional
-  // binary is unavailable (e.g. a serverless function bundle).
-  const { PDFParse } = await import('pdf-parse');
-  const parser = new PDFParse({ data: buffer });
-  try {
-    const result = await parser.getText();
-    return { text: result.text, pages: result.total };
-  } finally {
-    await parser.destroy();
-  }
+  // unpdf is the serverless-safe PDF.js wrapper; load it lazily so non-PDF
+  // routes never import the PDF engine.
+  const { extractText } = await import('unpdf');
+  const result = await extractText(new Uint8Array(buffer));
+  return { text: result.text.join('\n'), pages: result.totalPages };
 }
 
 async function extractDocx(buffer: Buffer): Promise<string> {
