@@ -90,7 +90,7 @@ flowchart LR
 - Full-text search (`front` / `back`) and tag chip filtering.
 - RFC 4180 CSV bulk import (with row-level validation preview) and CSV export.
 - **Deck JSON export/import:** save a deck and all its cards as JSON, then import them into a new deck.
-- **Document upload:** import PDF, DOC, DOCX, PPT, or PPTX files. Text is extracted server-side and turned into flashcards with AI when a provider is configured, or with a deterministic local fallback. Legacy `.doc`/`.ppt` are rejected with a "save as .docx/.pptx" message.
+- **Document upload:** import PDF, DOC, DOCX, PPT, or PPTX files. Text is extracted server-side; PDFs larger than about 12,000 characters are summarized first (LLM when a provider is configured, otherwise an extractive fallback) and cards are generated from that summary. AI is used when a provider is configured, otherwise a deterministic local fallback creates the cards. Legacy `.doc`/`.ppt` are rejected with a "save as .docx/.pptx" message.
 
 #### Document import and AI configuration
 
@@ -357,7 +357,7 @@ Defined in [`apps/api/src/db/migrations/001_initial_schema.sql`](apps/api/src/db
 | `GET` / `PATCH` / `DELETE` | `/api/decks/:id` | Get, update, or delete deck |
 | `GET` / `POST` | `/api/cards` | Filter cards (`?deckId=&tag=&q=`) / Create card |
 | `POST` | `/api/cards/import` | Transactional bulk card import |
-| `POST` | `/api/decks/:id/documents` | Upload a PDF/DOC/DOCX/PPT/PPTX, extract text, and generate cards (multipart field `file`, form fields `cardCount` and `language`) |
+| `POST` | `/api/decks/:id/documents` | Upload a PDF/DOC/DOCX/PPT/PPTX, extract text, summarize PDFs over ~12k chars (LLM or extractive fallback), and generate cards (multipart field `file`, form fields `cardCount` and `language`) |
 | `PATCH` / `DELETE` | `/api/cards/:id` | Update or delete card |
 | `GET` / `POST` | `/api/sessions` | List recent / log completed Pomodoro session |
 | `GET` / `POST` | `/api/reviews/queue`, `/api/reviews` | *(Milestone D)* Fetch due queue / record SM-2 review |

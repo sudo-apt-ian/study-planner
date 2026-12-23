@@ -36,7 +36,8 @@ Latest result: **all pass**.
   - 3 API auth tests (`apps/api/src/lib/auth.test.ts`)
   - 5 document parser tests (`apps/api/src/lib/documentParser.test.ts`): PDF/DOCX/PPTX detection and text extraction, legacy `.doc`/`.ppt` rejection, and a PDF fixture
   - 2 local document-card tests (`apps/api/src/lib/localDocumentCards.test.ts`): heading/body sectioning and card-count limits
-  - 3 web CSV parser tests (`apps/web/src/lib/csv.test.ts`)
+    - 2 extractive summarize-document tests (`apps/api/src/lib/summarizeDocument.test.ts`): short-text passthrough and glossary avoidance in long lessons
+    - 3 web CSV parser tests (`apps/web/src/lib/csv.test.ts`)
 
   ## Real Postgres 17 integration
 
@@ -256,7 +257,7 @@ With the API and web running (and a real database for full coverage):
 74. With the default `REGISTRATION_MODE=open` (or set it explicitly), call `GET /api/auth/registration-policy` to confirm `allowRegistration: true`. Open `/auth`, confirm **Create an account** is visible, register a new account, and confirm login/use succeeds.
 75. Set `REGISTRATION_MODE=closed`, restart the API, and confirm the policy endpoint returns `allowRegistration: false`. Open `/auth` and confirm **Create an account** is hidden and **Registration is closed.** is shown; confirm `POST /api/auth/register` returns `403 REGISTRATION_CLOSED` and the existing admin can still sign in. If Google OAuth is configured, confirm a brand-new Google account is redirected with `authError=registration_closed` while an existing linked account can still sign in.
 
-76. Open **Decks** → **Import document** → choose a PDF with a text layer. Confirm the modal shows the AI-disabled notice when no key is configured, the uploaded filename, and **Generate cards**; submit and verify the modal closes and the deck card count increases by the generated cards. Verified locally: `sample.pdf` added `What does the document say about PostgreSQL study guide?` (1 card, provider `local`).
+76. Open **Decks** → **Import document** → choose a PDF with a text layer. Confirm the modal shows the AI-disabled notice when no key is configured, the uploaded filename, and **Generate cards**; submit and verify the modal closes and the deck card count increases by the generated cards. Verified locally: `sample.pdf` added `What does the document say about PostgreSQL study guide?` (1 card, provider `local`). Also verified with a generated 25,079-character lesson PDF containing a glossary: the API returned `summarized: true`, `summaryProvider: "extractive"`, `summaryChars: 12475`, and 11 cards with no glossary cards.
 77. Import `sample.docx` into a clean deck. Confirm two cards (`PostgreSQL indexes`, `Foreign keys`) appear and the response includes `textChars` and `provider: "local"`. Verified locally: 2 cards imported through the modal.
 78. Import `sample.pptx` into a clean deck. Confirm slide paragraphs become cards; verified locally the `Indexes` slide added a card while the `Foreign keys` slide was deduplicated against an existing card. Repeat into a clean deck to confirm both PPTX topics import.
 79. Try a renamed `.doc` file. Confirm the API returns `415 UNSUPPORTED_FILE_TYPE` with the message to save a copy as `.docx`, and the modal shows that message instead of silently succeeding.

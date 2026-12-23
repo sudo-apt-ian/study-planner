@@ -75,11 +75,18 @@ export function DocumentImportModal({
       const base =
         result.provider === 'ai'
           ? `Imported ${result.importedCount} AI cards from ${file.name}.`
-          : result.note
-            ? `Imported ${result.importedCount} basic cards from ${file.name}.`
-            : `Imported ${result.importedCount} basic cards from ${file.name}. AI is not configured on this server.`;
+          : `Imported ${result.importedCount} basic cards from ${file.name}.`;
+      const extras = [
+        result.summarized ? 'Summarized first.' : '',
+        result.note ?? '',
+        result.provider === 'local' && !result.note && !result.summarized
+          ? 'AI is not configured on this server.'
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
       toast({
-        message: result.note ? `${base} ${result.note}` : base,
+        message: extras ? `${base} ${extras}` : base,
       });
       onClose();
     } catch (error) {
@@ -103,11 +110,11 @@ export function DocumentImportModal({
         {aiStatus.data && !aiEnabled ? (
           <div className="flex items-start gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-xs text-[var(--color-ink-muted)]">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
-            AI is not configured on this server. You can still create basic cards from the text; add a Gemini or Groq key for AI-generated cards.
+            AI is not configured on this server. You can still create basic cards from the text; add a Gemini or Groq key for AI-generated cards. Long PDFs are summarized automatically before card creation.
           </div>
         ) : aiEnabled ? (
           <div className="rounded-xl border border-[var(--color-accent)]/25 bg-[var(--color-accent-soft)]/40 p-3 text-xs text-[var(--color-ink)]">
-            <span className="font-semibold">AI cards ready.</span> We will create up to {cardCount} cards with your configured AI provider.
+            <span className="font-semibold">AI cards ready.</span> We will create up to {cardCount} cards with your configured AI provider. PDFs are summarized before cards are generated.
           </div>
         ) : null}
 

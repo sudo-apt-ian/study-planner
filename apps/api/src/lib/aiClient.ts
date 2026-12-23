@@ -373,6 +373,99 @@ export async function generateDocumentCards(
   throw new Error(`All configured AI providers failed: ${errors.join('; ')}`);
 }
 
+export interface DocumentSummaryInput {
+  text: string;
+  language: AiTutorLanguage;
+  documentName: string;
+}
+
+export interface DocumentSummaryResult {
+  summary: string;
+  provider: AiProvider;
+}
+
+const MAX_AI_SUMMARY_CHARS = 16_000;
+const DEFAULT_SUMMARY_TIMEOUT_MS = 45_000;
+
+export function buildDocumentSummaryPrompt(input: DocumentSummaryInput): {
+  system: string;
+  user: string;
+} {
+  const languageDirective =
+    input.language === 'tl'
+      ? 'Write the summary in clear, natural Taglish (conversational Filipino + English technical terms) suitable for a Filipino student.'
+      : 'Write the summary in clear, concise English.';
+
+  const system = [
+    'You are a precise instructional summarizer for a flashcard study app.',
+    'Summarize the supplied lesson or document. Preserve key concepts, definitions, examples, and important facts.',
+    'Skip standalone glossary entries unless they are central to the lesson. Do not invent information, citations, file names, or meta commentary.',
+    'Return only the summary, no headings like "Summary" and no commentary.',
+  ].join(' ');
+
+  const text = input.text.slice(0, MAX_AI_SUMMARY_CHARS);
+  const user = [
+    `Document: ${input.documentName}`,
+    `Language: ${input.language === 'tl' ? 'Taglish' : 'English'}`,
+    languageDirective,
+    'Create a concise lesson summary that can be used to generate flashcards. Aim for roughly 800-1,500 words or up to 12,000 characters, depending on the source. Use clear paragraphs; do not use bullet-only output.',
+    '',
+    text,
+  ].join('\n');
+
+  return { system, user };
+}
+
+export async function summarizeDocumentText(
+  input: DocumentSummaryInput,
+  config: AiClientConfig,
+): Promise<DocumentSummaryResult> {
+  const fetchImpl = config.fetchImpl ?? fetch;
+  const timeoutMs = config.timeoutMs ?? DEFAULT_SUMMARY_TIMEOUT_MS;
+  const { system, user } = buildDocumentSummaryPrompt(input);
+  const errors: string[] = [];
+
+  if (config.geminiApiKey) {
+    try {
+      const content = await callGemini({
+        apiKey: config.geminiApiKey,
+        model: config.geminiModel ?? DEFAULT_GEMINI_MODEL,
+        system,
+        user,
+        timeoutMs,
+        fetchImpl,
+        maxOutputTokens: 8000,
+      });
+      return { summary: content.trim(), provider: 'gemini' };
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : 'Gemini request failed');
+    }
+  }
+
+  if (config.groqApiKey) {
+    try {
+      const content = await callGroq({
+        apiKey: config.groqApiKey,
+        model: config.groqModel ?? DEFAULT_GROQ_MODEL,
+        system,
+        user,
+        timeoutMs,
+        fetchImpl,
+        maxTokens: 8000,
+      });
+      return { summary: content.trim(), provider: 'groq' };
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : 'Groq request failed');
+    }
+  }
+
+  if (errors.length === 0) {
+    throw new Error('No AI provider API key is configured');
+  }
+
+  throw new Error(`All configured AI providers failed: ${errors.join('; ')}`);
+}
+
 export interface FeynmanPromptInput {
   topic: string;
   explanation: string;

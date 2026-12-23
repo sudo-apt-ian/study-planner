@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   SlidingWindowRateLimiter,
   buildCardTutorPrompt,
+  buildDocumentSummaryPrompt,
   generateCardTutorCompletion,
   generateFeynmanFeedback,
+  summarizeDocumentText,
 } from './aiClient.js';
 
 const SAMPLE_CARD = {
@@ -93,6 +95,40 @@ describe('aiClient', () => {
     await expect(generateCardTutorCompletion(SAMPLE_CARD, {})).rejects.toThrow(
       'No AI provider API key is configured',
     );
+  });
+
+  it('builds a summary prompt and uses Gemini for document summaries', async () => {
+    const prompt = buildDocumentSummaryPrompt({
+      text: 'A lesson about databases and indexes.',
+      language: 'en',
+      documentName: 'lesson.pdf',
+    });
+    expect(prompt.system).toContain('precise instructional summarizer');
+    expect(prompt.user).toContain('lesson summary');
+
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            { content: { parts: [{ text: 'Databases organize data; indexes can speed lookups but add write cost.' }] } },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    const result = await summarizeDocumentText(
+      {
+        text: 'A lesson about databases and indexes.',
+        language: 'en',
+        documentName: 'lesson.pdf',
+      },
+      { geminiApiKey: 'test-gemini-key', fetchImpl: fetchMock },
+    );
+
+    expect(result.provider).toBe('gemini');
+    expect(result.summary).toContain('indexes can speed lookups');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('enforces sliding-window rate limits per user', () => {

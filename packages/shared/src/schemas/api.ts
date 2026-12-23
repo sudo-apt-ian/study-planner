@@ -87,6 +87,9 @@ export interface DocumentImportResult {
   provider: 'ai' | 'local';
   textChars: number;
   pages?: number;
+  summaryChars?: number;
+  summaryProvider?: 'ai' | 'extractive' | 'none';
+  summarized: boolean;
   note?: string;
   cards: Array<{ front: string; back: string; tags: string[] }>;
 }

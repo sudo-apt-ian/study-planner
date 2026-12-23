@@ -9,9 +9,14 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import multer from 'multer';
 import { env } from '../config/env.js';
 import { query, withTransaction } from '../db/pool.js';
-import { generateDocumentCards, SlidingWindowRateLimiter } from '../lib/aiClient.js';
+import {
+  generateDocumentCards,
+  summarizeDocumentText,
+  SlidingWindowRateLimiter,
+} from '../lib/aiClient.js';
 import { detectDocument, extractDocumentText } from '../lib/documentParser.js';
 import { generateLocalCards } from '../lib/localDocumentCards.js';
+import { createExtractiveSummary } from '../lib/summarizeDocument.js';
 import { requireAuth } from '../middleware/auth.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { validateBody } from '../middleware/validate.js';
@@ -19,6 +24,7 @@ import { validateBody } from '../middleware/validate.js';
 const documentUploadLimiter = new SlidingWindowRateLimiter(10, 60 * 60_000);
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const MAX_INSERTED_CARDS = 200;
+const MIN_PDF_SUMMARY_CHARS = 12_000;
 
 const documentUpload = multer({
   storage: multer.memoryStorage(),
@@ -32,6 +38,69 @@ const documentUpload = multer({
     callback(null, true);
   },
 });
+
+interface PdfSummary {
+  text: string;
+  summarized: boolean;
+  summaryChars: number;
+  summaryProvider: 'ai' | 'extractive' | 'none';
+  note?: string;
+}
+
+async function summarizePdfText(
+  text: string,
+  language: 'en' | 'tl',
+  documentName: string,
+): Promise<PdfSummary> {
+  if (text.length <= MIN_PDF_SUMMARY_CHARS) {
+    return {
+      text,
+      summarized: false,
+      summaryChars: text.length,
+      summaryProvider: 'none',
+    };
+  }
+
+  if (env.AI_ENABLED) {
+    try {
+      const result = await summarizeDocumentText(
+        { text, language, documentName },
+        {
+          geminiApiKey: env.GEMINI_API_KEY,
+          geminiModel: env.GEMINI_MODEL,
+          groqApiKey: env.GROQ_API_KEY,
+          groqModel: env.GROQ_MODEL,
+        },
+      );
+      const summary = result.summary.trim();
+      if (summary.length >= 500 && summary.length < text.length) {
+        return {
+          text: summary,
+          summarized: true,
+          summaryChars: summary.length,
+          summaryProvider: 'ai',
+        };
+      }
+      console.warn(
+        `AI document summary was unusable (chars=${summary.length}, source=${text.length}); using extractive summary`,
+      );
+    } catch (error) {
+      console.error('Document AI summarization error, falling back to extractive:', error);
+    }
+  }
+
+  const summary = createExtractiveSummary(text);
+  return {
+    text: summary,
+    summarized: summary !== text,
+    summaryChars: summary.length,
+    summaryProvider: 'extractive',
+    note:
+      env.AI_ENABLED && summary !== text
+        ? 'Used an extractive summary because AI summarization was unavailable.'
+        : 'Used an extractive summary because AI is not configured.',
+  };
+}
 
 interface DeckRow {
   id: string;
@@ -247,39 +316,45 @@ decksRouter.post(
 
     const extracted = await extractDocumentText(file.buffer, file.originalname, file.mimetype);
     const text = extracted.text.slice(0, 120_000);
+    const pdfSummary =
+      extracted.kind === 'pdf'
+        ? await summarizePdfText(text, language, file.originalname)
+        : undefined;
+    const sourceText = pdfSummary?.text ?? text;
 
     let cards: Array<{ front: string; back: string; tags: string[] }>;
     let provider: 'ai' | 'local';
-    let note: string | undefined;
+    const notes: string[] = [];
+    if (pdfSummary?.note) notes.push(pdfSummary.note);
 
     if (env.AI_ENABLED) {
-          try {
-            const result = await generateDocumentCards(
-              {
-                text,
-                cardCount,
-                language,
-                documentName: file.originalname,
-              },
-              {
-                geminiApiKey: env.GEMINI_API_KEY,
-                geminiModel: env.GEMINI_MODEL,
-                groqApiKey: env.GROQ_API_KEY,
-                groqModel: env.GROQ_MODEL,
-              },
-            );
-            cards = result.cards;
-            provider = 'ai';
-          } catch (error) {
-            console.error('Document AI generation error, falling back to local:', error);
-            cards = generateLocalCards(text, cardCount);
-            provider = 'local';
-            note = 'AI generation failed; basic cards were used.';
-          }
-        } else {
-          cards = generateLocalCards(text, cardCount);
-          provider = 'local';
-        }
+      try {
+        const result = await generateDocumentCards(
+          {
+            text: sourceText,
+            cardCount,
+            language,
+            documentName: file.originalname,
+          },
+          {
+            geminiApiKey: env.GEMINI_API_KEY,
+            geminiModel: env.GEMINI_MODEL,
+            groqApiKey: env.GROQ_API_KEY,
+            groqModel: env.GROQ_MODEL,
+          },
+        );
+        cards = result.cards;
+        provider = 'ai';
+      } catch (error) {
+        console.error('Document AI generation error, falling back to local:', error);
+        cards = generateLocalCards(sourceText, cardCount);
+        provider = 'local';
+        notes.push('AI generation failed; basic cards were used.');
+      }
+    } else {
+      cards = generateLocalCards(sourceText, cardCount);
+      provider = 'local';
+    }
 
     const { rows: existing } = await query<{ front: string; back: string }>(
       'SELECT front, back FROM cards WHERE deck_id = $1',
@@ -308,8 +383,11 @@ decksRouter.post(
       importedCount: inserted.length,
       provider,
       textChars: extracted.text.length,
+      summaryChars: pdfSummary?.summaryChars,
+      summaryProvider: pdfSummary?.summaryProvider ?? 'none',
+      summarized: pdfSummary?.summarized ?? false,
       pages: extracted.pages,
-      note,
+      note: notes.join(' ') || undefined,
       cards: inserted.slice(0, 5).map((card) => ({
         front: card.front,
         back: card.back,
