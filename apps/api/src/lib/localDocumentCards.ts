@@ -12,11 +12,19 @@ function truncate(text: string, max: number): string {
   return `${slice.slice(0, cut > 200 ? cut : max)}`.trim();
 }
 
-function cleanTopic(block: string): string {
-  const firstLine = block.split('\n')[0] ?? block;
-  const withoutMarker = firstLine.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '');
-  const sentence = withoutMarker.split(/(?<=[.!?])\s/)[0] ?? withoutMarker;
-  return sentence.replace(/\s+/g, ' ').trim().slice(0, 160) || 'this topic';
+function isTopicLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (
+    !trimmed ||
+    trimmed.startsWith('//') ||
+    /^[-*•●]\s+/.test(trimmed) ||
+    /^[)\]}'"`;,.]/.test(trimmed) ||
+    /^[<>?$]/.test(trimmed)
+  ) {
+    return false;
+  }
+  if (trimmed.length > 100 || /[.!?]$/.test(trimmed)) return false;
+  return trimmed.split(/\s+/).length <= 12;
 }
 
 function isHeadingLine(line: string): boolean {
@@ -30,6 +38,68 @@ function splitHeadingBody(paragraph: string): string[] {
   const lines = paragraph.split('\n').map((line) => line.trim()).filter(Boolean);
   if (lines.length < 2 || !isHeadingLine(lines[0]!)) return [paragraph];
   return [`${lines[0]}\n${lines.slice(1).join('\n')}`];
+}
+
+const LIST_ITEM_PATTERN = /^(?:[-*•●]|\d+[.)])\s+/;
+
+function groupListLines(lines: string[]): string[] {
+  // Keep a bullet/numbered list together as one section. Splitting each bullet
+  // produces unusable cards when PDF extraction breaks a bullet across lines.
+  return [lines.join('\n')];
+}
+
+const MAX_MERGE_CHARS = 3_000;
+const MERGE_TARGET_CHARS = 600;
+
+function isHeadingBlock(block: string): boolean {
+  const lines = block.split('\n').map((line) => line.trim()).filter(Boolean);
+  if (lines.length === 0) return false;
+  const firstLine = lines[0] ?? '';
+  const singleLine =
+    lines.length === 1 &&
+    firstLine.length <= 100 &&
+    !/[.!?]$/.test(firstLine) &&
+    firstLine.split(/\s+/).length <= 12;
+  if (singleLine) return true;
+  if (lines.length < 2) return false;
+  return (
+    firstLine.length <= 100 &&
+    !/[.!?]$/.test(firstLine) &&
+    firstLine.split(/\s+/).length <= 12
+  );
+}
+
+function pickTopic(block: string): string {
+  const lines = block.split('\n').map((line) => line.trim()).filter(Boolean);
+  const heading = lines.find((line) => isTopicLine(line));
+  return (heading ?? lines[0] ?? 'this topic').replace(/\s+/g, ' ').trim().slice(0, 160) || 'this topic';
+}
+
+function mergeBlocks(blocks: string[]): string[] {
+  const merged: string[] = [];
+  let current = '';
+
+  for (const block of blocks) {
+    if (!current) {
+      current = block;
+      continue;
+    }
+
+    const blockIsHeading = isHeadingBlock(block);
+    if (
+      current.length < MERGE_TARGET_CHARS &&
+      !(blockIsHeading && current.length >= 200) &&
+      current.length + block.length <= MAX_MERGE_CHARS
+    ) {
+      current = `${current}\n\n${block}`;
+    } else {
+      merged.push(current.trim());
+      current = block;
+    }
+  }
+
+  if (current.trim()) merged.push(current.trim());
+  return merged;
 }
 
 export function blocksFromText(text: string): string[] {
@@ -60,23 +130,10 @@ export function blocksFromText(text: string): string[] {
     const lines = paragraph.split('\n').map((line) => line.trim()).filter(Boolean);
     if (lines.length === 0) continue;
 
-    const bullets = lines.filter((line) => /^[-*•]\s+/.test(line));
-    if (bullets.length > 1) {
-      for (const line of bullets) {
-        const clean = line.replace(/^[-*•]\s+/, '').trim();
-        if (clean.length >= MIN_BLOCK_CHARS) blocks.push(clean);
-      }
-      const nonBullets = lines.filter((line) => !/^[-*•]\s+/.test(line));
-      if (nonBullets.join('\n').length >= MIN_BLOCK_CHARS) {
-        blocks.push(nonBullets.join('\n'));
-      }
-      continue;
-    }
-
-    const numbered = lines.filter((line) => /^\d+[.)]\s+/.test(line));
-    if (numbered.length > 1) {
-      for (const line of numbered) {
-        const clean = line.replace(/^\d+[.)]\s+/, '').trim();
+    const listItems = lines.filter((line) => LIST_ITEM_PATTERN.test(line));
+    if (listItems.length > 1) {
+      for (const group of groupListLines(lines)) {
+        const clean = group.replace(LIST_ITEM_PATTERN, '').trim();
         if (clean.length >= MIN_BLOCK_CHARS) blocks.push(clean);
       }
       continue;
@@ -110,7 +167,11 @@ export function generateLocalCards(
   text: string,
   cardCount: number,
 ): GeneratedDocumentCard[] {
-  const blocks = blocksFromText(text).length > 0 ? blocksFromText(text) : fallbackBlocks(text);
+  const rawBlocks = blocksFromText(text).length > 0 ? blocksFromText(text) : fallbackBlocks(text);
+  const blocks =
+    rawBlocks.length >= 10
+      ? mergeBlocks(rawBlocks)
+      : rawBlocks;
   const cards: GeneratedDocumentCard[] = [];
   const seen = new Set<string>();
 
@@ -119,7 +180,7 @@ export function generateLocalCards(
     const normalized = block.replace(/\s+/g, ' ').trim();
     if (normalized.length < MIN_BLOCK_CHARS) continue;
 
-    const topic = cleanTopic(block);
+    const topic = pickTopic(block);
     const front = `What does the document say about ${topic}?`;
     const back = truncate(normalized, MAX_BACK_CHARS);
     const key = `${front}\u0000${back}`.toLowerCase();

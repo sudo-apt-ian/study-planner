@@ -206,6 +206,7 @@ function isGlossaryHeading(line: string): boolean {
 }
 
 function isGlossaryEntry(line: string): boolean {
+  if (/^(?:[-*•●]|\d+[.)])\s+/.test(line)) return false;
   const entry = /^(?:[-*•]|\d+[.)])?\s*[^:\n]{2,100}\s*(?::|–|—)\s*\S/;
   return (
     line.length <= 600 &&

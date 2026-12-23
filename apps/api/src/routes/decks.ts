@@ -24,7 +24,7 @@ import { validateBody } from '../middleware/validate.js';
 const documentUploadLimiter = new SlidingWindowRateLimiter(10, 60 * 60_000);
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const MAX_INSERTED_CARDS = 200;
-const MIN_PDF_SUMMARY_CHARS = 12_000;
+const MIN_PDF_SUMMARY_CHARS = 10_000;
 
 const documentUpload = multer({
   storage: multer.memoryStorage(),
@@ -89,7 +89,7 @@ async function summarizePdfText(
     }
   }
 
-  const summary = createExtractiveSummary(text);
+  const summary = createExtractiveSummary(text, MIN_PDF_SUMMARY_CHARS);
   return {
     text: summary,
     summarized: summary !== text,
