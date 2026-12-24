@@ -22,7 +22,8 @@ import { AppError } from '../middleware/errorHandler.js';
 import { validateBody } from '../middleware/validate.js';
 
 const documentUploadLimiter = new SlidingWindowRateLimiter(10, 60 * 60_000);
-const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
+// Vercel Functions support up to 20 MiB with VERCEL_SUPPORT_LARGE_REQUEST_BODY=1.
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const MAX_INSERTED_CARDS = 200;
 const MIN_PDF_SUMMARY_CHARS = 10_000;
 
