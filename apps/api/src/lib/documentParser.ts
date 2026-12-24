@@ -121,14 +121,28 @@ export async function extractDocumentText(
   let text: string;
   let pages: number | undefined;
 
-  if (detection.kind === 'pdf') {
-    const extracted = await extractPdf(buffer);
-    text = extracted.text;
-    pages = extracted.pages;
-  } else if (detection.kind === 'docx') {
-    text = await extractDocx(buffer);
-  } else {
-    text = await extractPptx(buffer);
+  try {
+    if (detection.kind === 'pdf') {
+      const extracted = await extractPdf(buffer);
+      text = extracted.text;
+      pages = extracted.pages;
+    } else if (detection.kind === 'docx') {
+      text = await extractDocx(buffer);
+    } else {
+      text = await extractPptx(buffer);
+    }
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    console.error('Document extraction failed', {
+      filename,
+      kind: detection.kind,
+      error,
+    });
+    throw new AppError(
+      422,
+      'UNREADABLE_DOCUMENT',
+      'This file could not be read. It may be corrupted, encrypted, or an unsupported format.',
+    );
   }
 
   text = normalizeText(text);

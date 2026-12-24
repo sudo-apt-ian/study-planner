@@ -13,7 +13,7 @@ interface DocumentImportModalProps {
   onClose: () => void;
 }
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_FILE_SIZE = 4 * 1024 * 1024;
 const ACCEPTED = '.pdf,.doc,.docx,.ppt,.pptx';
 
 function formatSize(bytes: number): string {
@@ -40,7 +40,7 @@ export function DocumentImportModal({
   function validate(nextFile: File | undefined): File | null {
     if (!nextFile) return null;
     if (nextFile.size > MAX_FILE_SIZE) {
-      setError('That file is too large. Maximum upload size is 10 MB.');
+      setError('That file is too large. Maximum upload size is 4 MB.');
       return null;
     }
     setError(null);
@@ -138,7 +138,7 @@ export function DocumentImportModal({
           <span className="text-xs">
             {file
               ? `${file.name} · ${formatSize(file.size)}`
-              : 'PDF, DOC, DOCX, PPT, or PPTX · up to 10 MB'}
+              : 'PDF, DOC, DOCX, PPT, or PPTX · up to 4 MB'}
           </span>
           <input
             type="file"

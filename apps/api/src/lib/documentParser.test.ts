@@ -82,4 +82,13 @@ describe('document text extraction', () => {
     expect(extracted.text).toContain('PostgreSQL');
     expect(extracted.text).toContain('An index');
   });
+
+  it('rejects a corrupt PDF with a readable 422 error', async () => {
+    await expect(
+      extractDocumentText(Buffer.from('this is not a pdf'), 'corrupt.pdf', ''),
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      code: 'UNREADABLE_DOCUMENT',
+    });
+  });
 });
